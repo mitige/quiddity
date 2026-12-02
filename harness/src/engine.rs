@@ -161,6 +161,8 @@ struct EngineWorker {
     rag_docs: usize,
     haec_std: Option<HaecStdCrate>,
     compiler: Option<RustcWasmCompiler>,
+    /// Per-process rustc scratch tree backing `compiler`; removed on drop.
+    rustc_scratch: Option<tempfile::TempDir>,
     sandbox: Option<WasmSandbox>,
     loaded: Option<LoadedModel>,
     llm_pool: Option<LlmExpertPool>,
@@ -187,6 +189,7 @@ impl EngineWorker {
             rag_docs: 0,
             haec_std: None,
             compiler: None,
+            rustc_scratch: None,
             sandbox,
             loaded: None,
             llm_pool: None,
@@ -303,8 +306,16 @@ impl EngineWorker {
         if haec_std_dir.exists() {
             self.haec_std = HaecStdCrate::open_or_init(&haec_std_dir).ok();
         }
-        let work_dir = std::env::temp_dir().join("haec_harness_rustc");
-        self.compiler = RustcWasmCompiler::new(&work_dir).ok();
+        // Unique per process and removed on drop: concurrent harnesses never share
+        // `.rustc_job_*` trees, and nothing accumulates in a fixed /tmp path.
+        self.compiler = None;
+        self.rustc_scratch = tempfile::Builder::new()
+            .prefix("haec_harness_rustc_")
+            .tempdir()
+            .ok();
+        if let Some(scratch) = &self.rustc_scratch {
+            self.compiler = RustcWasmCompiler::new(scratch.path()).ok();
+        }
 
         // 3. Initialize CUDA 13.5 + NVRTC kernel bank.
         self.emit(EngineEvent::PhaseChanged(EnginePhase::Booting));
@@ -1881,8 +1892,11 @@ mod tests {
         let waker: Waker = Arc::new(|| {});
         let mut worker = EngineWorker::new(root.clone(), tx, waker, cancel);
         worker.haec_std = HaecStdCrate::open_or_init(root.join("results/haec_std_crate")).ok();
-        worker.compiler =
-            RustcWasmCompiler::new(std::env::temp_dir().join("haec_harness_unit_verify")).ok();
+        let scratch = tempfile::Builder::new()
+            .prefix("haec_harness_unit_verify_")
+            .tempdir()
+            .expect("creating rustc scratch dir");
+        worker.compiler = RustcWasmCompiler::new(scratch.path()).ok();
 
         let good = "pub fn solve(xs: &[i32], target: i32) -> i32 { for (i, &v) in xs.iter().enumerate() { if v == target { return i as i32; } } -1 }";
         let res = worker.verify_rust_snippet(good);

@@ -13,12 +13,14 @@
 //! - Expert 3 (`oracle`): `marrow-memory::LocalRagEngine` (`1,580` local docs + `EpisodicStore`)
 //!   + `marrow-systemizer::RustcWasmCompiler` + `haec_std` + `cradle::WasmSandbox(Pulley)`.
 
-use std::fs;
+use std::collections::VecDeque;
+use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -585,6 +587,156 @@ pub fn build_moe_system_prompt(
     s
 }
 
+/// `llama-server` stderr lines kept in memory for diagnostics.
+const STDERR_TAIL_LINES: usize = 64;
+/// `llama-server` stderr lines attached to a boot error.
+const BOOT_ERROR_TAIL_LINES: usize = 20;
+/// The on-disk stderr log rotates to `*.log.1` past this size.
+const STDERR_LOG_MAX_BYTES: u64 = 4 * 1024 * 1024;
+/// A line longer than this is split, so a stream without newlines stays bounded.
+const STDERR_MAX_LINE_BYTES: u64 = 16 * 1024;
+
+/// `$XDG_STATE_HOME/quiddity/llama-server.log`, falling back to `~/.local/state`.
+fn llama_server_log_path() -> Option<PathBuf> {
+    let non_empty = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty());
+    let state = non_empty("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| non_empty("HOME").map(|home| PathBuf::from(home).join(".local/state")))?;
+    Some(state.join("quiddity").join("llama-server.log"))
+}
+
+/// Append-only log that rotates to `<path>.1` once it exceeds `max_bytes`.
+/// Opening it also rotates the previous run's log, so the file never grows
+/// across runs and the last run before a crash stays readable.
+struct RotatingLog {
+    path: PathBuf,
+    file: File,
+    written: u64,
+    max_bytes: u64,
+}
+
+impl RotatingLog {
+    fn open(path: PathBuf, max_bytes: u64) -> std::io::Result<Self> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        if fs::metadata(&path).is_ok_and(|m| m.len() > 0) {
+            fs::rename(&path, Self::rotated(&path))?;
+        }
+        let file = File::create(&path)?;
+        Ok(Self {
+            path,
+            file,
+            written: 0,
+            max_bytes,
+        })
+    }
+
+    fn rotated(path: &Path) -> PathBuf {
+        let mut name = path.as_os_str().to_owned();
+        name.push(".1");
+        PathBuf::from(name)
+    }
+
+    fn write_line(&mut self, line: &[u8]) -> std::io::Result<()> {
+        if self.written > 0 && self.written + line.len() as u64 > self.max_bytes {
+            fs::rename(&self.path, Self::rotated(&self.path))?;
+            self.file = File::create(&self.path)?;
+            self.written = 0;
+        }
+        self.file.write_all(line)?;
+        self.written += line.len() as u64;
+        Ok(())
+    }
+}
+
+/// Drains a child's stderr on a background thread (so the child never blocks on
+/// a full pipe), mirrors it to a rotating log and keeps the last lines in memory.
+struct StderrTail {
+    lines: Arc<Mutex<VecDeque<String>>>,
+    reader: thread::JoinHandle<()>,
+    log_path: Option<PathBuf>,
+}
+
+impl StderrTail {
+    fn spawn(stream: impl Read + Send + 'static, log_path: Option<PathBuf>) -> Self {
+        Self::spawn_with_limit(stream, log_path, STDERR_LOG_MAX_BYTES)
+    }
+
+    fn spawn_with_limit(
+        stream: impl Read + Send + 'static,
+        log_path: Option<PathBuf>,
+        max_log_bytes: u64,
+    ) -> Self {
+        let lines = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_TAIL_LINES)));
+        let mut log = log_path
+            .clone()
+            .and_then(|p| RotatingLog::open(p, max_log_bytes).ok());
+        let log_path = log.as_ref().map(|l| l.path.clone());
+        let sink = Arc::clone(&lines);
+        let reader = thread::spawn(move || {
+            let mut reader = BufReader::new(stream);
+            let mut buf = Vec::new();
+            loop {
+                buf.clear();
+                match (&mut reader)
+                    .take(STDERR_MAX_LINE_BYTES)
+                    .read_until(b'\n', &mut buf)
+                {
+                    Ok(0) => break,
+                    Ok(_) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                }
+                if let Some(l) = log.as_mut()
+                    && l.write_line(&buf).is_err()
+                {
+                    log = None;
+                }
+                let line = String::from_utf8_lossy(&buf).trim_end().to_string();
+                let mut ring = sink.lock().unwrap_or_else(|p| p.into_inner());
+                if ring.len() == STDERR_TAIL_LINES {
+                    ring.pop_front();
+                }
+                ring.push_back(line);
+            }
+        });
+        Self {
+            lines,
+            reader,
+            log_path,
+        }
+    }
+
+    /// Waits (bounded) for the stream to hit EOF, e.g. after the child exited.
+    fn wait_drained(&self, timeout: Duration) {
+        let deadline = Instant::now() + timeout;
+        while !self.reader.is_finished() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// The last `n` lines formatted as an error suffix, or "" when nothing was captured.
+    fn render(&self, n: usize) -> String {
+        let ring = self.lines.lock().unwrap_or_else(|p| p.into_inner());
+        let skip = ring.len().saturating_sub(n);
+        let tail: Vec<&str> = ring.iter().skip(skip).map(String::as_str).collect();
+        if tail.is_empty() {
+            return String::new();
+        }
+        let log = self
+            .log_path
+            .as_ref()
+            .map(|p| format!(", full log: {}", p.display()))
+            .unwrap_or_default();
+        format!(
+            "\n--- last {} line(s) of llama-server stderr{log} ---\n{}",
+            tail.len(),
+            tail.join("\n")
+        )
+    }
+}
+
 /// Manages the local loopback `llama-server` router subprocess serving discovered GGUF experts.
 pub struct LlmExpertPool {
     host: String,
@@ -691,11 +843,20 @@ impl LlmExpertPool {
             )
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
 
-        let child = cmd
+        let mut child = cmd
             .spawn()
             .with_context(|| format!("spawning {}", llama_bin.display()))?;
+        let stderr_tail = child
+            .stderr
+            .take()
+            .map(|stderr| StderrTail::spawn(stderr, llama_server_log_path()));
+        let boot_log = |tail: &Option<StderrTail>| {
+            tail.as_ref()
+                .map(|t| t.render(BOOT_ERROR_TAIL_LINES))
+                .unwrap_or_default()
+        };
 
         let mut pool = Self {
             host: "127.0.0.1".to_string(),
@@ -714,7 +875,13 @@ impl LlmExpertPool {
             if let Some(ch) = pool.child.as_mut()
                 && let Ok(Some(status)) = ch.try_wait()
             {
-                return Err(anyhow!("llama-server exited prematurely with {status}"));
+                if let Some(tail) = &stderr_tail {
+                    tail.wait_drained(Duration::from_millis(500));
+                }
+                return Err(anyhow!(
+                    "llama-server exited prematurely with {status}{}",
+                    boot_log(&stderr_tail)
+                ));
             }
             if pool.check_health() {
                 ready = true;
@@ -724,7 +891,8 @@ impl LlmExpertPool {
         }
         if !ready {
             return Err(anyhow!(
-                "timed out waiting for local llama-server on 127.0.0.1:{port}"
+                "timed out waiting for local llama-server on 127.0.0.1:{port}{}",
+                boot_log(&stderr_tail)
             ));
         }
 
@@ -1531,6 +1699,50 @@ mod tests {
                 "<retrieve>LoopedKvCache</retrieve><result>[doc 1] ok</result>Answer"
             ),
             None
+        );
+    }
+
+    #[test]
+    fn stderr_tail_keeps_last_lines_and_mirrors_full_log() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("state/quiddity/llama-server.log");
+        let input: String = (0..100).map(|i| format!("line {i}\n")).collect();
+        let tail = StderrTail::spawn(std::io::Cursor::new(input.clone()), Some(log.clone()));
+        tail.wait_drained(Duration::from_secs(5));
+        assert!(tail.reader.is_finished());
+
+        let rendered = tail.render(20);
+        assert!(rendered.contains("last 20 line(s)"), "{rendered}");
+        assert!(rendered.contains(&log.display().to_string()), "{rendered}");
+        assert!(rendered.ends_with("line 99"), "{rendered}");
+        assert!(rendered.contains("\nline 80\n"), "{rendered}");
+        assert!(!rendered.contains("line 79"), "{rendered}");
+        assert_eq!(fs::read_to_string(&log).unwrap(), input);
+    }
+
+    #[test]
+    fn stderr_tail_renders_nothing_for_silent_child() {
+        let tail = StderrTail::spawn(std::io::empty(), None);
+        tail.wait_drained(Duration::from_secs(5));
+        assert_eq!(tail.render(20), "");
+    }
+
+    #[test]
+    fn stderr_log_rotates_previous_run_and_oversized_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("llama-server.log");
+        let rotated = dir.path().join("llama-server.log.1");
+        fs::write(&log, "previous run\n").unwrap();
+
+        // 10 lines of 10 bytes against a 35-byte cap: rotations at lines 4, 7, 10.
+        let input: String = (0..10).map(|i| format!("line {i:04}\n")).collect();
+        let tail = StderrTail::spawn_with_limit(std::io::Cursor::new(input), Some(log.clone()), 35);
+        tail.wait_drained(Duration::from_secs(5));
+
+        assert_eq!(fs::read_to_string(&log).unwrap(), "line 0009\n");
+        assert_eq!(
+            fs::read_to_string(&rotated).unwrap(),
+            "line 0006\nline 0007\nline 0008\n"
         );
     }
 }

@@ -32,6 +32,7 @@ rand = "0.8"
 rand_xoshiro = "0.6"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
+tempfile = "3"
 
 [patch.crates-io]
 winit = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
