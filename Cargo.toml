@@ -1,0 +1,82 @@
+[workspace]
+resolver = "2"
+# One workspace, one Cargo.lock, one target/ (P1-3): the marrow engine crates plus the
+# Rune UI harness that path-depends on them.
+members = [
+    "marrow/crates/marrow-cuda",
+    "marrow/crates/marrow-kernels",
+    "marrow/crates/marrow-loop",
+    "marrow/crates/marrow-token",
+    "marrow/crates/marrow-nn",
+    "marrow/crates/nursery",
+    "marrow/crates/marrow-memory",
+    "marrow/crates/marrow-dusk",
+    "marrow/crates/cradle",
+    "marrow/crates/console",
+    "marrow/crates/marrow-body",
+    "marrow/crates/marrow-mirror",
+    "marrow/crates/marrow-eval",
+    "marrow/crates/marrow-systemizer",
+    "marrow/crates/marrow-rsi",
+    "marrow/crates/marrow-jepa",
+    "marrow/crates/marrow-cli",
+    "marrow/crates/quiddity-paths",
+    "harness",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["quiddity / primord"]
+publish = false
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+bytemuck = { version = "1.25.2", features = ["extern_crate_alloc"] }
+clap = { version = "4.5.54", features = ["derive"] }
+cudarc = { version = "0.19.10", features = ["cuda-13040", "f16", "cudnn", "nvtx"] }
+ed25519-dalek = { version = "2.2.0", features = ["rand_core"] }
+half = { version = "2.7.1", features = ["bytemuck", "serde"] }
+hex = "0.4.3"
+landlock = "0.4.8"
+libc = "0.2.180"
+libloading = "0.9.1"
+memmap2 = "0.9.12"
+rand = "0.8.5"
+rand_xoshiro = "0.6.0"
+rayon = "1.12.0"
+# Rune UI, pinned with its forked crates in [patch.crates-io] below.
+rune = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5", features = ["tooling"] }
+safetensors = "0.8.0"
+seccompiler = "0.5.0"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.149"
+sha2 = "0.10.9"
+tempfile = "3"
+thiserror = "2.0.18"
+wasmtime = { version = "51.0.0", default-features = false, features = ["std", "runtime", "cranelift", "pulley", "wat", "gc", "gc-drc"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+panic = "abort"
+
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+debug = false
+
+# Rune's forks of its windowing / text / GPU dependencies. Only the harness pulls these in.
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }

@@ -67,14 +67,14 @@ Containment follows defense-in-depth layers `L0–L6` (see [`spec/containment-ze
 Run the live 24-vector escape test suite at any time:
 
 ```bash
-nix develop ./marrow --command bash -lc 'cd marrow && cargo run --release -p cradle --bin cradle-test'
+nix develop --command cargo run --release -p cradle --bin cradle-test
 ```
 
 ---
 
 ## 4. `marrow-cli` Subcommand Reference
 
-Invoke via `nix develop ./marrow --command bash -lc 'cd marrow && ./target/release/marrow <subcommand>'`:
+Invoke via `nix develop --command ./target/release/marrow <subcommand>` from the repository root:
 
 | Subcommand | Phase / Gate | Purpose |
 |---|---|---|
@@ -98,6 +98,6 @@ Invoke via `nix develop ./marrow --command bash -lc 'cd marrow && ./target/relea
 ## 5. Build Environment & Supply-Chain Policy
 
 - **No `nvcc` required:** All CUDA-C kernels compile at runtime through `libnvrtc` (`cudarc 0.19.10` with feature `cuda-13040` on CUDA 13.5 driver — do **not** set `CUDARC_CUDA_VERSION=13050`, as `cudarc 0.19.10`'s `build.rs` panics on `13050`).
-- **Deterministic cuBLAS:** `CUBLAS_WORKSPACE_CONFIG=:4096:8` is required for bit-exact GEMM determinism (exported automatically by `marrow/flake.nix`).
-- **`RUSTSEC-2026-0620` Mitigation:** Both `marrow/.cargo/config.toml` and `harness/.cargo/config.toml` pass `--cfg curve25519_dalek_backend="serial"` so `curve25519-dalek` uses the serial backend cleanly on stable `rustc 1.99.1`.
-- **Supply Chain (`marrow/deny.toml`):** Enforces SPDX license allowlist, bans wildcard versions, bans unknown registries/git sources for `marrow`, and passes `cargo deny check`.
+- **Deterministic cuBLAS:** `CUBLAS_WORKSPACE_CONFIG=:4096:8` is required for bit-exact GEMM determinism (exported by the root `flake.nix` dev shell and by `.cargo/config.toml` for `cargo run` / `cargo test`).
+- **`RUSTSEC-2026-0620` Mitigation:** The root `.cargo/config.toml` sets `[env] CARGO_CFG_CURVE25519_DALEK_BACKEND = "serial"`, which `curve25519-dalek`'s build script reads, so the serial backend is used on stable `rustc 1.99.1` even when `RUSTFLAGS` is set (a `--cfg` in config `rustflags` would be silently replaced by it).
+- **Supply Chain (`deny.toml`):** Enforces SPDX license allowlist, bans wildcard versions, and bans unknown registries/git sources (only the pinned `anomalyco/rune` git repo is allowed, for the harness UI).

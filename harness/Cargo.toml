@@ -1,7 +1,3 @@
-[workspace]
-resolver = "2"
-members = ["."]
-
 [package]
 name = "haec-harness"
 version = "0.1.0"
@@ -10,8 +6,8 @@ description = "Minimalistic DeepSeek-style full-Rust Rune UI harness for haec (m
 publish = false
 
 [dependencies]
-# Native Rune UI (pinned to local cached rev matching workspace convention)
-rune = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5", default-features = true, features = ["tooling"] }
+# Native Rune UI (git rev and crates.io patches live in the root Cargo.toml)
+rune.workspace = true
 
 # Direct path links to marrow v2 full-CUDA Rust engine (zero HTTP, zero Python)
 marrow-cuda = { path = "../marrow/crates/marrow-cuda" }
@@ -27,32 +23,10 @@ cradle = { path = "../marrow/crates/cradle" }
 console = { path = "../marrow/crates/console" }
 quiddity-paths = { path = "../marrow/crates/quiddity-paths" }
 
-anyhow = "1.0"
-half = { version = "2.7", features = ["bytemuck", "serde"] }
-rand = "0.8"
-rand_xoshiro = "0.6"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = { version = "1.0", features = ["float_roundtrip"] }
-tempfile = "3"
-
-[patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
-accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "4525bf1fbac53f2cc7e60ee4efa18387708208f5" }
-
-[profile.release]
-opt-level = 3
-lto = "thin"
-codegen-units = 16
-
-[profile.dev]
-debug = "line-tables-only"
-opt-level = 1
-
-[profile.dev.package."*"]
-debug = false
+anyhow.workspace = true
+half.workspace = true
+rand.workspace = true
+rand_xoshiro.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tempfile.workspace = true

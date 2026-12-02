@@ -83,7 +83,7 @@ If no GGUF models or `llama-server` binary are installed, `haec-harness` degrade
 | Variable | Default / Fallback | Purpose |
 |---|---|---|
 | `QUIDDITY_ROOT` / `HAEC_ROOT` | Auto-detected by walking up from `cwd`, then from the executable; error if not found | Path to repository root containing `results/`, `data/`, and `models/` (`QUIDDITY_ROOT` wins over `HAEC_ROOT`) |
-| `LLAMA_SERVER_BIN` | Set by `harness/flake.nix`; else `PATH` or `/nix/store/*-llama-cpp-*` | Path to Vulkan-enabled `llama-server` binary |
+| `LLAMA_SERVER_BIN` | Set by the root `flake.nix` dev shell; else `PATH` or `/nix/store/*-llama-cpp-*` | Path to Vulkan-enabled `llama-server` binary |
 | `HAEC_LLM_URL` | Unset (spawns managed `llama-server`) | Optional URL of an external local OpenAI-compatible server |
 | `VK_ICD_FILENAMES` | Inherited if set; else the NixOS `/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json` when it exists; else the Vulkan loader's own discovery | Vulkan ICD manifest seen by `llama-server` |
 | `MARROW_CUDA_ARCH` | The device's own SM (`compute_86` on SM 8.6) | NVRTC target override (`compute_XY` / `sm_XY`); SM < 8.0 is rejected (kernels need `mma.sync` BF16) |
@@ -96,14 +96,12 @@ If no GGUF models or `llama-server` binary are installed, `haec-harness` degrade
 ./run-harness.sh --build
 
 # Run full release unit + integration test suite (10/10 tests, warnings denied)
-nix develop ./harness --command bash -lc '
-  cd harness
-  RUSTFLAGS="-D warnings" cargo test --release -- --nocapture
+nix develop --command bash -lc '
+  RUSTFLAGS="-D warnings" cargo test --release -p haec-harness -- --nocapture
 '
 
 # Headless UI snapshot verification (no GPU inference spawned)
-nix develop ./harness --command bash -lc '
-  cd harness
+nix develop --command bash -lc '
   ./target/release/haec-harness --scene empty --snap /tmp/human_empty.png
   ./target/release/haec-harness --scene conversation --snap /tmp/human_conv.png
 '

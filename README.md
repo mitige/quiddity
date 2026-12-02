@@ -110,11 +110,12 @@ To enable the full **Heterogeneous Cognitive MoE** (`Qwen3.8-4B` + `Qwen3.8-9B`)
 
 ### 2. Build & Test `marrow` v2 (Framework)
 
-On **NixOS** (uses the pinned CUDA 13.5 + Rust + `libseccomp` devShell):
+The repository root is a single Cargo workspace (`marrow/crates/*` + `harness`, one `Cargo.lock`,
+one `target/`) and a single flake. On **NixOS**, `nix develop` enters the pinned CUDA 13.5 + Rust +
+`libseccomp` + Rune UI shell (`nix develop .#headless` skips the UI / `llama-server` parts):
 
 ```bash
-nix develop ./marrow --command bash -lc '
-  cd marrow
+nix develop --command bash -lc '
   cargo test --release --workspace
   cargo build --release -p marrow-cli
   cargo run --release -p cradle --bin cradle-test
@@ -124,8 +125,7 @@ nix develop ./marrow --command bash -lc '
 Quick GPU hardware smoke & kernel gradient check:
 
 ```bash
-nix develop ./marrow --command bash -lc '
-  cd marrow
+nix develop --command bash -lc '
   ./target/release/marrow smoke
   ./target/release/marrow gradcheck
 '
@@ -135,9 +135,8 @@ nix develop ./marrow --command bash -lc '
 
 ```bash
 # Run all harness release tests with warnings denied
-nix develop ./harness --command bash -lc '
-  cd harness
-  RUSTFLAGS="-D warnings" cargo test --release -- --nocapture
+nix develop --command bash -lc '
+  RUSTFLAGS="-D warnings" cargo test --release -p haec-harness -- --nocapture
 '
 
 # Build and launch the desktop Rune UI (automatically sets HAEC_ROOT)
@@ -163,5 +162,5 @@ Following Founder Axiom **A7** (*zero inflation, zero hidden shortcuts*), every 
 
 ## License & Provenance
 
-- Workspace crates carry `MIT OR Apache-2.0` metadata (see [`marrow/Cargo.toml`](marrow/Cargo.toml) and [`marrow/deny.toml`](marrow/deny.toml)).
+- Workspace crates carry `MIT OR Apache-2.0` metadata (see [`Cargo.toml`](Cargo.toml) and [`deny.toml`](deny.toml)).
 - Private repository — do **not** commit `results/founder_private/` (Ed25519 signing keys) or local session logs; both are excluded via [`.gitignore`](.gitignore).

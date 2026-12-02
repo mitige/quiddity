@@ -72,7 +72,7 @@ impl WorkspacePaths {
             .collect();
         bail!(
             "could not locate the Quiddity workspace root (a directory with `results/` and \
-             `marrow/Cargo.toml` or `results/checkpoints/`): pass --repo-root, set {} or {}, \
+             `marrow/crates/` or `results/checkpoints/`): pass --repo-root, set {} or {}, \
              or run from inside the checkout (searched upward from: {})",
             ROOT_ENV_VARS[0],
             ROOT_ENV_VARS[1],
@@ -149,7 +149,7 @@ impl WorkspacePaths {
 /// A workspace root holds `results/` plus either the marrow sources or checkpoints.
 pub fn looks_like_workspace_root(dir: &Path) -> bool {
     dir.join("results").is_dir()
-        && (dir.join("marrow").join("Cargo.toml").is_file()
+        && (dir.join("marrow").join("crates").is_dir()
             || dir.join("results").join("checkpoints").is_dir())
 }
 
@@ -174,13 +174,12 @@ mod tests {
             Self(dir)
         }
 
-        /// A minimal checkout: `ws/marrow/Cargo.toml`, `ws/results/`, `ws/harness/src/`.
+        /// A minimal checkout: `ws/marrow/crates/`, `ws/results/`, `ws/harness/src/`.
         fn workspace(&self) -> PathBuf {
             let ws = self.0.join("ws");
-            fs::create_dir_all(ws.join("marrow")).unwrap();
+            fs::create_dir_all(ws.join("marrow/crates")).unwrap();
             fs::create_dir_all(ws.join("results")).unwrap();
             fs::create_dir_all(ws.join("harness/src")).unwrap();
-            fs::write(ws.join("marrow/Cargo.toml"), "[workspace]\n").unwrap();
             ws
         }
     }

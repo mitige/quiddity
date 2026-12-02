@@ -10,7 +10,7 @@ no-default-features = false
 [advisories]
 version = 2
 ignore = [
-    # Mitigated via .cargo/config.toml (`--cfg curve25519_dalek_backend="serial"`) + stable rustc 1.99.1
+    # Mitigated via .cargo/config.toml ([env] CARGO_CFG_CURVE25519_DALEK_BACKEND = "serial") + stable rustc 1.99.1
     # per official RUSTSEC-2026-0620 workaround (AVX-512 nightly-only backend disabled completely).
     { id = "RUSTSEC-2026-0620", reason = "Mitigated: .cargo/config.toml forces serial backend on stable rustc 1.99.1 (AVX-512 backend disabled)" },
 ]
@@ -46,4 +46,5 @@ external-default-features = "allow"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+# Rune UI and its forked crates (harness), pinned by rev in the root Cargo.toml.
+allow-git = ["https://github.com/anomalyco/rune"]
