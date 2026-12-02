@@ -1,0 +1,3 @@
+# Mechanical reformatting commits (git blame --ignore-revs-file .git-blame-ignore-revs)
+# style: apply cargo fmt to marrow and harness workspaces
+b10497a6aef151b4d48aa8225da55996a99c6907
