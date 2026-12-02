@@ -1,3 +1,11 @@
+use anyhow::Result;
+use marrow_cuda::CudaEnv;
+use marrow_cuda::provenance::{ProvenanceLedger, ProvenanceSpan};
+use marrow_kernels::KernelBank;
+use marrow_loop::LoopMode;
+use marrow_nn::{LoopedTransformer, ModelConfig};
+use marrow_token::{BOS_ID, ByteBpeTokenizer, EOS_ID, PAD_ID};
+use nursery::{Action, GroundedEpisode, Split, Stage as NurseryStage, generate_gcogs_episodes};
 /// R04 — Full-factorial Loop Architecture Ablation Study
 /// Sweeps:
 ///   - Sweep A: K in {1, 2, 4, 8, 16} x {ChainOnly, MessageOnly, Both} x {strict tying r=0, LoRA r=16}
@@ -7,14 +15,7 @@
 ///     on Small Grounded COGS drawn directly from `nursery::generate_gcogs_episodes`
 ///     (grounded scene prefix + compositional English utterance -> canonical action sequence,
 ///      strictly held-out `Gen` and `Structural` splits + pass >= 2 scene-prefix attention audit).
-use anyhow::Result;
-use marrow_cuda::CudaEnv;
-use marrow_cuda::provenance::{ProvenanceLedger, ProvenanceSpan};
-use marrow_kernels::KernelBank;
-use marrow_loop::LoopMode;
-use marrow_nn::{LoopedTransformer, ModelConfig};
-use marrow_token::{BOS_ID, ByteBpeTokenizer, EOS_ID, PAD_ID};
-use nursery::{Action, GroundedEpisode, Split, Stage as NurseryStage, generate_gcogs_episodes};
+use quiddity_paths::WorkspacePaths;
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
@@ -284,6 +285,7 @@ fn eval_nursery_cogs(
 }
 
 pub fn run_r04_ablation(
+    paths: &WorkspacePaths,
     add_steps: usize,
     cogs_steps: usize,
     modulus: i32,
@@ -641,7 +643,7 @@ pub fn run_r04_ablation(
             "R04 full-factorial mod{modulus} add_unlooped_em={best_addition_unlooped_seq_em:.3} add_looped_em={best_addition_looped_seq_em:.3} add_looped_all32={best_addition_looped_all32:.3} gcogs_gen={cogs_mean_gen_by_mode:?}"
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
     Ok(R04Report {
         modulus,

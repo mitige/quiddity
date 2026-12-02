@@ -38,6 +38,7 @@ use nursery::{
     extract_lexical_roles, generate_fast_mapping_episodes, generate_gcogs_episodes,
     generate_gscan_episodes, generate_read_aloud_episodes, is_lexical_role_holdout,
 };
+use quiddity_paths::WorkspacePaths;
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
@@ -847,13 +848,17 @@ fn eval_grounded_episodes(
     Ok((acc, per_ep_ok, bpc, mlu, per_ep_conf))
 }
 
-pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Report> {
+pub fn run_stage2_childhood(
+    paths: &WorkspacePaths,
+    seeds: &[u64],
+    steps_per_seed: usize,
+) -> Result<G2Report> {
     let env = CudaEnv::new(0)?;
     let bank = KernelBank::new(&env)?;
     let mut span = ProvenanceSpan::start("R25-R40", "stage2_childhood_g2_b1", env.nvml.as_ref());
     let total_t0 = Instant::now();
 
-    let founder_sk = load_or_create_founder_key()?;
+    let founder_sk = load_or_create_founder_key(paths)?;
     let id_prior = IdentityPrior::sign_new(DEFAULT_IDENTITY_STATEMENT, &founder_sk);
     let lex = Lexicon::standard();
 
@@ -1279,8 +1284,7 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
         let fm_subset: Vec<GroundedEpisode> = fast_map_eps.iter().take(24).cloned().collect();
         let pre_dusk_iid = l_iid * 100.0;
         let founder_vk = founder_sk.verifying_key();
-        let dusk_ckpt_dir =
-            format!("/home/yes/last day on earth/results/checkpoints/g2_pre_dusk_s{seed}");
+        let dusk_ckpt_dir = paths.checkpoint(format!("g2_pre_dusk_s{seed}"));
         model_loop.save_ckpt(&env, 2, &dusk_ckpt_dir, Some(&founder_sk))?;
 
         // Run semantic MemorySystem + DuskEngine retention check once per seed
@@ -1706,7 +1710,7 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
             fast_mapping_ci.mean
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
     let report = G2Report {
         seeds: seed_results,
@@ -1733,7 +1737,7 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
         total_joules: entry.joules,
     };
     std::fs::write(
-        "/home/yes/last day on earth/results/g2_childhood_b1.json",
+        paths.result("g2_childhood_b1.json"),
         serde_json::to_string_pretty(&report)?,
     )?;
     Ok(report)

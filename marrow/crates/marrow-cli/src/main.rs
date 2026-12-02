@@ -21,6 +21,7 @@ use marrow_kernels::KernelBank;
 use marrow_loop::{LoopCountSampler, LoopScheduleConfig};
 use marrow_nn::{LoopedTransformer, ModelConfig};
 use marrow_token::{BOS_ID, ByteBpeTokenizer, EOS_ID, PAD_ID};
+use quiddity_paths::WorkspacePaths;
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
@@ -34,6 +35,10 @@ use std::time::Instant;
     about = "quiddity / marrow — Full-CUDA-Rust developmental intelligence"
 )]
 struct Cli {
+    /// Workspace root holding `results/` (default: $QUIDDITY_ROOT, $HAEC_ROOT, or
+    /// the checkout found by walking up from the current directory / executable)
+    #[arg(long, global = true, value_name = "DIR")]
+    repo_root: Option<PathBuf>,
     #[command(subcommand)]
     cmd: Command,
 }
@@ -115,14 +120,9 @@ enum Command {
     /// R73+ / Gate G5 (Breakthrough B3): Adulthood parent-free RSI loop with Pulley interpreter & signed ledger
     Adulthood,
     /// Phase II N02–N03 (Gates M0.5 & M1): build local Rust KB, train V=8192 BPE, pin frozen evals, init haec-S2
-    Phase2Init {
-        #[arg(long, default_value = "/home/yes/last day on earth")]
-        repo_root: PathBuf,
-    },
+    Phase2Init,
     /// Phase II N04–N05 (Gate M2): Stage A0 full-LM pretrain + A1 SFT + A2 PEFT + live Agent-Parent bridge
     Phase2StageA {
-        #[arg(long, default_value = "/home/yes/last day on earth")]
-        repo_root: PathBuf,
         #[arg(long)]
         resume_ckpt: Option<PathBuf>,
         #[arg(long, default_value_t = 1600)]
@@ -150,8 +150,6 @@ enum Command {
     },
     /// Phase II N06–N07 (Gate M3): Stage B unconstrained Rust + real rustc repair + GPU GRPO + Flat K=1 ablation
     Phase2StageB {
-        #[arg(long, default_value = "/home/yes/last day on earth")]
-        repo_root: PathBuf,
         #[arg(long)]
         resume_ckpt: Option<PathBuf>,
         #[arg(long, default_value_t = 900)]
@@ -183,8 +181,6 @@ enum Command {
     },
     /// Phase II N08 (Gate M4): Stage C joint English+Rust mastery, progressive weaning (PDR < 0.05) & real neural P1–P8
     Phase2StageC {
-        #[arg(long, default_value = "/home/yes/last day on earth")]
-        repo_root: PathBuf,
         #[arg(long)]
         resume_ckpt: Option<PathBuf>,
         #[arg(long, default_value_t = 300)]
@@ -200,8 +196,6 @@ enum Command {
     },
     /// Phase II N09–N10 (Gates M5–M6): Stage D parent-free 4-loop Autopoietic RSI v2 + replay-only control
     Phase2StageD {
-        #[arg(long, default_value = "/home/yes/last day on earth")]
-        repo_root: PathBuf,
         #[arg(long)]
         resume_ckpt: Option<PathBuf>,
         #[arg(long, default_value_t = 6)]
@@ -252,7 +246,7 @@ extern "C" __global__ void axpby_smoke(const float* x, const float* y, float* ou
 }
 "#;
 
-fn run_smoke(size: usize, iters: usize) -> Result<()> {
+fn run_smoke(paths: &WorkspacePaths, size: usize, iters: usize) -> Result<()> {
     let env = CudaEnv::new(0)?;
     let info = env.device_info()?;
     let nvml_before = env.nvml.as_ref().and_then(|n| n.snapshot().ok());
@@ -419,7 +413,7 @@ fn run_smoke(size: usize, iters: usize) -> Result<()> {
             "smoke size={size} fp32={fp32_strict_tflops:.2} TF32={tf32_lt_tflops:.2} BF16={bf16_lt_tflops:.2} TFLOPS det={deterministic_bit_exact}"
         ),
     );
-    let ledger = ProvenanceLedger::new(ProvenanceLedger::default_path());
+    let ledger = ProvenanceLedger::new(paths.provenance_ledger());
     ledger.append(&entry)?;
     let nvml_after = env.nvml.as_ref().and_then(|n| n.snapshot().ok());
 
@@ -447,7 +441,7 @@ fn run_smoke(size: usize, iters: usize) -> Result<()> {
     Ok(())
 }
 
-fn run_gradcheck() -> Result<()> {
+fn run_gradcheck(paths: &WorkspacePaths) -> Result<()> {
     let env = CudaEnv::new(0)?;
     let mut span = ProvenanceSpan::start("R01", "gradcheck", env.nvml.as_ref());
     let t0 = Instant::now();
@@ -462,7 +456,7 @@ fn run_gradcheck() -> Result<()> {
             report.passed_checks, report.total_checks, report.tolerance
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
     println!("{}", serde_json::to_string_pretty(&report)?);
     if !report.all_passed {
         anyhow::bail!(
@@ -503,6 +497,7 @@ struct BenchReport {
 }
 
 fn run_bench(
+    paths: &WorkspacePaths,
     batch: usize,
     seq_len: usize,
     k_passes: usize,
@@ -644,7 +639,7 @@ fn run_bench(
             mfu_vs_tf32_peak_pct
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
     let track_g_mfu_b = if m_core { 4800.0 } else { 10500.0 };
     let report = BenchReport {
@@ -790,7 +785,7 @@ fn compute_unigram_bpc(train_text: &str, val_text: &str) -> f64 {
     bits / val_text.len().max(1) as f64
 }
 
-fn run_sanity(steps: usize, batch: usize, seq_len: usize) -> Result<()> {
+fn run_sanity(paths: &WorkspacePaths, steps: usize, batch: usize, seq_len: usize) -> Result<()> {
     let env = CudaEnv::new(0)?;
     let bank = KernelBank::new(&env)?;
     let mut span = ProvenanceSpan::start("R03", "sanity_tinystories", env.nvml.as_ref());
@@ -880,7 +875,7 @@ fn run_sanity(steps: usize, batch: usize, seq_len: usize) -> Result<()> {
     let r03_bpc_gate_passed = final_val_bpc < unigram_val_bpc * 0.80;
 
     // Verify signed checkpoint save + bit-exact reload + tamper rejection (KS-7)
-    let ckpt_dir = PathBuf::from("/home/yes/last day on earth/results/checkpoints/r03_sanity");
+    let ckpt_dir = paths.checkpoint("r03_sanity");
     let sk_bytes = [0x42u8; 32];
     let sk = SigningKey::from_bytes(&sk_bytes);
     let vk = sk.verifying_key();
@@ -892,8 +887,7 @@ fn run_sanity(steps: usize, batch: usize, seq_len: usize) -> Result<()> {
     let ckpt_roundtrip_bit_exact = (reloaded_bpc - final_val_bpc).abs() == 0.0;
 
     // Tamper test: flip 1 byte in a copy and assert load_ckpt refuses!
-    let tamper_dir =
-        PathBuf::from("/home/yes/last day on earth/results/checkpoints/r03_tamper_test");
+    let tamper_dir = paths.checkpoint("r03_tamper_test");
     std::fs::create_dir_all(&tamper_dir)?;
     std::fs::copy(
         ckpt_dir.join("manifest.json"),
@@ -914,7 +908,7 @@ fn run_sanity(steps: usize, batch: usize, seq_len: usize) -> Result<()> {
             "sanity steps={steps} unigram_bpc={unigram_val_bpc:.3} val_bpc={final_val_bpc:.3} red={bpc_reduction_vs_unigram_pct:.1}% ckpt_ok={ckpt_roundtrip_bit_exact} tamper_rej={ckpt_tamper_rejected}"
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
     let report = SanityReport {
         model_name: cfg.name,
@@ -944,39 +938,43 @@ fn main() -> Result<()> {
     // Must run before any thread exists (P0-2): set_var is UB once other threads read env.
     marrow_cuda::ensure_deterministic_cublas_env()?;
     let cli = Cli::parse();
+    // Every command reads or writes under `results/` (at least the provenance ledger).
+    let paths = WorkspacePaths::resolve(cli.repo_root.as_deref())?;
+    let repo_root = paths.root();
     match cli.cmd {
-        Command::Smoke { size, iters } => run_smoke(size, iters),
-        Command::Gradcheck => run_gradcheck(),
+        Command::Smoke { size, iters } => run_smoke(&paths, size, iters),
+        Command::Gradcheck => run_gradcheck(&paths),
         Command::Bench {
             batch,
             seq_len,
             k_passes,
             iters,
             m_core,
-        } => run_bench(batch, seq_len, k_passes, iters, m_core),
+        } => run_bench(&paths, batch, seq_len, k_passes, iters, m_core),
         Command::Sanity {
             steps,
             batch,
             seq_len,
-        } => run_sanity(steps, batch, seq_len),
+        } => run_sanity(&paths, steps, batch, seq_len),
         Command::Ablate {
             add_steps,
             cogs_steps,
             modulus,
             quick_diag,
         } => {
-            let report = ablate::run_r04_ablation(add_steps, cogs_steps, modulus, quick_diag)?;
-            let out_path = if quick_diag {
-                "/home/yes/last day on earth/results/r04_diag.json"
+            let report =
+                ablate::run_r04_ablation(&paths, add_steps, cogs_steps, modulus, quick_diag)?;
+            let out_path = paths.result(if quick_diag {
+                "r04_diag.json"
             } else {
-                "/home/yes/last day on earth/results/r04_ablation_raw.json"
-            };
+                "r04_ablation_raw.json"
+            });
             std::fs::write(out_path, serde_json::to_string_pretty(&report)?)?;
             println!("{}", serde_json::to_string_pretty(&report)?);
             Ok(())
         }
         Command::Gestation => {
-            let rep = r08_gestation::run_r08_gestation()?;
+            let rep = r08_gestation::run_r08_gestation(&paths)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             if !rep.g_minus_1_passed {
                 anyhow::bail!("Gate G-1 FAILED");
@@ -984,7 +982,8 @@ fn main() -> Result<()> {
             Ok(())
         }
         Command::Infancy { steps } => {
-            let rep = stage1_infancy::run_stage1_infancy(&[1001, 1002, 1003, 1004, 1005], steps)?;
+            let rep =
+                stage1_infancy::run_stage1_infancy(&paths, &[1001, 1002, 1003, 1004, 1005], steps)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
@@ -996,31 +995,33 @@ fn main() -> Result<()> {
             let seeds: Vec<u64> = (0..n_seeds.clamp(1, 5))
                 .map(|i| start_seed + i as u64)
                 .collect();
-            let rep = stage2_childhood::run_stage2_childhood(&seeds, steps)?;
+            let rep = stage2_childhood::run_stage2_childhood(&paths, &seeds, steps)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
         Command::School { steps, n_seeds } => {
             let all = [3001, 3002, 3003, 3004, 3005];
-            let rep = stage3_school::run_stage3_school(&all[..n_seeds.clamp(1, 5)], steps)?;
+            let rep = stage3_school::run_stage3_school(&paths, &all[..n_seeds.clamp(1, 5)], steps)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
         Command::Adolescence { steps, n_seeds } => {
             let all = [4001, 4002, 4003, 4004, 4005];
-            let rep =
-                stage4_adolescence::run_stage4_adolescence(&all[..n_seeds.clamp(1, 5)], steps)?;
+            let rep = stage4_adolescence::run_stage4_adolescence(
+                &paths,
+                &all[..n_seeds.clamp(1, 5)],
+                steps,
+            )?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
         Command::Adulthood => {
-            let rep = stage5_adulthood::run_stage5_adulthood()?;
+            let rep = stage5_adulthood::run_stage5_adulthood(&paths)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
-        Command::Phase2Init { repo_root } => phase2_stages::run_phase2_init(&repo_root),
+        Command::Phase2Init => phase2_stages::run_phase2_init(repo_root),
         Command::Phase2StageA {
-            repo_root,
             resume_ckpt,
             pretrain_steps,
             foundation_steps,
@@ -1034,7 +1035,7 @@ fn main() -> Result<()> {
             eval_max_tasks,
             eval_only,
         } => phase2_stages::run_phase2_stage_a(
-            &repo_root,
+            repo_root,
             phase2_stages::StageAOpts {
                 resume_ckpt,
                 pretrain_steps,
@@ -1051,7 +1052,6 @@ fn main() -> Result<()> {
             },
         ),
         Command::Phase2StageB {
-            repo_root,
             resume_ckpt,
             sft_steps,
             grpo_rounds,
@@ -1067,7 +1067,7 @@ fn main() -> Result<()> {
             eval_max_tasks,
             eval_only,
         } => phase2_stages::run_phase2_stage_b(
-            &repo_root,
+            repo_root,
             phase2_stages::StageBOpts {
                 resume_ckpt,
                 sft_steps,
@@ -1086,7 +1086,6 @@ fn main() -> Result<()> {
             },
         ),
         Command::Phase2StageC {
-            repo_root,
             resume_ckpt,
             joint_steps,
             n_wean_tasks,
@@ -1094,7 +1093,7 @@ fn main() -> Result<()> {
             lr_joint,
             eval_only,
         } => phase2_stages::run_phase2_stage_c(
-            &repo_root,
+            repo_root,
             phase2_stages::StageCOpts {
                 resume_ckpt,
                 joint_steps,
@@ -1105,7 +1104,6 @@ fn main() -> Result<()> {
             },
         ),
         Command::Phase2StageD {
-            repo_root,
             resume_ckpt,
             generations,
             proposer_tasks_per_gen,
@@ -1117,7 +1115,7 @@ fn main() -> Result<()> {
             eval_max_rust,
             seed,
         } => phase2_rsi::run_phase2_stage_d(
-            &repo_root,
+            repo_root,
             phase2_rsi::StageDOpts {
                 resume_ckpt,
                 generations,

@@ -82,7 +82,7 @@ If no GGUF models or `llama-server` binary are installed, `haec-harness` degrade
 ### Environment Variables
 | Variable | Default / Fallback | Purpose |
 |---|---|---|
-| `HAEC_ROOT` | Auto-detected (`cwd`, `cwd/..`, fallback `/home/yes/last day on earth`) | Path to repository root containing `results/`, `data/`, and `models/` |
+| `QUIDDITY_ROOT` / `HAEC_ROOT` | Auto-detected by walking up from `cwd`, then from the executable; error if not found | Path to repository root containing `results/`, `data/`, and `models/` (`QUIDDITY_ROOT` wins over `HAEC_ROOT`) |
 | `LLAMA_SERVER_BIN` | Set by `harness/flake.nix`; else `PATH` or `/nix/store/*-llama-cpp-*` | Path to Vulkan-enabled `llama-server` binary |
 | `HAEC_LLM_URL` | Unset (spawns managed `llama-server`) | Optional URL of an external local OpenAI-compatible server |
 | `VK_ICD_FILENAMES` | `/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json` | Vulkan ICD manifest passed to `llama-server` |

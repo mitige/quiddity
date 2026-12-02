@@ -1617,6 +1617,7 @@ dependencies = [
  "marrow-nn",
  "marrow-systemizer",
  "marrow-token",
+ "quiddity-paths",
  "rand 0.8.8",
  "rand_xoshiro",
  "rune",
@@ -3266,6 +3267,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "quiddity-paths"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
 ]
 
 [[package]]

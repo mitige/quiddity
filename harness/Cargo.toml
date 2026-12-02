@@ -25,6 +25,7 @@ marrow-body = { path = "../marrow/crates/marrow-body" }
 marrow-systemizer = { path = "../marrow/crates/marrow-systemizer" }
 cradle = { path = "../marrow/crates/cradle" }
 console = { path = "../marrow/crates/console" }
+quiddity-paths = { path = "../marrow/crates/quiddity-paths" }
 
 anyhow = "1.0"
 half = { version = "2.7", features = ["bytemuck", "serde"] }

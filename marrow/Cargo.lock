@@ -924,10 +924,12 @@ dependencies = [
  "marrow-systemizer",
  "marrow-token",
  "nursery",
+ "quiddity-paths",
  "rand 0.8.8",
  "rand_xoshiro",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -1225,6 +1227,13 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "quiddity-paths"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
 ]
 
 [[package]]

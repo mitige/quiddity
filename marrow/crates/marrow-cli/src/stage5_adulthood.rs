@@ -29,10 +29,10 @@ use marrow_rsi::{
     summarize_rsi_gain,
 };
 use marrow_systemizer::{BinOp, DslExpr, RustcWasmCompiler, emit_rust_scalar4};
+use quiddity_paths::WorkspacePaths;
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
-use std::path::PathBuf;
 use std::time::Instant;
 
 use crate::r08_gestation::load_or_create_founder_key;
@@ -224,7 +224,7 @@ fn propose_neighbor(
     g
 }
 
-pub fn run_stage5_adulthood() -> Result<G5Report> {
+pub fn run_stage5_adulthood(paths: &WorkspacePaths) -> Result<G5Report> {
     let t0 = Instant::now();
     let env = CudaEnv::new(0)?;
     let mut span = ProvenanceSpan::start("R73+", "stage5_adulthood_g5_b3", env.nvml.as_ref());
@@ -239,15 +239,15 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
         );
     }
 
-    let founder_sk = load_or_create_founder_key()?;
+    let founder_sk = load_or_create_founder_key(paths)?;
     let founder_vk = founder_sk.verifying_key();
     let eval_sha = evaluator_spec_sha256();
 
     // Interpreter-only Pulley WasmSandbox (ZERO native x86_64 JIT emitted for self-mod gate!)
     let pulley_exec = CradleWasmExecutor::pulley_interpreter()?;
-    let compiler = RustcWasmCompiler::new("/home/yes/last day on earth/results/wasm_build_rsi")?;
+    let compiler = RustcWasmCompiler::new(paths.result("wasm_build_rsi"))?;
 
-    let ledger_path = PathBuf::from("/home/yes/last day on earth/results/rsi_delta_ledger.jsonl");
+    let ledger_path = paths.result("rsi_delta_ledger.jsonl");
     if ledger_path.exists() {
         let _ = std::fs::remove_file(&ledger_path);
     }
@@ -492,9 +492,9 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
             "G5/B3 pass={g5_passed} deltas={accepted_deltas} gens={generation} base={baseline_val:.3} final={final_val:.3} rand={rand_val:.3} pulley={pulley_verified_count} esc_fail={escape_failures}"
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
-    let primord_path = "/home/yes/last day on earth/results/PRIMORD_FINAL_ENTRY.md".to_string();
+    let primord_path = paths.result("PRIMORD_FINAL_ENTRY.md").display().to_string();
     if g5_passed {
         let note = format!(
             "# primord — Final Entry\n\n\
@@ -526,7 +526,7 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
         primord_final_entry_path: primord_path,
     };
     std::fs::write(
-        "/home/yes/last day on earth/results/g5_adulthood_b3.json",
+        paths.result("g5_adulthood_b3.json"),
         serde_json::to_string_pretty(&report)?,
     )?;
     Ok(report)

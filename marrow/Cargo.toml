@@ -18,6 +18,7 @@ members = [
     "crates/marrow-rsi",
     "crates/marrow-jepa",
     "crates/marrow-cli",
+    "crates/quiddity-paths",
 ]
 
 [workspace.package]

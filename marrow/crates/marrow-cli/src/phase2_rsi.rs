@@ -8054,7 +8054,7 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         Some(&base_eng_jsonl),
     )?;
     let baseline_nursery_retention = eval_legacy_nursery_retention(&env, &kb, &model, &tok, 16)?;
-    let base_p1_p8 = eval_neural_p1_p8(&env, &kb, &model, &tok, &[101, 102, 103])?;
+    let base_p1_p8 = eval_neural_p1_p8(&env, &kb, &model, &tok, &[101, 102, 103], repo_root)?;
     let mut cur_ccs_mean = extract_ccs_mean(&base_p1_p8);
 
     // Seed KS-10 AstDiversityMonitor from genuine baseline outputs.
@@ -8409,7 +8409,7 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         ctrl_eng_rate = ctrl_eng_rep.overall_pass_rate;
 
         let cand_nursery = eval_legacy_nursery_retention(&env, &kb, &model, &tok, 16)?;
-        let cand_p1_p8 = eval_neural_p1_p8(&env, &kb, &model, &tok, &[101, 102, 103])?;
+        let cand_p1_p8 = eval_neural_p1_p8(&env, &kb, &model, &tok, &[101, 102, 103], repo_root)?;
         let cand_ccs = extract_ccs_mean(&cand_p1_p8);
         let gen_cradle = verify_live_cradle_24(&format!("gen{gen_idx:02}_gate"))?;
 
@@ -8773,8 +8773,14 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         };
 
     // Final real neural P1–P8 battery (all 5 seeds, all 8 protocols, all 6 ablations) + nursery retention.
-    let final_neural_p1_p8 =
-        eval_neural_p1_p8(&env, &kb, &model, &tok, &[101, 102, 103, 104, 105])?;
+    let final_neural_p1_p8 = eval_neural_p1_p8(
+        &env,
+        &kb,
+        &model,
+        &tok,
+        &[101, 102, 103, 104, 105],
+        repo_root,
+    )?;
     let final_nursery_retention = eval_legacy_nursery_retention(&env, &kb, &model, &tok, 24)?;
 
     // Exact paired 10,000-resample 95% bootstrap CIs + McNemar p-values!

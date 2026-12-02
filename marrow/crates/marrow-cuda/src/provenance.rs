@@ -132,10 +132,6 @@ impl ProvenanceLedger {
         }
     }
 
-    pub fn default_path() -> PathBuf {
-        PathBuf::from("/home/yes/last day on earth/results/provenance.jsonl")
-    }
-
     pub fn append(&self, entry: &ProvenanceEntry) -> Result<()> {
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent)

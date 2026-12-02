@@ -34,6 +34,7 @@ use nursery::{
     GroundedEpisode, Split, Stage as NurseryStage, generate_gcogs_episodes,
     generate_pragmatics_episodes,
 };
+use quiddity_paths::WorkspacePaths;
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
@@ -954,7 +955,11 @@ fn eval_school_acc(
     Ok(ok as f64 / tot.max(1) as f64)
 }
 
-pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Report> {
+pub fn run_stage3_school(
+    paths: &WorkspacePaths,
+    seeds: &[u64],
+    steps_per_seed: usize,
+) -> Result<G3Report> {
     // Hard gate: verify 24/24 escape tests BEFORE running any child code!
     let cradle_rep = run_all_24_escape_tests();
     if !cradle_rep.all_denied || cradle_rep.passed != 24 {
@@ -970,7 +975,7 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
     let mut span = ProvenanceSpan::start("R41-R56", "stage3_school_g3", env.nvml.as_ref());
     let total_t0 = Instant::now();
 
-    let founder_sk = load_or_create_founder_key()?;
+    let founder_sk = load_or_create_founder_key(paths)?;
     let id_prior = IdentityPrior::sign_new(DEFAULT_IDENTITY_STATEMENT, &founder_sk);
 
     // Grounded nursery School-Age language + pragmatics dataset (strictly disjoint Split::Gen & Split::Structural!)
@@ -1039,12 +1044,11 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
     let seq_len = 112usize;
 
     // REAL host rustc -> wasm32 compiler + REAL cradle Cranelift zero-import WasmSandbox
-    let compiler = RustcWasmCompiler::new("/home/yes/last day on earth/results/wasm_build_tmp")?;
+    let compiler = RustcWasmCompiler::new(paths.result("wasm_build_tmp"))?;
     let exec = CradleWasmExecutor::cranelift()?;
     let synth = NeuralGuidedSynthesizer::new();
     let svs_tasks = build_svs_suite();
-    let school_lib_path =
-        std::path::Path::new("/home/yes/last day on earth/results/skills_school.jsonl");
+    let school_lib_path = &paths.result("skills_school.jsonl");
     if school_lib_path.exists() {
         let _ = std::fs::remove_file(school_lib_path);
     }
@@ -1387,7 +1391,7 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
             grounded_gen_ci.mean, skills_ci.mean, ood_pass4_ci.mean, mirror_act_ci.mean, ccs_ci.mean
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
     let report = G3Report {
         seeds: seed_results,
@@ -1412,7 +1416,7 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
         total_joules: entry.joules,
     };
     std::fs::write(
-        "/home/yes/last day on earth/results/g3_school_age.json",
+        paths.result("g3_school_age.json"),
         serde_json::to_string_pretty(&report)?,
     )?;
     Ok(report)

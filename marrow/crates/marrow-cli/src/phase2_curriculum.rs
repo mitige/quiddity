@@ -6964,7 +6964,8 @@ mod tests {
         }
 
         // Verify zero-contamination pretrain loader on live workspace root!
-        let repo_root = Path::new("/home/yes/last day on earth");
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let repo_root = repo_root.as_path();
         if repo_root.join("00-README.md").exists() {
             let paths = collect_pretrain_source_paths(repo_root);
             assert!(
@@ -7004,9 +7005,23 @@ mod tests {
                 seeds.len()
             );
 
-            // Verify live `PrimordBridge` inbox loads cleanly with 0 errors when present!
-            let live_inbox = repo_root.join("results/primord_bridge/inbox");
-            if live_inbox.exists() {
+            // Verify the committed `PrimordBridge` inbox loads cleanly with 0 errors when present.
+            // primord writes messages 0444 but git does not keep that mode, so check a
+            // read-only copy rather than the checkout's file permissions.
+            let committed_inbox = repo_root.join("results/primord_bridge/inbox");
+            let inbox_copy = tempfile::tempdir().unwrap();
+            let live_inbox = inbox_copy.path().to_path_buf();
+            if committed_inbox.exists() {
+                use std::os::unix::fs::PermissionsExt;
+                for entry in std::fs::read_dir(&committed_inbox).unwrap() {
+                    let entry = entry.unwrap();
+                    if entry.file_type().unwrap().is_file() {
+                        let dst = live_inbox.join(entry.file_name());
+                        std::fs::copy(entry.path(), &dst).unwrap();
+                        std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(0o444))
+                            .unwrap();
+                    }
+                }
                 let bridge = PrimordBridge::new(&live_inbox, &live_inbox);
                 let envelopes = bridge
                     .read_inbox_after(0)

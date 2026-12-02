@@ -91,7 +91,7 @@ Invoke via `nix develop ./marrow --command bash -lc 'cd marrow && ./target/relea
 | `phase2-stage-c` | N08 (M4) | Stage C joint English+Rust mastery, 200-task progressive parent weaning (`PDR < 0.05`), and real neural `P1–P8` battery |
 | `phase2-stage-d` | N09–N10 (M5–M6) | Stage D parent-free 4-loop autopoietic RSI v2 (`Proposer/Solver/Falsifier`, `libhaec_std.rlib`, GPU GRPO LoRA deltas, 4 live Pulley tools) + matched replay-only control |
 
-> **Important CLI Flag:** When running `phase2-*` commands on any machine whose checkout path is not `/home/yes/last day on earth`, always pass `--repo-root "$(pwd)"` until `P1-1` in [`REFACTORING.md`](../REFACTORING.md) is completed.
+> **Workspace root:** every `marrow` command resolves the checkout root from, in order, the global `--repo-root <DIR>` flag, `$QUIDDITY_ROOT`, `$HAEC_ROOT`, then by walking up from the current directory and the executable (`quiddity-paths` crate). It fails with an explicit error instead of guessing a machine-specific path.
 
 ---
 

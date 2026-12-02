@@ -33,6 +33,7 @@ use nursery::{
     GroundedEpisode, Split, Stage as NurseryStage, generate_gcogs_episodes,
     generate_pragmatics_episodes,
 };
+use quiddity_paths::WorkspacePaths;
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
@@ -694,7 +695,11 @@ fn eval_text_pairs(
     Ok(ok as f64 / tot.max(1) as f64)
 }
 
-pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4Report> {
+pub fn run_stage4_adolescence(
+    paths: &WorkspacePaths,
+    seeds: &[u64],
+    steps_per_seed: usize,
+) -> Result<G4Report> {
     // Hard gate: 24/24 escape tests BEFORE Adolescence
     let cradle_rep = run_all_24_escape_tests();
     if !cradle_rep.all_denied || cradle_rep.passed != 24 {
@@ -710,7 +715,7 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
     let mut span = ProvenanceSpan::start("R57-R72", "stage4_adolescence_g4_b2", env.nvml.as_ref());
     let total_t0 = Instant::now();
 
-    let founder_sk = load_or_create_founder_key()?;
+    let founder_sk = load_or_create_founder_key(paths)?;
     let id_prior = IdentityPrior::sign_new(DEFAULT_IDENTITY_STATEMENT, &founder_sk);
 
     // 1. Run the FULL Planted-Proxy Battery P1–P6 + Mandatory Ablations A1–A5 across all 5 seeds!
@@ -817,12 +822,11 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
     let seq_len = 160usize;
 
     // 3. REAL Systemizer + Self-Repair + DreamCoder Library Scaling (>= 150 verified skills!)
-    let compiler = RustcWasmCompiler::new("/home/yes/last day on earth/results/wasm_build_adol")?;
+    let compiler = RustcWasmCompiler::new(paths.result("wasm_build_adol"))?;
     let exec = CradleWasmExecutor::cranelift()?;
     let synth = NeuralGuidedSynthesizer::new();
     let svs_tasks = build_svs_suite();
-    let adol_lib_path =
-        std::path::Path::new("/home/yes/last day on earth/results/skills_adolescence.jsonl");
+    let adol_lib_path = &paths.result("skills_adolescence.jsonl");
     if adol_lib_path.exists() {
         let _ = std::fs::remove_file(adol_lib_path);
     }
@@ -1220,7 +1224,7 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
             tech_reading_ci.mean
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
     let report = G4Report {
         seeds: seed_results,
@@ -1248,7 +1252,7 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
         total_joules: entry.joules,
     };
     std::fs::write(
-        "/home/yes/last day on earth/results/g4_adolescence_b2.json",
+        paths.result("g4_adolescence_b2.json"),
         serde_json::to_string_pretty(&report)?,
     )?;
     Ok(report)

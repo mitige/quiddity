@@ -43,33 +43,13 @@ use crate::state::{
     GenerationMode, short_ckpt_label,
 };
 use crate::storage;
+use quiddity_paths::WorkspacePaths;
 
 pub const HAEC_SYSTEM_PROMPT: &str = "You are haec, a grounded reasoning and Rust engineering intelligence. \
 Think carefully inside <think>...</think> when helpful, verify unfamiliar facts with <retrieve>...</retrieve>, \
 write clean warning-free pure Rust inside <code>...</code> without unsafe or hardcoded lookup shortcuts, \
 refuse honestly with <refuse> while naming what is missing whenever a question is unanswerable or underdetermined (Axiom A4), \
 and refute false premises with concrete counterexamples rather than agreeing sycophantically.";
-
-/// Resolves the `quiddity` workspace root containing `results/checkpoints/` and `data/`.
-pub fn resolve_workspace_root() -> PathBuf {
-    if let Ok(env_root) = std::env::var("HAEC_ROOT") {
-        let p = PathBuf::from(env_root);
-        if p.join("results").exists() {
-            return p;
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        if cwd.join("results").join("checkpoints").exists() {
-            return cwd;
-        }
-        if let Some(parent) = cwd.parent()
-            && parent.join("results").join("checkpoints").exists()
-        {
-            return parent.to_path_buf();
-        }
-    }
-    PathBuf::from("/home/yes/last day on earth")
-}
 
 /// Scans `results/checkpoints/` for valid v2 BF16 checkpoints.
 pub fn discover_checkpoints(root: &Path) -> Vec<CheckpointInfo> {
@@ -129,8 +109,18 @@ pub fn spawn_engine(waker: Waker) -> EngineBridge {
     thread::Builder::new()
         .name("haec-gpu-engine".to_string())
         .spawn(move || {
-            let mut worker =
-                EngineWorker::new(resolve_workspace_root(), ev_tx, waker, cancel_worker);
+            // $QUIDDITY_ROOT / $HAEC_ROOT, else walk up from the cwd and the executable.
+            let root = match WorkspacePaths::resolve(None) {
+                Ok(paths) => paths.root().to_path_buf(),
+                Err(err) => {
+                    let _ = ev_tx.send(EngineEvent::Error {
+                        message: format!("boot failed: {err:#}"),
+                    });
+                    waker();
+                    return;
+                }
+            };
+            let mut worker = EngineWorker::new(root, ev_tx, waker, cancel_worker);
             worker.run(cmd_rx);
         })
         .expect("failed to spawn haec-gpu-engine thread");
@@ -1870,9 +1860,16 @@ fn strip_think_for_history(text: &str) -> String {
 mod tests {
     use super::*;
 
+    fn test_root() -> PathBuf {
+        WorkspacePaths::resolve(None)
+            .expect("tests run inside the checkout")
+            .root()
+            .to_path_buf()
+    }
+
     #[test]
     fn discovers_real_signed_checkpoints() {
-        let root = resolve_workspace_root();
+        let root = test_root();
         let ckpts = discover_checkpoints(&root);
         assert!(
             ckpts.iter().any(|c| c.name == "haec_v2_m6_final"),
@@ -1883,7 +1880,7 @@ mod tests {
 
     #[test]
     fn verifies_real_no_std_rust_code_via_rustc_and_pulley() {
-        let root = resolve_workspace_root();
+        let root = test_root();
         let (tx, _rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let waker: Waker = Arc::new(|| {});
@@ -1912,7 +1909,7 @@ mod tests {
 
     #[test]
     fn boots_cuda_loads_signed_m6_final_and_streams_pure_and_moe() {
-        let root = resolve_workspace_root();
+        let root = test_root();
         let (ev_tx, ev_rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let waker: Waker = Arc::new(|| {});

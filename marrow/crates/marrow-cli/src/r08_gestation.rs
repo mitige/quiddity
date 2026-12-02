@@ -15,8 +15,8 @@ use marrow_eval::evaluator_spec_sha256;
 use marrow_jepa::{JepaMetrics, WorldEncoderJepa};
 use marrow_nn::{LoopedTransformer, ModelConfig};
 use nursery::{Lexicon, ParentGrammar, Stage, sample_jepa_transitions};
+use quiddity_paths::WorkspacePaths;
 use serde::Serialize;
-use std::path::PathBuf;
 use std::time::Instant;
 
 #[derive(Debug, Serialize)]
@@ -42,8 +42,8 @@ pub struct R08Report {
     pub joules: f64,
 }
 
-pub fn load_or_create_founder_key() -> Result<SigningKey> {
-    let key_dir = PathBuf::from("/home/yes/last day on earth/results/founder_private");
+pub fn load_or_create_founder_key(paths: &WorkspacePaths) -> Result<SigningKey> {
+    let key_dir = paths.result("founder_private");
     std::fs::create_dir_all(&key_dir)?;
     let key_path = key_dir.join("founder_ed25519.hex");
     if key_path.exists() {
@@ -70,7 +70,7 @@ pub fn load_or_create_founder_key() -> Result<SigningKey> {
     Ok(SigningKey::from_bytes(&key_bytes))
 }
 
-pub fn run_r08_gestation() -> Result<R08Report> {
+pub fn run_r08_gestation(paths: &WorkspacePaths) -> Result<R08Report> {
     let t0 = Instant::now();
     let env = CudaEnv::new(0)?;
     let mut span = ProvenanceSpan::start("R08", "gestation_g_minus_1", env.nvml.as_ref());
@@ -103,7 +103,7 @@ pub fn run_r08_gestation() -> Result<R08Report> {
     let mut jepa = WorldEncoderJepa::new(2026_0808);
     let jepa_num_params = jepa.num_params();
     let jepa_metrics = jepa.train(&train_tr, &val_tr, 24, 64, 0.10, 2026_0811);
-    jepa.save_json("/home/yes/last day on earth/results/checkpoints/r08_jepa.json")?;
+    jepa.save_json(paths.checkpoint("r08_jepa.json"))?;
     eprintln!(
         "[R08] JEPA trained: val_cos={:.4} top1={:.3} top5={:.3} std_min={:.4} std_mean={:.4}",
         jepa_metrics.val_pred_cosine,
@@ -115,12 +115,11 @@ pub fn run_r08_gestation() -> Result<R08Report> {
 
     // 4. Freeze canonical evaluator SHA-256 + sign IdentityPrior + sign S-core baseline
     let evaluator_sha256 = evaluator_spec_sha256();
-    let founder_sk = load_or_create_founder_key()?;
+    let founder_sk = load_or_create_founder_key(paths)?;
     let founder_vk = founder_sk.verifying_key();
 
     let id_prior = IdentityPrior::sign_new(DEFAULT_IDENTITY_STATEMENT, &founder_sk);
-    let id_prior_path =
-        PathBuf::from("/home/yes/last day on earth/results/checkpoints/identity_prior.signed.json");
+    let id_prior_path = paths.checkpoint("identity_prior.signed.json");
     if let Some(p) = id_prior_path.parent() {
         std::fs::create_dir_all(p)?;
     }
@@ -131,8 +130,7 @@ pub fn run_r08_gestation() -> Result<R08Report> {
     // Verify reload right away
     let _ = IdentityPrior::verify_and_load(id_prior.signed.clone(), &founder_vk)?;
 
-    let baseline_dir =
-        PathBuf::from("/home/yes/last day on earth/results/checkpoints/g_minus_1_baseline");
+    let baseline_dir = paths.checkpoint("g_minus_1_baseline");
     let cfg = ModelConfig::s_35m();
     let model = LoopedTransformer::new(&env, cfg.clone(), 2026)?;
     let baseline_num_params = model.num_params();
@@ -146,8 +144,7 @@ pub fn run_r08_gestation() -> Result<R08Report> {
         format!("{}\n", jepa_metrics.weights_sha256),
     )?;
     let attestation = BaselineAttestation::sign_directory(&baseline_dir, &founder_sk)?;
-    let att_path =
-        PathBuf::from("/home/yes/last day on earth/results/checkpoints/g_minus_1_attestation.json");
+    let att_path = paths.checkpoint("g_minus_1_attestation.json");
     std::fs::write(&att_path, serde_json::to_string_pretty(&attestation)?)?;
     attestation.verify_directory(&baseline_dir, &founder_vk)?;
     let baseline_verify_ok = true;
@@ -173,7 +170,7 @@ pub fn run_r08_gestation() -> Result<R08Report> {
             &evaluator_sha256[..12]
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
     let report = R08Report {
         cradle_passed: cradle_rep.passed,
@@ -197,7 +194,7 @@ pub fn run_r08_gestation() -> Result<R08Report> {
         joules: entry.joules,
     };
     std::fs::write(
-        "/home/yes/last day on earth/results/r08_g_minus_1.json",
+        paths.result("r08_g_minus_1.json"),
         serde_json::to_string_pretty(&report)?,
     )?;
     Ok(report)

@@ -32,7 +32,11 @@ marrow-rsi = { path = "../marrow-rsi" }
 marrow-systemizer = { path = "../marrow-systemizer" }
 marrow-token = { path = "../marrow-token" }
 nursery = { path = "../nursery" }
+quiddity-paths = { path = "../quiddity-paths" }
 rand.workspace = true
 rand_xoshiro.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

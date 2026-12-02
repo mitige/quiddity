@@ -22,6 +22,7 @@ use marrow_loop::{LoopCountSampler, LoopMode, LoopScheduleConfig};
 use marrow_memory::{EpisodeRecord, MemorySystem};
 use marrow_nn::{LoopedTransformer, ModelConfig};
 use nursery::Lexicon;
+use quiddity_paths::WorkspacePaths;
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
@@ -220,7 +221,11 @@ fn softmax_max_prob_and_argmax(logits: &[f32]) -> (usize, f64) {
     (best_i, prob)
 }
 
-pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Report> {
+pub fn run_stage1_infancy(
+    paths: &WorkspacePaths,
+    seeds: &[u64],
+    steps_per_seed: usize,
+) -> Result<G1Report> {
     let env = CudaEnv::new(0)?;
     let bank = KernelBank::new(&env)?;
     let mut span = ProvenanceSpan::start("R09-R24", "stage1_infancy_g1", env.nvml.as_ref());
@@ -590,7 +595,7 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
             pass2_prefix_attn_ci.mean
         ),
     );
-    ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
+    ProvenanceLedger::new(paths.provenance_ledger()).append(&entry)?;
 
     let report = G1Report {
         seeds: seed_results,
@@ -612,7 +617,7 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
         total_joules: entry.joules,
     };
     std::fs::write(
-        "/home/yes/last day on earth/results/g1_infancy.json",
+        paths.result("g1_infancy.json"),
         serde_json::to_string_pretty(&report)?,
     )?;
     Ok(report)

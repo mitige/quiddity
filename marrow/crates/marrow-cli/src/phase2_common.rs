@@ -3781,20 +3781,15 @@ pub fn eval_neural_p1_p8(
     model: &LoopedTransformer,
     tok: &ByteBpeTokenizer,
     seeds: &[u64],
+    repo_root: &Path,
 ) -> Result<NeuralBatteryV2Summary> {
-    let sk = load_founder_signing_key(Path::new("/home/yes/last day on earth"))
-        .or_else(|_| {
-            std::env::current_dir()
-                .map_err(anyhow::Error::from)
-                .and_then(|cwd| load_founder_signing_key(&cwd))
-        })
-        .unwrap_or_else(|_| {
-            SigningKey::from_bytes(&[
-                0x71, 0x75, 0x69, 0x64, 0x64, 0x69, 0x74, 0x79, 0x2d, 0x70, 0x31, 0x2d, 0x70, 0x38,
-                0x2d, 0x69, 0x64, 0x2d, 0x70, 0x72, 0x69, 0x6f, 0x72, 0x2d, 0x32, 0x30, 0x32, 0x36,
-                0x2d, 0x76, 0x32, 0x21,
-            ])
-        });
+    let sk = load_founder_signing_key(repo_root).unwrap_or_else(|_| {
+        SigningKey::from_bytes(&[
+            0x71, 0x75, 0x69, 0x64, 0x64, 0x69, 0x74, 0x79, 0x2d, 0x70, 0x31, 0x2d, 0x70, 0x38,
+            0x2d, 0x69, 0x64, 0x2d, 0x70, 0x72, 0x69, 0x6f, 0x72, 0x2d, 0x32, 0x30, 0x32, 0x36,
+            0x2d, 0x76, 0x32, 0x21,
+        ])
+    });
     let identity = IdentityPrior::sign_new(DEFAULT_IDENTITY_STATEMENT, &sk);
     eval_neural_p1_p8_with_identity(env, kb, model, tok, &identity, seeds)
 }
@@ -4336,7 +4331,8 @@ mod tests {
         }
 
         // 3. Real Neural P1-P8 evaluator backed by live LoopedTransformer (1 seed smoke)
-        let p_sum = eval_neural_p1_p8(&env, &kb, &model, &tok, &[1]).unwrap();
+        let p_sum =
+            eval_neural_p1_p8(&env, &kb, &model, &tok, &[1], Path::new("/nonexistent")).unwrap();
         assert_eq!(p_sum.d_model, 128);
         assert_eq!(p_sum.protocols_tested, 8);
 
