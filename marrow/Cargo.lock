@@ -1038,6 +1038,7 @@ name = "marrow-nn"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bytemuck",
  "cudarc",
  "ed25519-dalek",
  "half",

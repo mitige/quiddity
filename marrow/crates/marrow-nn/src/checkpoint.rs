@@ -38,34 +38,13 @@ pub struct CheckpointManifest {
     pub base_checkpoint_sha256: Option<String>,
 }
 
-fn f32_slice_to_bytes(s: &[f32]) -> &[u8] {
-    unsafe { std::slice::from_raw_parts(s.as_ptr() as *const u8, std::mem::size_of_val(s)) }
-}
-
-fn bf16_slice_to_bytes(s: &[bf16]) -> &[u8] {
-    unsafe { std::slice::from_raw_parts(s.as_ptr() as *const u8, std::mem::size_of_val(s)) }
-}
-
-fn bytes_to_f32_vec(b: &[u8]) -> Result<Vec<f32>> {
-    if b.len() % 4 != 0 {
-        return Err(anyhow!("corrupt f32 tensor byte length {}", b.len()));
+/// Copies safetensors tensor bytes (native-endian, any alignment: mmap offsets need not be
+/// 4-aligned) into an owned `Vec<T>`.
+fn bytes_to_vec<T: bytemuck::Pod>(b: &[u8], dtype: &str) -> Result<Vec<T>> {
+    if b.len() % size_of::<T>() != 0 {
+        return Err(anyhow!("corrupt {dtype} tensor byte length {}", b.len()));
     }
-    let mut out = vec![0.0f32; b.len() / 4];
-    unsafe {
-        std::ptr::copy_nonoverlapping(b.as_ptr(), out.as_mut_ptr() as *mut u8, b.len());
-    }
-    Ok(out)
-}
-
-fn bytes_to_bf16_vec(b: &[u8]) -> Result<Vec<bf16>> {
-    if b.len() % 2 != 0 {
-        return Err(anyhow!("corrupt bf16 tensor byte length {}", b.len()));
-    }
-    let mut out = vec![bf16::ZERO; b.len() / 2];
-    unsafe {
-        std::ptr::copy_nonoverlapping(b.as_ptr(), out.as_mut_ptr() as *mut u8, b.len());
-    }
-    Ok(out)
+    Ok(bytemuck::pod_collect_to_vec(b))
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -167,10 +146,10 @@ fn serialize_blobs(host_blobs: &BTreeMap<String, OwnedTensorBlob>) -> Result<Vec
     for (name, blob) in host_blobs {
         let view = match blob {
             OwnedTensorBlob::F32(shape, vals) => {
-                TensorView::new(Dtype::F32, shape.clone(), f32_slice_to_bytes(vals))?
+                TensorView::new(Dtype::F32, shape.clone(), bytemuck::cast_slice(vals))?
             }
             OwnedTensorBlob::Bf16(shape, vals) => {
-                TensorView::new(Dtype::BF16, shape.clone(), bf16_slice_to_bytes(vals))?
+                TensorView::new(Dtype::BF16, shape.clone(), bytemuck::cast_slice(vals))?
             }
         };
         views.push((name.clone(), view));
@@ -199,7 +178,7 @@ fn load_compact_tensors_into_params(
         }
         match view.dtype() {
             Dtype::BF16 => {
-                let bf_vec = bytes_to_bf16_vec(view.data())?;
+                let bf_vec = bytes_to_vec::<bf16>(view.data(), "bf16")?;
                 let f_vec: Vec<f32> = bf_vec.iter().map(|v| v.to_f32()).collect();
                 env.stream.memcpy_htod(&f_vec, &mut p.data)?;
                 if use_bf16 || p.data_bf16.is_some() {
@@ -211,7 +190,7 @@ fn load_compact_tensors_into_params(
                 }
             }
             Dtype::F32 => {
-                let f_vec = bytes_to_f32_vec(view.data())?;
+                let f_vec = bytes_to_vec::<f32>(view.data(), "f32")?;
                 env.stream.memcpy_htod(&f_vec, &mut p.data)?;
                 if use_bf16 || p.data_bf16.is_some() {
                     p.sync_bf16(env, kb)?;
@@ -261,7 +240,7 @@ pub fn save_checkpoint(
 
     let mut views: Vec<(String, TensorView<'_>)> = Vec::with_capacity(host_blobs.len());
     for (name, (shape, vals)) in &host_blobs {
-        let view = TensorView::new(Dtype::F32, shape.clone(), f32_slice_to_bytes(vals))?;
+        let view = TensorView::new(Dtype::F32, shape.clone(), bytemuck::cast_slice(vals))?;
         views.push((name.clone(), view));
     }
     let st_bytes = safetensors::serialize(views, None)?;
@@ -343,9 +322,9 @@ pub fn load_checkpoint(
         let w_view = st.tensor(&format!("w.{}", p.name))?;
         let m_view = st.tensor(&format!("m.{}", p.name))?;
         let v_view = st.tensor(&format!("v.{}", p.name))?;
-        let w_vec = bytes_to_f32_vec(w_view.data())?;
-        let m_vec = bytes_to_f32_vec(m_view.data())?;
-        let v_vec = bytes_to_f32_vec(v_view.data())?;
+        let w_vec = bytes_to_vec::<f32>(w_view.data(), "f32")?;
+        let m_vec = bytes_to_vec::<f32>(m_view.data(), "f32")?;
+        let v_vec = bytes_to_vec::<f32>(v_view.data(), "f32")?;
         env.stream.memcpy_htod(&w_vec, &mut p.data)?;
         if let Some(ref mut bf_dev) = p.data_bf16 {
             let bf_vec: Vec<bf16> = w_vec.iter().map(|&x| bf16::from_f32(x)).collect();
@@ -648,6 +627,27 @@ mod tests {
     fn m6_final_dir() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../../results/checkpoints/haec_v2_m6_final")
+    }
+
+    #[test]
+    fn tensor_bytes_round_trip_at_any_alignment() {
+        let f = [1.5f32, -0.0, f32::MAX, 3.25e-7];
+        let b = [
+            bf16::from_f32(1.5),
+            bf16::from_f32(-2.0),
+            bf16::MIN_POSITIVE,
+        ];
+        // Shift by one byte so the source is misaligned for f32/bf16 reads.
+        let mut shifted = vec![0u8];
+        shifted.extend_from_slice(bytemuck::cast_slice(&f));
+        assert_eq!(bytes_to_vec::<f32>(&shifted[1..], "f32").unwrap(), f);
+        shifted.truncate(1);
+        shifted.extend_from_slice(bytemuck::cast_slice(&b));
+        assert_eq!(bytes_to_vec::<bf16>(&shifted[1..], "bf16").unwrap(), b);
+
+        let err = bytes_to_vec::<f32>(&[0; 6], "f32").unwrap_err().to_string();
+        assert!(err.contains("corrupt f32 tensor byte length 6"), "{err}");
+        assert!(bytes_to_vec::<bf16>(&[0; 3], "bf16").is_err());
     }
 
     #[test]
