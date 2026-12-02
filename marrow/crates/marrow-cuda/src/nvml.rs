@@ -79,13 +79,18 @@ impl NvmlMonitor {
                 .get(b"nvmlInit_v2\0")
                 .or_else(|_| lib.get(b"nvmlInit\0"))
                 .context("nvmlInit_v2 symbol missing")?;
+            // Resolved before init so every early return below can balance it.
+            let fn_shutdown: Symbol<unsafe extern "C" fn() -> NvmlReturn> =
+                lib.get(b"nvmlShutdown\0")?;
+            let fn_shutdown = *fn_shutdown;
             let rc = fn_init();
             if rc != NVML_SUCCESS {
                 return Err(anyhow!("nvmlInit_v2 failed with code {rc}"));
             }
+            // NVML reference-counts init/shutdown: until `Self` owns the session,
+            // any `?` or error return must call nvmlShutdown exactly once.
+            let session = ShutdownGuard(Some(fn_shutdown));
 
-            let fn_shutdown: Symbol<unsafe extern "C" fn() -> NvmlReturn> =
-                lib.get(b"nvmlShutdown\0")?;
             let fn_get_handle: Symbol<unsafe extern "C" fn(u32, *mut NvmlDevice) -> NvmlReturn> =
                 lib.get(b"nvmlDeviceGetHandleByIndex_v2\0")
                     .or_else(|_| lib.get(b"nvmlDeviceGetHandleByIndex\0"))?;
@@ -113,8 +118,9 @@ impl NvmlMonitor {
                 return Err(anyhow!("nvmlDeviceGetHandleByIndex failed with code {rc}"));
             }
 
+            session.disarm();
             Ok(Self {
-                fn_shutdown: *fn_shutdown,
+                fn_shutdown,
                 fn_mem_info: *fn_mem_info,
                 fn_power_usage: *fn_power_usage,
                 fn_total_energy,
@@ -180,10 +186,62 @@ impl NvmlMonitor {
     }
 }
 
+/// Calls `nvmlShutdown` on drop unless disarmed (ownership passed to `NvmlMonitor`).
+struct ShutdownGuard(Option<unsafe extern "C" fn() -> NvmlReturn>);
+
+impl ShutdownGuard {
+    fn disarm(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for ShutdownGuard {
+    fn drop(&mut self) {
+        if let Some(shutdown) = self.0.take() {
+            // SAFETY: only armed after a successful nvmlInit from the same library,
+            // which the caller keeps loaded for the guard's whole lifetime.
+            unsafe {
+                let _ = shutdown();
+            }
+        }
+    }
+}
+
 impl Drop for NvmlMonitor {
     fn drop(&mut self) {
         unsafe {
             let _ = (self.fn_shutdown)();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static FAKE_SHUTDOWNS: AtomicU32 = AtomicU32::new(0);
+
+    unsafe extern "C" fn fake_shutdown() -> NvmlReturn {
+        FAKE_SHUTDOWNS.fetch_add(1, Ordering::SeqCst);
+        NVML_SUCCESS
+    }
+
+    #[test]
+    fn shutdown_guard_balances_init_unless_disarmed() {
+        drop(ShutdownGuard(Some(fake_shutdown)));
+        assert_eq!(FAKE_SHUTDOWNS.load(Ordering::SeqCst), 1);
+        ShutdownGuard(Some(fake_shutdown)).disarm();
+        assert_eq!(FAKE_SHUTDOWNS.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn failed_handle_lookup_leaves_nvml_usable() {
+        // A bogus index fails after nvmlInit succeeded: the guard must shut that
+        // session down, and a later init must still work normally.
+        assert!(NvmlMonitor::init(u32::MAX).is_err());
+        if let Ok(nvml) = NvmlMonitor::init(0) {
+            assert!(nvml.snapshot().is_ok());
         }
     }
 }

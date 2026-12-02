@@ -16,7 +16,6 @@ use anyhow::{Context, Result, anyhow};
 use cradle::{WasmSandbox, WasmSandboxConfig};
 use half::bf16;
 use marrow_cuda::CudaEnv;
-use marrow_cuda::nvml::NvmlMonitor;
 use marrow_kernels::KernelBank;
 use marrow_loop::KlExitPolicy;
 use marrow_memory::{EpisodeRecord, EpisodicStore, KnowledgePartition, LocalRagEngine, RagQuery};
@@ -156,7 +155,6 @@ struct EngineWorker {
     cancel: Arc<AtomicBool>,
     cuda: Option<CudaEnv>,
     kb: Option<KernelBank>,
-    nvml: Option<NvmlMonitor>,
     rag: Option<LocalRagEngine>,
     rag_docs: usize,
     haec_std: Option<HaecStdCrate>,
@@ -184,7 +182,6 @@ impl EngineWorker {
             cancel,
             cuda: None,
             kb: None,
-            nvml: None,
             rag: None,
             rag_docs: 0,
             haec_std: None,
@@ -286,8 +283,8 @@ impl EngineWorker {
             .unwrap_or_else(|| "haec_v2_m6_final".to_string());
         self.emit(EngineEvent::CheckpointsDiscovered { checkpoints: ckpts });
 
-        // 2. Initialize NVML, local RAG KB, haec_std, and host rustc compiler.
-        self.nvml = NvmlMonitor::init(0).ok();
+        // 2. Initialize local RAG KB, haec_std, and host rustc compiler.
+        //    (NVML comes with the CUDA env below: `CudaEnv::nvml`.)
 
         let episodic_path = self.root.join("results").join("harness_episodic.jsonl");
         let episodic =
@@ -1539,7 +1536,7 @@ impl EngineWorker {
     }
 
     fn nvml_metrics(&self) -> (f32, f32, f32, u32) {
-        if let Some(nvml) = self.nvml.as_ref()
+        if let Some(nvml) = self.cuda.as_ref().and_then(|cuda| cuda.nvml.as_ref())
             && let Ok(snap) = nvml.snapshot()
         {
             return (
