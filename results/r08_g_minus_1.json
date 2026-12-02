@@ -1,0 +1,31 @@
+{
+  "cradle_passed": 24,
+  "cradle_total": 24,
+  "cradle_all_denied": true,
+  "kernel_landlock_abi": 7,
+  "lexicon_size": 2780,
+  "construction_count": 96,
+  "parent_gen_accuracy": 1.0,
+  "parent_structural_accuracy": 1.0,
+  "jepa_num_params": 400640,
+  "jepa_metrics": {
+    "steps": 1200,
+    "train_pred_mse": 0.00030076077978609725,
+    "val_pred_mse": 0.00039850300047892975,
+    "val_pred_cosine": 0.9489916057326296,
+    "val_retrieval_top1": 0.34,
+    "val_retrieval_top5": 0.76,
+    "latent_std_min": 0.04008594304967644,
+    "latent_std_mean": 0.06141021822399409,
+    "weights_sha256": "f02ed697dcfff85c5e5e11e9b6399981999efdea1ca14ca01a4ed7da6fd03d87"
+  },
+  "evaluator_sha256": "4a47758ba66aad2e21f2ea3df79d7def2c1847a3f6e39d7f4b9ebc3dda8fd83a",
+  "identity_prior_sha256": "97ee2ec633b6fed11c7f85ff548d68b55e4ab6a8c6a248492305211d92a9e40c",
+  "baseline_model_name": "haec-S-35M",
+  "baseline_num_params": 43428353,
+  "baseline_attestation_files": 4,
+  "baseline_verify_ok": true,
+  "g_minus_1_passed": true,
+  "wall_s": 47.14592056,
+  "joules": 1919.803999999538
+}

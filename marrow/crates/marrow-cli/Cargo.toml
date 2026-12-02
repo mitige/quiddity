@@ -1,0 +1,38 @@
+[package]
+name = "marrow-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "marrow"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+console = { path = "../console" }
+cradle = { path = "../cradle" }
+cudarc.workspace = true
+ed25519-dalek.workspace = true
+half.workspace = true
+hex.workspace = true
+marrow-body = { path = "../marrow-body" }
+marrow-cuda = { path = "../marrow-cuda" }
+marrow-dusk = { path = "../marrow-dusk" }
+marrow-eval = { path = "../marrow-eval" }
+marrow-jepa = { path = "../marrow-jepa" }
+marrow-kernels = { path = "../marrow-kernels" }
+marrow-loop = { path = "../marrow-loop" }
+marrow-memory = { path = "../marrow-memory" }
+marrow-mirror = { path = "../marrow-mirror" }
+marrow-nn = { path = "../marrow-nn" }
+marrow-rsi = { path = "../marrow-rsi" }
+marrow-systemizer = { path = "../marrow-systemizer" }
+marrow-token = { path = "../marrow-token" }
+nursery = { path = "../nursery" }
+rand.workspace = true
+rand_xoshiro.workspace = true
+serde.workspace = true
+serde_json.workspace = true

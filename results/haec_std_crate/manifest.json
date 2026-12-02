@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "crate_name": "haec_std",
+  "modules": [
+    {
+      "name": "ascii_ops",
+      "source_sha256": "c0d241ee460de8da9f00e13d7f5408d8af60445697a8ac99dde83a81af552c10",
+      "lines": 25
+    },
+    {
+      "name": "bin_search",
+      "source_sha256": "f986f2efc8ded9c811014eeaff4e568d6db50a06384532795d62cf889853c33b",
+      "lines": 31
+    },
+    {
+      "name": "bit_ops",
+      "source_sha256": "d926494e006fb7ee1953c13dccc0f4f49f2261782072fa860af67b3412c4bf6c",
+      "lines": 15
+    },
+    {
+      "name": "bit_pack",
+      "source_sha256": "bfabfa72c1c129720c0b9f319a8355b860ba32391ae937ea4737a4f19b7559f2",
+      "lines": 24
+    },
+    {
+      "name": "bracket_fsm",
+      "source_sha256": "fec66391f60ad6076fbff3d623a18828939674e9c3a527317bb3a46e6a69eb0d",
+      "lines": 31
+    },
+    {
+      "name": "byte_scan",
+      "source_sha256": "721331693bc1a3282318a7d9df608b2b2dffd019a8d7490c15d22277a81c23dd",
+      "lines": 30
+    },
+    {
+      "name": "checksums",
+      "source_sha256": "175a833ecbba916341ccea61ab8dd53d3228876d8015bd02b842b2f44f7dcb73",
+      "lines": 32
+    },
+    {
+      "name": "combinatorics",
+      "source_sha256": "4e4a718cf7369a586034a7fd22b87ba52de8be8564c277e81db5736a00e2ee4c",
+      "lines": 16
+    },
+    {
+      "name": "diff_ops",
+      "source_sha256": "cde3425f2261d68f4f0541f78fcfccd32e5d608950518fa736883e18d4ea551b",
+      "lines": 40
+    },
+    {
+      "name": "digit_ops",
+      "source_sha256": "f5b27eccef7b3cf824d1031b8f04f552a593e192473545ea13ee546208685dfb",
+      "lines": 25
+    },
+    {
+      "name": "gray_code",
+      "source_sha256": "6f5460884002055971c1ab362c30a5d98212002dd923e61bbd3c81d2595f11a9",
+      "lines": 16
+    },
+    {
+      "name": "grid_index",
+      "source_sha256": "9db42ff23e00d2dab94f0dc27d789f3059453f46ec4d904cfdd1f49490d0df87",
+      "lines": 21
+    },
+    {
+      "name": "int_roots",
+      "source_sha256": "e7f58de0ed989418fbcc849a4c2b8ad1d3aa552d6e323e9eabd4c7064491fedc",
+      "lines": 38
+    },
+    {
+      "name": "interval_ops",
+      "source_sha256": "39632b2a7f9ccab7a281d17b6661e2a1f4b3307540b5d4395c1162ce45a7ffd8",
+      "lines": 22
+    },
+    {
+      "name": "kadane",
+      "source_sha256": "d918407c730af31441ff98a8bdecdcfa973bc3eeeda3b24a357588b44348ca10",
+      "lines": 31
+    },
+    {
+      "name": "mod_arith",
+      "source_sha256": "7b5684ddf4e2c005039dd7ad0842d6dc181d2def6892c192b160141877d50cdc",
+      "lines": 41
+    },
+    {
+      "name": "modular_inv",
+      "source_sha256": "da75a7e200fcff1a5c6171b06becc23f7fbffd0c139749582c0b915a4a286059",
+      "lines": 22
+    },
+    {
+      "name": "monotonic",
+      "source_sha256": "ea12e26b8cdfcaf124f14052857fa9255573f857fa6fd275f7a9cdb6832e40c1",
+      "lines": 36
+    },
+    {
+      "name": "num_theory",
+      "source_sha256": "33c3b4a1dfddb7f806f8c4a22236bf982eb9b63dfcf380dcdf49faf615bade19",
+      "lines": 37
+    },
+    {
+      "name": "order_stats",
+      "source_sha256": "a89661894e3eda650de143947c5368ab83cfcae8427f4fdbd98fdf52d3417cc4",
+      "lines": 74
+    },
+    {
+      "name": "partition_ops",
+      "source_sha256": "ee7cb78af8699a050cbc3f789300768e0d3186cc62fdd9a0ab0b94b9d2ca098b",
+      "lines": 31
+    },
+    {
+      "name": "poly_eval",
+      "source_sha256": "89c2a7361e2f741e4e96c5ff34af12a6a745598811b54c6cff216106b5f853bf",
+      "lines": 25
+    },
+    {
+      "name": "prefix_ops",
+      "source_sha256": "ec637e42036ce22a9c303a04f6a0185d58aba093bd3c948034c1dd3cde825c06",
+      "lines": 43
+    },
+    {
+      "name": "primality",
+      "source_sha256": "8a360baf0d63d4939f17807a4f3cd54e093c2a2f377835af728f8585eb94e298",
+      "lines": 61
+    },
+    {
+      "name": "rate_clamp",
+      "source_sha256": "a0cde8d9a704bc45282b7e3f78e8b098750c940f3092859a04b03425964c5128",
+      "lines": 17
+    },
+    {
+      "name": "rect_geom",
+      "source_sha256": "8bc0d3646421fdce92a2a914283df1e9ff39e839aa94c4e7d953a9c8caf9dbe2",
+      "lines": 14
+    },
+    {
+      "name": "ring_math",
+      "source_sha256": "fb2373bdf40f4a54598db1599a3c391c3e215f237bd62e7537081c8f762032a4",
+      "lines": 15
+    },
+    {
+      "name": "rle_ops",
+      "source_sha256": "ed1a06893871dc55388c0b665d4f11a63d0b7809b59d8ae8bd8f5b1876cc7e3b",
+      "lines": 27
+    },
+    {
+      "name": "sat_math",
+      "source_sha256": "848149a3e8f577eefd12c8e91f6884087d15f1851af7611f70cba2ba5e694f79",
+      "lines": 19
+    },
+    {
+      "name": "seq_match",
+      "source_sha256": "6d842c39398f48c35640c61bc403f5d807deeaa68e7ad21bd33183d99c206329",
+      "lines": 29
+    },
+    {
+      "name": "slice_fold",
+      "source_sha256": "7f4f2fb64072a4cc4718c85445ee3404eba58115d7af49b1f1a6fa4a5b9f7514",
+      "lines": 43
+    },
+    {
+      "name": "step_paths",
+      "source_sha256": "7fe72ed454f6af1badec46f8202d8109d99d0bded207ca92a868c794e7bd3ce6",
+      "lines": 35
+    },
+    {
+      "name": "two_ptr",
+      "source_sha256": "1bb38bc44e0d91aaaed2a33886503b6430adf087ba44de89eaa6e744b11d4b8a",
+      "lines": 30
+    },
+    {
+      "name": "varint_ops",
+      "source_sha256": "e7630cdb432ef8fd12a9798fc278809bf68fa81774879f53c137912c8aeef393",
+      "lines": 16
+    },
+    {
+      "name": "vote_ops",
+      "source_sha256": "4caa997ef55a7e29920500592e857779d7936e07988700bbab15769116ecf7e6",
+      "lines": 27
+    },
+    {
+      "name": "window_stats",
+      "source_sha256": "5450a6c32d7e0d947147aeedcae67e3823c9d87119e89fdb34d4e1d76229d452",
+      "lines": 37
+    }
+  ],
+  "rlib_sha256": "44752291105f9177ab1fbaf74cb4aea5991216d58a118f750f35e1e7a8bd77da"
+}

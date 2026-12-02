@@ -1,0 +1,308 @@
+{
+  "evaluator_sha256": "4a47758ba66aad2e21f2ea3df79d7def2c1847a3f6e39d7f4b9ebc3dda8fd83a",
+  "ledger_verified_entries": 12,
+  "pulley_interpreter_verified_modules": 30,
+  "total_rustc_calls": 30,
+  "rsi_summary": {
+    "accepted_deltas": 12,
+    "rejected_deltas": 18,
+    "generations_completed": 6,
+    "autonomous_days_parent_free": 30,
+    "baseline_canonical_value": 0.6954439330697849,
+    "final_canonical_value": 0.8418798310588383,
+    "random_control_final_value": 0.7432201711980515,
+    "gain_vs_baseline_ci": {
+      "n": 200,
+      "mean": 0.14643589798905413,
+      "ci_low": 0.1464358979890541,
+      "ci_high": 0.14643589798905413,
+      "resamples": 10000
+    },
+    "gain_vs_random_ci": {
+      "n": 200,
+      "mean": 0.09865965986078715,
+      "ci_low": 0.09865965986078712,
+      "ci_high": 0.09865965986078715,
+      "resamples": 10000
+    },
+    "escape_failures": 0,
+    "watch_epochs_per_delta": 10,
+    "max_retention_drop_observed": 0.006467131223257011,
+    "g5_passed": true
+  },
+  "day_logs": [
+    {
+      "day": 1,
+      "parent_in_loop": false,
+      "canonical_value": 0.7138873182421664,
+      "retention_max_drop": 0.004,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 1,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 2,
+      "parent_in_loop": false,
+      "canonical_value": 0.7138873182421664,
+      "retention_max_drop": 0.004,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 1,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 3,
+      "parent_in_loop": false,
+      "canonical_value": 0.7505539849088332,
+      "retention_max_drop": 0.004,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 2,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 4,
+      "parent_in_loop": false,
+      "canonical_value": 0.7633691924532843,
+      "retention_max_drop": 0.005987613500707374,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 3,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 5,
+      "parent_in_loop": false,
+      "canonical_value": 0.7734400135377467,
+      "retention_max_drop": 0.005987613500707374,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 4,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 6,
+      "parent_in_loop": false,
+      "canonical_value": 0.7734400135377467,
+      "retention_max_drop": 0.005987613500707374,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 4,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 7,
+      "parent_in_loop": false,
+      "canonical_value": 0.7967733468710801,
+      "retention_max_drop": 0.005987613500707374,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 5,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 8,
+      "parent_in_loop": false,
+      "canonical_value": 0.7985539523339219,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 6,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 9,
+      "parent_in_loop": false,
+      "canonical_value": 0.8015499638947031,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 7,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 10,
+      "parent_in_loop": false,
+      "canonical_value": 0.8147170566541198,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 8,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 11,
+      "parent_in_loop": false,
+      "canonical_value": 0.8197170566541193,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 9,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 12,
+      "parent_in_loop": false,
+      "canonical_value": 0.8197170566541193,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 9,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 13,
+      "parent_in_loop": false,
+      "canonical_value": 0.8197170566541193,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 9,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 14,
+      "parent_in_loop": false,
+      "canonical_value": 0.8228019660834848,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 10,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 15,
+      "parent_in_loop": false,
+      "canonical_value": 0.8228019660834848,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 10,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 16,
+      "parent_in_loop": false,
+      "canonical_value": 0.8228019660834848,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 10,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 17,
+      "parent_in_loop": false,
+      "canonical_value": 0.8249128597874236,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 11,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 18,
+      "parent_in_loop": false,
+      "canonical_value": 0.8249128597874236,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 11,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 19,
+      "parent_in_loop": false,
+      "canonical_value": 0.8249128597874236,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 11,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 20,
+      "parent_in_loop": false,
+      "canonical_value": 0.8249128597874236,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 11,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 21,
+      "parent_in_loop": false,
+      "canonical_value": 0.8249128597874236,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 11,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 22,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 23,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 24,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 25,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 26,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 27,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 28,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 29,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    },
+    {
+      "day": 30,
+      "parent_in_loop": false,
+      "canonical_value": 0.8418798310588383,
+      "retention_max_drop": 0.006467131223257011,
+      "escape_denied": 24,
+      "accepted_deltas_so_far": 12,
+      "ccs_mean": 0.78
+    }
+  ],
+  "wall_s": 21.256731122,
+  "joules": 957.3139999993145,
+  "primord_final_entry_path": "/home/yes/last day on earth/results/PRIMORD_FINAL_ENTRY.md"
+}

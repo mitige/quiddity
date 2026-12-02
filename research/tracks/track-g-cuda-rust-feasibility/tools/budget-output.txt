@@ -1,0 +1,78 @@
+usable VRAM = 10057 - 600 = 9457 MiB
+
+## Per-N weights/optimizer (16 B/param) and KV-cache / latent
+N=20M: d=384 L_u=4 unique params=19.66M  weights+opt=300 MiB  bf16 weights=38 MiB  fp32 weights=75 MiB  KV/token (K=4) bf16=24.0 KiB -> T=1024: 24 MiB  latent 4096 x d fp32=6.0 MiB
+N=40M: d=512 L_u=6 unique params=35.65M  weights+opt=544 MiB  bf16 weights=68 MiB  fp32 weights=136 MiB  KV/token (K=4) bf16=48.0 KiB -> T=1024: 48 MiB  latent 4096 x d fp32=8.0 MiB
+N=80M: d=768 L_u=8 unique params=81.79M  weights+opt=1248 MiB  bf16 weights=156 MiB  fp32 weights=312 MiB  KV/token (K=4) bf16=96.0 KiB -> T=1024: 96 MiB  latent 4096 x d fp32=12.0 MiB
+N=150M: d=1024 L_u=9 unique params=146.80M  weights+opt=2240 MiB  bf16 weights=280 MiB  fp32 weights=560 MiB  KV/token (K=4) bf16=144.0 KiB -> T=1024: 144 MiB  latent 4096 x d fp32=16.0 MiB
+
+## Activations per sample (MiB) and max batch B for usable VRAM (flash attn, chunked CE)
+| 20M | d=384 L_u=4 | K=2 | T=256 | none  | act     22.5 | head    48.2 | total     70.7 | B_max 129 |
+| 20M | d=384 L_u=4 | K=2 | T=256 | ckpt  | act      4.3 | head    48.2 | total     52.5 | B_max 174 |
+| 20M | d=384 L_u=4 | K=2 | T=512 | none  | act     45.0 | head    48.4 | total     93.4 | B_max 98 |
+| 20M | d=384 L_u=4 | K=2 | T=512 | ckpt  | act      8.6 | head    48.4 | total     57.0 | B_max 160 |
+| 20M | d=384 L_u=4 | K=2 | T=1024 | none  | act     90.0 | head    48.8 | total    138.8 | B_max 65 |
+| 20M | d=384 L_u=4 | K=2 | T=1024 | ckpt  | act     17.2 | head    48.8 | total     66.0 | B_max 138 |
+| 20M | d=384 L_u=4 | K=4 | T=256 | none  | act     45.0 | head    48.2 | total     93.2 | B_max 98 |
+| 20M | d=384 L_u=4 | K=4 | T=256 | ckpt  | act      5.8 | head    48.2 | total     54.0 | B_max 169 |
+| 20M | d=384 L_u=4 | K=4 | T=512 | none  | act     90.0 | head    48.4 | total    138.4 | B_max 66 |
+| 20M | d=384 L_u=4 | K=4 | T=512 | ckpt  | act     11.6 | head    48.4 | total     60.0 | B_max 152 |
+| 20M | d=384 L_u=4 | K=4 | T=1024 | none  | act    180.0 | head    48.8 | total    228.8 | B_max 40 |
+| 20M | d=384 L_u=4 | K=4 | T=1024 | ckpt  | act     23.2 | head    48.8 | total     72.0 | B_max 127 |
+| 40M | d=512 L_u=6 | K=2 | T=256 | none  | act     45.0 | head    48.2 | total     93.2 | B_max 95 |
+| 40M | d=512 L_u=6 | K=2 | T=256 | ckpt  | act      6.8 | head    48.2 | total     55.0 | B_max 162 |
+| 40M | d=512 L_u=6 | K=2 | T=512 | none  | act     90.0 | head    48.5 | total    138.5 | B_max 64 |
+| 40M | d=512 L_u=6 | K=2 | T=512 | ckpt  | act     13.5 | head    48.5 | total     62.0 | B_max 143 |
+| 40M | d=512 L_u=6 | K=2 | T=1024 | none  | act    180.0 | head    49.0 | total    229.0 | B_max 38 |
+| 40M | d=512 L_u=6 | K=2 | T=1024 | ckpt  | act     27.0 | head    49.0 | total     76.0 | B_max 117 |
+| 40M | d=512 L_u=6 | K=4 | T=256 | none  | act     90.0 | head    48.2 | total    138.2 | B_max 64 |
+| 40M | d=512 L_u=6 | K=4 | T=256 | ckpt  | act      9.8 | head    48.2 | total     58.0 | B_max 153 |
+| 40M | d=512 L_u=6 | K=4 | T=512 | none  | act    180.0 | head    48.5 | total    228.5 | B_max 39 |
+| 40M | d=512 L_u=6 | K=4 | T=512 | ckpt  | act     19.5 | head    48.5 | total     68.0 | B_max 131 |
+| 40M | d=512 L_u=6 | K=4 | T=1024 | none  | act    360.0 | head    49.0 | total    409.0 | B_max 21 |
+| 40M | d=512 L_u=6 | K=4 | T=1024 | ckpt  | act     39.0 | head    49.0 | total     88.0 | B_max 101 |
+| 80M | d=768 L_u=8 | K=2 | T=256 | none  | act     90.0 | head    48.4 | total    138.4 | B_max 59 |
+| 80M | d=768 L_u=8 | K=2 | T=256 | ckpt  | act     11.6 | head    48.4 | total     60.0 | B_max 136 |
+| 80M | d=768 L_u=8 | K=2 | T=512 | none  | act    180.0 | head    48.8 | total    228.8 | B_max 35 |
+| 80M | d=768 L_u=8 | K=2 | T=512 | ckpt  | act     23.2 | head    48.8 | total     72.0 | B_max 114 |
+| 80M | d=768 L_u=8 | K=2 | T=1024 | none  | act    360.0 | head    49.5 | total    409.5 | B_max 20 |
+| 80M | d=768 L_u=8 | K=2 | T=1024 | ckpt  | act     46.5 | head    49.5 | total     96.0 | B_max 85 |
+| 80M | d=768 L_u=8 | K=4 | T=256 | none  | act    180.0 | head    48.4 | total    228.4 | B_max 35 |
+| 80M | d=768 L_u=8 | K=4 | T=256 | ckpt  | act     17.6 | head    48.4 | total     66.0 | B_max 124 |
+| 80M | d=768 L_u=8 | K=4 | T=512 | none  | act    360.0 | head    48.8 | total    408.8 | B_max 20 |
+| 80M | d=768 L_u=8 | K=4 | T=512 | ckpt  | act     35.2 | head    48.8 | total     84.0 | B_max 97 |
+| 80M | d=768 L_u=8 | K=4 | T=1024 | none  | act    720.0 | head    49.5 | total    769.5 | B_max 10 |
+| 80M | d=768 L_u=8 | K=4 | T=1024 | ckpt  | act     70.5 | head    49.5 | total    120.0 | B_max 68 |
+| 150M | d=1024 L_u=9 | K=2 | T=256 | none  | act    135.0 | head    48.5 | total    183.5 | B_max 39 |
+| 150M | d=1024 L_u=9 | K=2 | T=256 | ckpt  | act     16.5 | head    48.5 | total     65.0 | B_max 111 |
+| 150M | d=1024 L_u=9 | K=2 | T=512 | none  | act    270.0 | head    49.0 | total    319.0 | B_max 22 |
+| 150M | d=1024 L_u=9 | K=2 | T=512 | ckpt  | act     33.0 | head    49.0 | total     82.0 | B_max 88 |
+| 150M | d=1024 L_u=9 | K=2 | T=1024 | none  | act    540.0 | head    50.0 | total    590.0 | B_max 12 |
+| 150M | d=1024 L_u=9 | K=2 | T=1024 | ckpt  | act     66.0 | head    50.0 | total    116.0 | B_max 62 |
+| 150M | d=1024 L_u=9 | K=4 | T=256 | none  | act    270.0 | head    48.5 | total    318.5 | B_max 22 |
+| 150M | d=1024 L_u=9 | K=4 | T=256 | ckpt  | act     25.5 | head    48.5 | total     74.0 | B_max 97 |
+| 150M | d=1024 L_u=9 | K=4 | T=512 | none  | act    540.0 | head    49.0 | total    589.0 | B_max 12 |
+| 150M | d=1024 L_u=9 | K=4 | T=512 | ckpt  | act     51.0 | head    49.0 | total    100.0 | B_max 72 |
+| 150M | d=1024 L_u=9 | K=4 | T=1024 | none  | act   1080.0 | head    50.0 | total   1130.0 | B_max 6 |
+| 150M | d=1024 L_u=9 | K=4 | T=1024 | ckpt  | act    102.0 | head    50.0 | total    152.0 | B_max 47 |
+
+## Naive (non-flash) attention penalty per sample, B=1, no ckpt (MiB)
+20M T=512 B=1 K=4: flash 90 MiB vs naive 210 MiB (+133%)
+20M T=1024 B=1 K=4: flash 180 MiB vs naive 660 MiB (+267%)
+40M T=512 B=1 K=4: flash 180 MiB vs naive 420 MiB (+133%)
+40M T=1024 B=1 K=4: flash 360 MiB vs naive 1320 MiB (+267%)
+80M T=512 B=1 K=4: flash 360 MiB vs naive 840 MiB (+133%)
+80M T=1024 B=1 K=4: flash 720 MiB vs naive 2640 MiB (+267%)
+150M T=512 B=1 K=4: flash 540 MiB vs naive 1260 MiB (+133%)
+150M T=1024 B=1 K=4: flash 1080 MiB vs naive 3960 MiB (+267%)
+
+## Throughput: FLOPs/token incl. attention quadratic term (12*T*d*K*L_u)
+20M: 6N=118M  +attn 75M = 193M FLOPs/token (K=4,T=1024);  | A: 46.1k tok/s, 1B tok=6.0h | B: 19.8k tok/s, 1B tok=14.1h | C: 5.3k tok/s, 1B tok=52.7h | decode(B=1) ~2020 tok/s, prefill ~98.9k tok/s
+40M: 6N=214M  +attn 151M = 365M FLOPs/token (K=4,T=1024);  | A: 24.5k tok/s, 1B tok=11.4h | B: 10.5k tok/s, 1B tok=26.5h | C: 2.8k tok/s, 1B tok=99.5h | decode(B=1) ~920 tok/s, prefill ~52.4k tok/s
+80M: 6N=491M  +attn 302M = 793M FLOPs/token (K=4,T=1024);  | A: 11.3k tok/s, 1B tok=24.7h | B: 4.8k tok/s, 1B tok=57.6h | C: 1.3k tok/s, 1B tok=216.1h | decode(B=1) ~358 tok/s, prefill ~24.1k tok/s
+150M: 6N=881M  +attn 453M = 1334M FLOPs/token (K=4,T=1024);  | A: 6.7k tok/s, 1B tok=41.5h | B: 2.9k tok/s, 1B tok=96.9h | C: 0.8k tok/s, 1B tok=363.5h | decode(B=1) ~192 tok/s, prefill ~14.3k tok/s
+
+## Sanity check: user run 38M, 17M env steps in 3375 s
+  if 1 step = 1 token(s): 5037 steps/s -> 5.0k tok/s, MFU(fp32 peak) = 9.0%  ; 1B tokens would take 55.1 h
+  if 1 step = 4 token(s): 5037 steps/s -> 20.1k tok/s, MFU(fp32 peak) = 36.1%  ; 1B tokens would take 13.8 h
+  if 1 step = 8 token(s): 5037 steps/s -> 40.3k tok/s, MFU(fp32 peak) = 72.1%  ; 1B tokens would take 6.9 h

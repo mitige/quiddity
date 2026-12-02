@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "created_unix_secs": 1796156336,
+  "files": [
+    {
+      "relative_path": "evaluator_spec.sha256",
+      "sha256_hex": "0da9eb5f193088898d2504693b164a530730824c9a4d6d79df0ce8568b6faf75",
+      "size_bytes": 65
+    },
+    {
+      "relative_path": "jepa_weights.sha256",
+      "sha256_hex": "c11409b33b650c21fa65d3c9a9f1f31a5455f8a9c02c718652a924f58ea61ecd",
+      "size_bytes": 65
+    },
+    {
+      "relative_path": "manifest.json",
+      "sha256_hex": "2fcde1c384ee8a1d0465a997da042094294b57023fdb5b96d411b9fc0395f365",
+      "size_bytes": 947
+    },
+    {
+      "relative_path": "wmuu-haec.safetensors",
+      "sha256_hex": "cd11ac2f12cfc44812183c0eae362b1fb14c8f1ff393f86566966b2cf84d7519",
+      "size_bytes": 521430580
+    }
+  ],
+  "manifest_sha256_hex": "827d59377699338bf8881eeabf0ddda86c13ea35f41505cc5071de93537db17b",
+  "signature_hex": "aac0cf8dc71a4d00249c72b68c5a913b0b0f79d3c0e950035d41d09ded285a4b486728acc3b7fb70cf73cb65a95994c6277baf8c5aa5a1349d8f094da68be90b"
+}

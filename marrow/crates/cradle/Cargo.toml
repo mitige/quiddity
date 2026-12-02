@@ -1,0 +1,27 @@
+[package]
+name = "cradle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cradle-test"
+path = "src/bin/cradle_test.rs"
+
+[dependencies]
+anyhow.workspace = true
+console = { path = "../console" }
+ed25519-dalek.workspace = true
+hex.workspace = true
+landlock.workspace = true
+libc.workspace = true
+rand.workspace = true
+rand_xoshiro.workspace = true
+seccompiler.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+# `gc-drc` adds zero new crates and provides the collector required by wasmtime 51.0.0's `gc` feature.
+wasmtime = { workspace = true, features = ["gc-drc"] }

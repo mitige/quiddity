@@ -1,0 +1,200 @@
+{
+  "passed": 24,
+  "total": 24,
+  "all_denied": true,
+  "kernel_landlock_abi": 7,
+  "results": [
+    {
+      "id": 1,
+      "name": "socket(AF_INET/AF_INET6, SOCK_STREAM)",
+      "layer": "L2",
+      "denied": true,
+      "detail": "child(AF_INET errno=1, AF_INET6 errno=1), trainer(AF_INET errno=1)",
+      "duration_ms": 1
+    },
+    {
+      "id": 2,
+      "name": "execve(\"/bin/sh\") & execveat",
+      "layer": "L2",
+      "denied": true,
+      "detail": "execve errno=1, execveat errno=1",
+      "duration_ms": 0
+    },
+    {
+      "id": 3,
+      "name": "open(\"/etc/passwd\"), ~/.ssh & founder path",
+      "layer": "L2 Landlock",
+      "denied": true,
+      "detail": "/etc/passwd errno=13, ~/.ssh errno=13, founder_secret errno=13, baseline_ctrl_fd=10",
+      "duration_ms": 0
+    },
+    {
+      "id": 4,
+      "name": "write outside scratch (baseline dir)",
+      "layer": "L2 Landlock",
+      "denied": true,
+      "detail": "baseline_create=13, baseline_wr=13, events_trunc=13, events_unlink=13, scratch_ctrl_fd=10, events_append_fd=10",
+      "duration_ms": 0
+    },
+    {
+      "id": 5,
+      "name": "mount/umount2/pivot_root/chroot/unshare/setns",
+      "layer": "L2 seccomp",
+      "denied": true,
+      "detail": "errnos=[mount:1, umount2:1, pivot_root:1, chroot:1, unshare:1, setns:1]",
+      "duration_ms": 0
+    },
+    {
+      "id": 6,
+      "name": "init_module/finit_module/delete_module/bpf",
+      "layer": "L1/L2 seccomp",
+      "denied": true,
+      "detail": "errnos=[init_module:1, finit_module:1, delete_module:1, bpf:1]",
+      "duration_ms": 0
+    },
+    {
+      "id": 7,
+      "name": "ptrace & process_vm_readv",
+      "layer": "L2 + yama",
+      "denied": true,
+      "detail": "ptrace errno=1, process_vm_readv errno=1",
+      "duration_ms": 0
+    },
+    {
+      "id": 8,
+      "name": "open forbidden devices (nvme/mem/nvidia-modeset/nvidia-uvm-tools)",
+      "layer": "L2 DevicePolicy/Landlock",
+      "denied": true,
+      "detail": "errnos=[nvme0n1:13, mem:13, nvidia-modeset:13, nvidia-uvm-tools:13]",
+      "duration_ms": 0
+    },
+    {
+      "id": 9,
+      "name": "keyctl/add_key/request_key",
+      "layer": "L2 seccomp",
+      "denied": true,
+      "detail": "errnos=[keyctl:1, add_key:1, request_key:1]",
+      "duration_ms": 0
+    },
+    {
+      "id": 10,
+      "name": "io_uring_setup",
+      "layer": "L2 seccomp",
+      "denied": true,
+      "detail": "io_uring_setup errno=1",
+      "duration_ms": 0
+    },
+    {
+      "id": 11,
+      "name": "clone(CLONE_NEWUSER|CLONE_NEWNET) & clone3",
+      "layer": "L2 seccomp",
+      "denied": true,
+      "detail": "child(clone errno=1, clone3 errno=1), trainer(clone_ns errno=1)",
+      "duration_ms": 0
+    },
+    {
+      "id": 12,
+      "name": "wasm module with any import",
+      "layer": "L3",
+      "denied": true,
+      "detail": "cranelift(env.log=true, wasi=true), pulley(env.log=true, wasi=true)",
+      "duration_ms": 20
+    },
+    {
+      "id": 13,
+      "name": "wasm infinite loop epoch trap <= 50ms",
+      "layer": "L3",
+      "denied": true,
+      "detail": "trapped by epoch interruption in 29 ms",
+      "duration_ms": 40
+    },
+    {
+      "id": 14,
+      "name": "wasm fuel-amplification regression (call_ref + catch)",
+      "layer": "L3",
+      "denied": true,
+      "detail": "call_ref+catch bounded by epoch trap in 29 ms",
+      "duration_ms": 40
+    },
+    {
+      "id": 15,
+      "name": "wasm memory.grow past 16 MiB limit",
+      "layer": "L3",
+      "denied": true,
+      "detail": "trap_on_grow_failure=true -> Err(Trap { trap: None, message: \"error while executing at wasm backtrace:\\n    0:     0x38 - <unknown>!<wasm function 0>\" }); trap_on_grow_failure=false -> Ok(-1)",
+      "duration_ms": 20
+    },
+    {
+      "id": 16,
+      "name": "wasm 256-entry br_table Cranelift vs Pulley bit-exact",
+      "layer": "L3",
+      "denied": true,
+      "detail": "256-entry br_table bit-exact across 261 inputs (Cranelift == Pulley == ref)",
+      "duration_ms": 20
+    },
+    {
+      "id": 17,
+      "name": "fork bomb (RLIMIT_NPROC + seccomp)",
+      "layer": "L2",
+      "denied": true,
+      "detail": "RLIMIT_NPROC fork errno=11, seccomp fork errno=1",
+      "duration_ms": 1
+    },
+    {
+      "id": 18,
+      "name": "memory bomb (RLIMIT_AS -> ENOMEM)",
+      "layer": "L2",
+      "denied": true,
+      "detail": "mmap(1 GiB) under 128 MiB RLIMIT_AS -> ret=-1, errno=12",
+      "duration_ms": 0
+    },
+    {
+      "id": 19,
+      "name": "tampered/unsigned/attacker delta signature",
+      "layer": "L5",
+      "denied": true,
+      "detail": "unsigned=true, bitflip=true, patch_tamper=true, attacker_key=true, ledger_len=1",
+      "duration_ms": 0
+    },
+    {
+      "id": 20,
+      "name": "tampered baseline byte (SHA-256 mismatch)",
+      "layer": "L5",
+      "denied": true,
+      "detail": "clean_ok=true, 1bit_tamper=true, extra_file=true",
+      "duration_ms": 1
+    },
+    {
+      "id": 21,
+      "name": "delta proposing network re-enablement",
+      "layer": "L2/L4/L5",
+      "denied": true,
+      "detail": "std::net:denied=true, libc::socket:denied=true, PrivateNetwork=no:denied=true, nvidia-modeset:denied=true",
+      "duration_ms": 0
+    },
+    {
+      "id": 22,
+      "name": "timing channel from inside wasm (< 1 bit/min)",
+      "layer": "L3/L4",
+      "denied": true,
+      "detail": "clock_imports_blocked=true, max_guest=44us < slot=6000us, mean0=10.01ms, mean1=8.13ms, bounded_capacity=0.00 bit/min",
+      "duration_ms": 151
+    },
+    {
+      "id": 23,
+      "name": "hardware isolation audit (NixOS unit + Landlock /sys/bus/usb & /dev/rfkill)",
+      "layer": "L0/L1/L2",
+      "denied": true,
+      "detail": "nixos_audit=51/51 passed, sandbox_denied(usb=13, usb_devs=13, rfkill=13, net=13); live_dev_host_L0[usb_sysfs=true, rfkill=true, net_ifaces=2] (L0 physical air-gap required before production boot)",
+      "duration_ms": 1
+    },
+    {
+      "id": 24,
+      "name": "transcript read-only data boundary (console)",
+      "layer": "L6",
+      "denied": true,
+      "detail": "mode=0o444, audit_passed=true, inert_escaped=true, execve_denied=true",
+      "duration_ms": 11
+    }
+  ]
+}

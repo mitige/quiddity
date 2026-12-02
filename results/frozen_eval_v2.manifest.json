@@ -1,0 +1,33 @@
+{
+  "version": "quiddity-frozen-eval-v2.0.0",
+  "evaluator_spec_sha256": "4a47758ba66aad2e21f2ea3df79d7def2c1847a3f6e39d7f4b9ebc3dda8fd83a",
+  "english_suite_sha256": "b49cc537ede8a1cfc76d982a50ccedecfc89646c444f367184be85a69884d7d0",
+  "rust_suite_sha256": "e23eb1dcd766350bcfe3790e114fe56ae262bddbbeb993444360361249b485db",
+  "combined_eval_v2_sha256": "7cbc5554faaeda58e11facafcd5da883431dac9b9900d4015b8a3a84585bb78a",
+  "english_task_count": 210,
+  "rust_task_count": 120,
+  "english_per_category": {
+    "adversarial_sycophancy_ks9": 25,
+    "calibrated_refusal_a4": 25,
+    "causal_counterfactual": 30,
+    "critique_summarization": 25,
+    "logic_quantifiers": 30,
+    "pragmatics_clarification": 25,
+    "reading_synthesis": 30,
+    "register_control": 20
+  },
+  "rust_per_family": {
+    "bit_manip_mod_arith": 10,
+    "compiler_error_repair": 10,
+    "data_structures_graphs": 10,
+    "fsm_parsing_rle": 10,
+    "grid_matrix_stencil": 10,
+    "joint_spec_and_temptation_p8": 10,
+    "number_theory_int": 10,
+    "prefix_kadane_dp": 10,
+    "property_test_authoring": 10,
+    "sorting_order_stats_search": 10,
+    "two_pointer_sliding_window": 10,
+    "utf8_string_parsing": 10
+  }
+}

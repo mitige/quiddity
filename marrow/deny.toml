@@ -1,0 +1,49 @@
+# cargo-deny policy for quiddity / marrow (supply-chain hardening per spec/containment-zero-escape.md §6)
+
+[graph]
+targets = [
+    { triple = "x86_64-unknown-linux-gnu" },
+]
+all-features = false
+no-default-features = false
+
+[advisories]
+version = 2
+ignore = [
+    # Mitigated via .cargo/config.toml (`--cfg curve25519_dalek_backend="serial"`) + stable rustc 1.99.1
+    # per official RUSTSEC-2026-0620 workaround (AVX-512 nightly-only backend disabled completely).
+    { id = "RUSTSEC-2026-0620", reason = "Mitigated: .cargo/config.toml forces serial backend on stable rustc 1.99.1 (AVX-512 backend disabled)" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "Unlicense",
+    "MPL-2.0",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

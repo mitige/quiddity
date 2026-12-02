@@ -1,0 +1,20 @@
+[package]
+name = "marrow-rsi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+cradle = { path = "../cradle" }
+ed25519-dalek.workspace = true
+hex.workspace = true
+marrow-eval = { path = "../marrow-eval" }
+marrow-memory = { path = "../marrow-memory" }
+marrow-systemizer = { path = "../marrow-systemizer" }
+rand.workspace = true
+rand_xoshiro.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+sha2.workspace = true

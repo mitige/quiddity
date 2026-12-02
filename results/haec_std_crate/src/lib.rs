@@ -1,0 +1,39 @@
+#![no_std]
+#![forbid(unsafe_code)]
+
+pub mod ascii_ops;
+pub mod bin_search;
+pub mod bit_ops;
+pub mod bit_pack;
+pub mod bracket_fsm;
+pub mod byte_scan;
+pub mod checksums;
+pub mod combinatorics;
+pub mod diff_ops;
+pub mod digit_ops;
+pub mod gray_code;
+pub mod grid_index;
+pub mod int_roots;
+pub mod interval_ops;
+pub mod kadane;
+pub mod mod_arith;
+pub mod modular_inv;
+pub mod monotonic;
+pub mod num_theory;
+pub mod order_stats;
+pub mod partition_ops;
+pub mod poly_eval;
+pub mod prefix_ops;
+pub mod primality;
+pub mod rate_clamp;
+pub mod rect_geom;
+pub mod ring_math;
+pub mod rle_ops;
+pub mod sat_math;
+pub mod seq_match;
+pub mod slice_fold;
+pub mod step_paths;
+pub mod two_ptr;
+pub mod varint_ops;
+pub mod vote_ops;
+pub mod window_stats;

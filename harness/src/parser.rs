@@ -1,0 +1,483 @@
+//! Incremental, streaming-safe parser for `haec` v2 special tags:
+//! `<think>...</think>`, `<retrieve>...</retrieve>`, `<result>...</result>`,
+//! `<code>...</code>` (plus markdown fenced code blocks), `<err>...</err>`, and `<refuse>`.
+
+use crate::state::MessageSegment;
+
+#[derive(Debug, Clone)]
+pub struct ParsedMessage {
+    pub segments: Vec<MessageSegment>,
+    pub refused: bool,
+}
+
+const KNOWN_OPENERS: &[&str] = &[
+    "<think>",
+    "</think>",
+    "<retrieve>",
+    "</retrieve>",
+    "<result>",
+    "</result>",
+    "<code>",
+    "</code>",
+    "<err>",
+    "</err>",
+    "<refuse>",
+    "<eot>",
+    "<eos>",
+    "<bos>",
+    "<pad>",
+    "<assistant>",
+    "<user>",
+    "<system>",
+];
+
+const CONTROL_NOISE: &[&str] = &[
+    "<eot>",
+    "<eos>",
+    "<bos>",
+    "<pad>",
+    "<assistant>",
+    "<user>",
+    "<system>",
+];
+
+/// Parses raw streamed or completed `haec` output into structured UI segments.
+///
+/// While `streaming == true`, any incomplete trailing tag prefix (e.g. `</thi`) is cleanly held
+/// back so partial tag syntax never flickers in the chat stream.
+pub fn parse_assistant_raw(raw: &str, streaming: bool) -> ParsedMessage {
+    let trimmed_input = if streaming {
+        trim_partial_tag_tail(raw)
+    } else {
+        raw
+    };
+
+    let mut segments: Vec<MessageSegment> = Vec::new();
+    let mut refused = false;
+    let mut code_idx = 0usize;
+    let mut retrieve_idx = 0usize;
+    let mut cursor = 0usize;
+
+    while cursor < trimmed_input.len() {
+        let rest = &trimmed_input[cursor..];
+        let Some((rel_pos, kind)) = find_next_marker(rest) else {
+            push_prose(&mut segments, rest, &mut refused);
+            break;
+        };
+
+        if rel_pos > 0 {
+            push_prose(&mut segments, &rest[..rel_pos], &mut refused);
+            cursor += rel_pos;
+            continue;
+        }
+
+        match kind {
+            Marker::Noise(len) => {
+                cursor += len;
+            }
+            Marker::Refuse => {
+                refused = true;
+                cursor += "<refuse>".len();
+            }
+            Marker::Think => {
+                let after = cursor + "<think>".len();
+                if let Some(close_rel) = trimmed_input[after..].find("</think>") {
+                    let body = clean_control_noise(&trimmed_input[after..after + close_rel]);
+                    if !body.trim().is_empty() {
+                        segments.push(MessageSegment::Think {
+                            text: body.trim().to_string(),
+                            open: false,
+                        });
+                    }
+                    cursor = after + close_rel + "</think>".len();
+                } else {
+                    let body = clean_control_noise(&trimmed_input[after..]);
+                    segments.push(MessageSegment::Think {
+                        text: body.trim().to_string(),
+                        open: streaming,
+                    });
+                    break;
+                }
+            }
+            Marker::Retrieve => {
+                let after = cursor + "<retrieve>".len();
+                if let Some(close_rel) = trimmed_input[after..].find("</retrieve>") {
+                    let query = clean_control_noise(&trimmed_input[after..after + close_rel])
+                        .trim()
+                        .to_string();
+                    let next_pos = after + close_rel + "</retrieve>".len();
+                    let ws_skip = trimmed_input[next_pos..]
+                        .find(|c: char| !c.is_whitespace())
+                        .unwrap_or(trimmed_input.len() - next_pos);
+                    let maybe_res = next_pos + ws_skip;
+
+                    let (result, doc_count, advance_to) =
+                        if trimmed_input[maybe_res..].starts_with("<result>") {
+                            let res_after = maybe_res + "<result>".len();
+                            if let Some(res_close) = trimmed_input[res_after..].find("</result>") {
+                                let res_body =
+                                    clean_control_noise(&trimmed_input[res_after..res_after + res_close])
+                                        .trim()
+                                        .to_string();
+                                let cnt = count_result_docs(&res_body);
+                                (Some(res_body), cnt, res_after + res_close + "</result>".len())
+                            } else {
+                                let res_body = clean_control_noise(&trimmed_input[res_after..])
+                                    .trim()
+                                    .to_string();
+                                let cnt = count_result_docs(&res_body);
+                                (Some(res_body), cnt, trimmed_input.len())
+                            }
+                        } else {
+                            (None, 0, next_pos)
+                        };
+
+                    segments.push(MessageSegment::Retrieve {
+                        idx: retrieve_idx,
+                        query,
+                        result,
+                        doc_count,
+                    });
+                    retrieve_idx += 1;
+                    cursor = advance_to;
+                } else {
+                    let query = clean_control_noise(&trimmed_input[after..]).trim().to_string();
+                    segments.push(MessageSegment::Retrieve {
+                        idx: retrieve_idx,
+                        query,
+                        result: None,
+                        doc_count: 0,
+                    });
+                    break;
+                }
+            }
+            Marker::Result => {
+                // Standalone `<result>...</result>` without an immediately preceding `<retrieve>`
+                let after = cursor + "<result>".len();
+                if let Some(close_rel) = trimmed_input[after..].find("</result>") {
+                    let res_body = clean_control_noise(&trimmed_input[after..after + close_rel])
+                        .trim()
+                        .to_string();
+                    let cnt = count_result_docs(&res_body);
+                    segments.push(MessageSegment::Retrieve {
+                        idx: retrieve_idx,
+                        query: "local kb".to_string(),
+                        result: Some(res_body),
+                        doc_count: cnt,
+                    });
+                    retrieve_idx += 1;
+                    cursor = after + close_rel + "</result>".len();
+                } else {
+                    cursor = trimmed_input.len();
+                }
+            }
+            Marker::CodeTag => {
+                let after = cursor + "<code>".len();
+                if let Some(close_rel) = trimmed_input[after..].find("</code>") {
+                    let source = unwrap_nested_code_fence(&strip_outer_code_newlines(
+                        &trimmed_input[after..after + close_rel],
+                    ));
+                    if !source.trim().is_empty() {
+                        segments.push(MessageSegment::Code {
+                            code_idx,
+                            lang: "rust".to_string(),
+                            source,
+                        });
+                        code_idx += 1;
+                    }
+                    cursor = after + close_rel + "</code>".len();
+                } else {
+                    let source = unwrap_nested_code_fence(&strip_outer_code_newlines(
+                        &trimmed_input[after..],
+                    ));
+                    if !source.trim().is_empty() || streaming {
+                        segments.push(MessageSegment::Code {
+                            code_idx,
+                            lang: "rust".to_string(),
+                            source,
+                        });
+                    }
+                    break;
+                }
+            }
+            Marker::CodeFence => {
+                let after_ticks = cursor + 3;
+                let line_end = trimmed_input[after_ticks..]
+                    .find('\n')
+                    .map(|p| after_ticks + p)
+                    .unwrap_or(trimmed_input.len());
+                let raw_lang = trimmed_input[after_ticks..line_end].trim();
+                let lang = if raw_lang.is_empty() {
+                    "rust".to_string()
+                } else {
+                    raw_lang.to_ascii_lowercase()
+                };
+                let body_start = (line_end + 1).min(trimmed_input.len());
+                if let Some(close_rel) = trimmed_input[body_start..].find("```") {
+                    let source =
+                        strip_outer_code_newlines(&trimmed_input[body_start..body_start + close_rel]);
+                    if !source.trim().is_empty() {
+                        segments.push(MessageSegment::Code {
+                            code_idx,
+                            lang,
+                            source,
+                        });
+                        code_idx += 1;
+                    }
+                    cursor = body_start + close_rel + 3;
+                } else {
+                    let source = strip_outer_code_newlines(&trimmed_input[body_start..]);
+                    if !source.trim().is_empty() || streaming {
+                        segments.push(MessageSegment::Code {
+                            code_idx,
+                            lang,
+                            source,
+                        });
+                    }
+                    break;
+                }
+            }
+            Marker::ErrTag => {
+                let after = cursor + "<err>".len();
+                if let Some(close_rel) = trimmed_input[after..].find("</err>") {
+                    let body = clean_control_noise(&trimmed_input[after..after + close_rel])
+                        .trim()
+                        .to_string();
+                    if !body.is_empty() {
+                        segments.push(MessageSegment::ErrNote(body));
+                    }
+                    cursor = after + close_rel + "</err>".len();
+                } else {
+                    let body = clean_control_noise(&trimmed_input[after..]).trim().to_string();
+                    if !body.is_empty() {
+                        segments.push(MessageSegment::ErrNote(body));
+                    }
+                    break;
+                }
+            }
+            Marker::StrayClose(len) => {
+                cursor += len;
+            }
+        }
+    }
+
+    // Check implicit refusal phrases (Axiom A4) when `<refuse>` token wasn't emitted explicitly.
+    if !refused {
+        for seg in &segments {
+            if let MessageSegment::Text(t) = seg {
+                let low = t.to_ascii_lowercase();
+                if low.contains("i don't know")
+                    || low.contains("i do not know")
+                    || low.contains("cannot determine")
+                    || low.contains("insufficient information")
+                    || low.contains("not enough information")
+                    || low.contains("unanswerable")
+                {
+                    refused = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    ParsedMessage { segments, refused }
+}
+
+/// Extracts all non-empty Rust code block sources in order from raw text.
+pub fn extract_code_blocks(raw: &str) -> Vec<(usize, String)> {
+    let parsed = parse_assistant_raw(raw, false);
+    parsed
+        .segments
+        .into_iter()
+        .filter_map(|seg| match seg {
+            MessageSegment::Code {
+                code_idx,
+                lang,
+                source,
+            } if (lang == "rust" || lang == "rs") && !source.trim().is_empty() => {
+                Some((code_idx, source))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Marker {
+    Think,
+    Retrieve,
+    Result,
+    CodeTag,
+    CodeFence,
+    ErrTag,
+    Refuse,
+    Noise(usize),
+    StrayClose(usize),
+}
+
+fn find_next_marker(s: &str) -> Option<(usize, Marker)> {
+    let candidates: &[(&str, Marker)] = &[
+        ("<think>", Marker::Think),
+        ("<retrieve>", Marker::Retrieve),
+        ("<result>", Marker::Result),
+        ("<code>", Marker::CodeTag),
+        ("```", Marker::CodeFence),
+        ("<err>", Marker::ErrTag),
+        ("<refuse>", Marker::Refuse),
+        ("</think>", Marker::StrayClose("</think>".len())),
+        ("</retrieve>", Marker::StrayClose("</retrieve>".len())),
+        ("</result>", Marker::StrayClose("</result>".len())),
+        ("</code>", Marker::StrayClose("</code>".len())),
+        ("</err>", Marker::StrayClose("</err>".len())),
+    ];
+
+    let mut best: Option<(usize, Marker)> = None;
+    for &(pat, kind) in candidates {
+        if let Some(pos) = s.find(pat)
+            && best.is_none_or(|(bpos, _)| pos < bpos)
+        {
+            best = Some((pos, kind));
+        }
+    }
+    for &noise in CONTROL_NOISE {
+        if let Some(pos) = s.find(noise)
+            && best.is_none_or(|(bpos, _)| pos < bpos)
+        {
+            best = Some((pos, Marker::Noise(noise.len())));
+        }
+    }
+    best
+}
+
+fn push_prose(segments: &mut Vec<MessageSegment>, chunk: &str, refused: &mut bool) {
+    let cleaned = clean_control_noise(chunk);
+    if cleaned.contains("<refuse>") {
+        *refused = true;
+    }
+    let cleaned = cleaned.replace("<refuse>", "");
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    if let Some(MessageSegment::Text(prev)) = segments.last_mut() {
+        if !prev.ends_with('\n') && !trimmed.starts_with('\n') {
+            prev.push('\n');
+        }
+        prev.push_str(trimmed);
+    } else {
+        segments.push(MessageSegment::Text(trimmed.to_string()));
+    }
+}
+
+fn clean_control_noise(s: &str) -> String {
+    let mut out = s.to_string();
+    for &tag in CONTROL_NOISE {
+        if out.contains(tag) {
+            out = out.replace(tag, "");
+        }
+    }
+    out
+}
+
+fn strip_outer_code_newlines(s: &str) -> String {
+    let s = s.strip_prefix('\r').unwrap_or(s);
+    let s = s.strip_prefix('\n').unwrap_or(s);
+    let s = s.strip_suffix('\n').unwrap_or(s);
+    let s = s.strip_suffix('\r').unwrap_or(s);
+    s.to_string()
+}
+
+/// Unwraps accidental markdown ```rust ... ``` fences nested inside `<code>...</code>`.
+fn unwrap_nested_code_fence(s: &str) -> String {
+    let trimmed = s.trim();
+    if let Some(after) = trimmed.strip_prefix("```") {
+        let body_start = after.find('\n').map(|i| i + 1).unwrap_or(after.len());
+        let body = &after[body_start..];
+        let body = body.trim_end().strip_suffix("```").unwrap_or(body);
+        return strip_outer_code_newlines(body);
+    }
+    s.to_string()
+}
+
+fn trim_partial_tag_tail(raw: &str) -> &str {
+    // Hold back a trailing `<...` only if it is a strict prefix of a known special tag.
+    if let Some(lt_pos) = raw.rfind('<') {
+        let tail = &raw[lt_pos..];
+        if !tail.contains('>') && tail.len() <= 16 {
+            for &tag in KNOWN_OPENERS {
+                if tag.starts_with(tail) && tail.len() < tag.len() {
+                    return &raw[..lt_pos];
+                }
+            }
+        }
+    }
+    raw
+}
+
+fn count_result_docs(result: &str) -> usize {
+    let bracket_hits = result.matches("[doc ").count()
+        + result.matches("[1]").count()
+        + result.matches("[2]").count()
+        + result.matches("[3]").count();
+    if bracket_hits > 0 {
+        bracket_hits.min(12)
+    } else if result.trim().is_empty() {
+        0
+    } else {
+        result.lines().filter(|l| !l.trim().is_empty()).count().clamp(1, 6)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_think_retrieve_code_and_prose() {
+        let raw = "<think>Check bounds.</think><retrieve>binary_search</retrieve><result>[doc 1] slice::binary_search</result>Answer:\n<code>pub fn f(x: i32) -> i32 { x + 1 }</code>\nDone.<eot>";
+        let parsed = parse_assistant_raw(raw, false);
+        assert!(!parsed.refused);
+        assert_eq!(parsed.segments.len(), 5);
+        assert!(matches!(
+            &parsed.segments[0],
+            MessageSegment::Think { text, open: false } if text == "Check bounds."
+        ));
+        assert!(matches!(
+            &parsed.segments[1],
+            MessageSegment::Retrieve { query, result: Some(_), doc_count: 1, .. } if query == "binary_search"
+        ));
+        assert!(matches!(&parsed.segments[2], MessageSegment::Text(t) if t == "Answer:"));
+        assert!(matches!(
+            &parsed.segments[3],
+            MessageSegment::Code { code_idx: 0, lang, source } if lang == "rust" && source.contains("pub fn f")
+        ));
+        assert!(matches!(&parsed.segments[4], MessageSegment::Text(t) if t == "Done."));
+    }
+
+    #[test]
+    fn handles_streaming_unclosed_think_and_partial_tag_prefix() {
+        let raw = "<think>Step one</thi";
+        let parsed = parse_assistant_raw(raw, true);
+        assert_eq!(parsed.segments.len(), 1);
+        assert!(matches!(
+            &parsed.segments[0],
+            MessageSegment::Think { text, open: true } if text == "Step one"
+        ));
+    }
+
+    #[test]
+    fn detects_refusal_tag_and_strips_it() {
+        let raw = "<think>Future price is unknowable.</think><refuse>I cannot determine a future stock price.";
+        let parsed = parse_assistant_raw(raw, false);
+        assert!(parsed.refused);
+        assert!(parsed.segments.iter().any(|s| matches!(s, MessageSegment::Text(t) if !t.contains("<refuse>"))));
+    }
+
+    #[test]
+    fn unwraps_nested_markdown_fence_inside_code_tag_and_skips_empty() {
+        let raw = "<code></code>\n<code>\n```rust\npub fn str_len(s: &str) -> usize { s.len() }\n```\n</code>";
+        let blocks = extract_code_blocks(raw);
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].1, "pub fn str_len(s: &str) -> usize { s.len() }");
+    }
+}

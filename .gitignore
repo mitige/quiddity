@@ -1,0 +1,35 @@
+# Build outputs & Nix symlinks
+**/target/
+**/result
+**/result-*
+*.tmp
+
+# Secrets & private founder signing keys (NEVER commit)
+results/founder_private/
+*.pem
+*.key
+.env
+.env.*
+
+# Machine-local runtime state, personal chat sessions, and scratch build dirs
+results/harness_sessions.json
+results/harness_sessions.json.tmp
+results/harness_episodic.jsonl
+results/wasm_build_*/
+models/.llama-cpp-vulkan
+
+# Multi-GB external GGUF expert weights (fetch via ./scripts/fetch-models.sh --gguf)
+models/*.gguf
+
+# Large / historical custom checkpoints (hosted on GitHub Release v0.1.0-checkpoints;
+# fetch via ./scripts/fetch-models.sh --checkpoints).
+# Exception: keep the active signed haec-S2 runtime checkpoint directly in Git.
+*.ckpt
+results/checkpoints/*/*.safetensors
+!results/checkpoints/haec_v2_m6_final/model.bf16.safetensors
+
+# Editor / OS clutter
+.DS_Store
+*.swp
+*.swo
+*~

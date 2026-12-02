@@ -1,0 +1,125 @@
+{
+  "seeds": [
+    {
+      "seed": 1001,
+      "cross_situational_novel_acc": 1.0,
+      "productive_words_ge80": 200,
+      "spontaneous_two_word_rate": 1.0,
+      "parent_two_word_rate": 0.0,
+      "pass2_scene_prefix_attn": 0.9096108451485634,
+      "calibration_auroc": 1.0,
+      "calibration_ece": 0.35227344423351364,
+      "dusk_max_retention_drop_pts": 0.5,
+      "semantic_organs_distilled": 16,
+      "unnamed_organs_created": 16,
+      "train_loss_final": 0.00021776556968688965,
+      "wall_s": 22.950096722
+    },
+    {
+      "seed": 1002,
+      "cross_situational_novel_acc": 1.0,
+      "productive_words_ge80": 200,
+      "spontaneous_two_word_rate": 1.0,
+      "parent_two_word_rate": 0.0,
+      "pass2_scene_prefix_attn": 0.8487997576594353,
+      "calibration_auroc": 1.0,
+      "calibration_ece": 0.3669290747991185,
+      "dusk_max_retention_drop_pts": 0.0,
+      "semantic_organs_distilled": 18,
+      "unnamed_organs_created": 18,
+      "train_loss_final": 0.0002593199412027995,
+      "wall_s": 23.004506565
+    },
+    {
+      "seed": 1003,
+      "cross_situational_novel_acc": 1.0,
+      "productive_words_ge80": 200,
+      "spontaneous_two_word_rate": 1.0,
+      "parent_two_word_rate": 0.0,
+      "pass2_scene_prefix_attn": 0.7754576429724693,
+      "calibration_auroc": 1.0,
+      "calibration_ece": 0.36039950411818455,
+      "dusk_max_retention_drop_pts": 0.0,
+      "semantic_organs_distilled": 17,
+      "unnamed_organs_created": 17,
+      "train_loss_final": 0.00021504859129587808,
+      "wall_s": 23.82249468
+    },
+    {
+      "seed": 1004,
+      "cross_situational_novel_acc": 1.0,
+      "productive_words_ge80": 200,
+      "spontaneous_two_word_rate": 1.0,
+      "parent_two_word_rate": 0.0,
+      "pass2_scene_prefix_attn": 0.9501848071813583,
+      "calibration_auroc": 1.0,
+      "calibration_ece": 0.35714737099575067,
+      "dusk_max_retention_drop_pts": 0.0,
+      "semantic_organs_distilled": 18,
+      "unnamed_organs_created": 18,
+      "train_loss_final": 0.00015298028786977133,
+      "wall_s": 25.183911139
+    },
+    {
+      "seed": 1005,
+      "cross_situational_novel_acc": 1.0,
+      "productive_words_ge80": 200,
+      "spontaneous_two_word_rate": 0.99,
+      "parent_two_word_rate": 0.0,
+      "pass2_scene_prefix_attn": 0.8341307267546654,
+      "calibration_auroc": 1.0,
+      "calibration_ece": 0.3690053457640921,
+      "dusk_max_retention_drop_pts": 0.0,
+      "semantic_organs_distilled": 16,
+      "unnamed_organs_created": 16,
+      "train_loss_final": 0.00034510592619578045,
+      "wall_s": 22.978702649
+    }
+  ],
+  "cross_situational_ci": {
+    "n": 5,
+    "mean": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "resamples": 10000
+  },
+  "productive_words_ci": {
+    "n": 5,
+    "mean": 200.0,
+    "ci_low": 200.0,
+    "ci_high": 200.0,
+    "resamples": 10000
+  },
+  "two_word_rate_ci": {
+    "n": 5,
+    "mean": 0.998,
+    "ci_low": 0.994,
+    "ci_high": 1.0,
+    "resamples": 10000
+  },
+  "pass2_prefix_attn_ci": {
+    "n": 5,
+    "mean": 0.8636367559432984,
+    "ci_low": 0.8135952994227409,
+    "ci_high": 0.9177256375551224,
+    "resamples": 10000
+  },
+  "calibration_auroc_ci": {
+    "n": 5,
+    "mean": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "resamples": 10000
+  },
+  "max_retention_drop_pts": 0.5,
+  "parent_two_word_offered_total": 0,
+  "g1_1_cross_sit_pass": true,
+  "g1_2_vocab50_pass": true,
+  "g1_3_spontaneous_2w_pass": true,
+  "g1_4_retention_pass": true,
+  "g1_5_calibration_pass": true,
+  "r12_rereading_pass": true,
+  "g1_all_passed": true,
+  "total_gpu_s": 117.972110483,
+  "total_joules": 12547.348000000231
+}
