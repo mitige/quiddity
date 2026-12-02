@@ -320,8 +320,10 @@ impl EngineWorker {
                 Ok(pool) => {
                     self.llm_pool = Some(pool);
                 }
-                Err(_) => {
-                    // Graceful degradation to standalone haec-S2 when no local GGUF/llama-server exists.
+                Err(err) => {
+                    // Graceful degradation to standalone haec-S2 when no local GGUF/llama-server
+                    // exists, but say why: boot errors carry the llama-server stderr tail.
+                    eprintln!("MoE expert pool unavailable, continuing with haec-s2 only: {err:#}");
                     self.llm_pool = None;
                 }
             }
