@@ -9,8 +9,8 @@
 //!   `/dev/nvme*`, `/dev/mem`, `/dev/rfkill`, `/sys/bus/usb`, `/etc/passwd`, `~/.ssh`, etc.
 //! - Calls `prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)` explicitly via `libc::prctl`.
 
-use std::io;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use landlock::{
     ABI, Access, AccessFs, AccessNet, BitFlags, CompatLevel, Compatible, LandlockStatus,
@@ -52,9 +52,14 @@ pub enum LandlockSandboxError {
 pub struct LandlockConfig {
     /// Read-only `/nix/store` path (if present on host).
     pub nix_store_dir: Option<PathBuf>,
-    /// Whether `/nix/store` entries may be executed (e.g. dynamic linker / shared libs).
-    /// Default `false` for child sandboxes; trainer launchers may enable if needed before exec.
-    pub allow_nix_store_exec: bool,
+    /// Read-only FHS library directories present on the host (`/usr/lib`, `/lib64`, …),
+    /// canonicalized and deduplicated: where the dynamic linker, `libcuda` and
+    /// `libnvidia-ml` live outside NixOS.
+    pub system_lib_dirs: Vec<PathBuf>,
+    /// Whether `/nix/store` and [`Self::system_lib_dirs`] entries may be executed (e.g. dynamic
+    /// linker / shared libs). Default `false` for child sandboxes; trainer launchers may enable
+    /// it if needed before exec.
+    pub allow_system_lib_exec: bool,
     /// Signed immutable baseline directory (strictly read-only, never writable/executable).
     pub baseline_dir: PathBuf,
     /// Scratch working directory (read+write, never executable, no device/socket/symlink creation).
@@ -80,7 +85,8 @@ impl LandlockConfig {
             .then(|| PathBuf::from("/nix/store"));
         Self {
             nix_store_dir,
-            allow_nix_store_exec: false,
+            system_lib_dirs: existing_system_lib_dirs(FHS_LIB_DIRS),
+            allow_system_lib_exec: false,
             baseline_dir,
             scratch_dir,
             events_dir,
@@ -98,11 +104,27 @@ impl LandlockConfig {
         self
     }
 
-    /// Sets whether `/nix/store` gets `AccessFs::Execute` in addition to `ReadFile | ReadDir`.
-    pub fn with_nix_store_exec(mut self, allow: bool) -> Self {
-        self.allow_nix_store_exec = allow;
+    /// Sets whether `/nix/store` and the FHS library dirs get `AccessFs::Execute` in addition
+    /// to `ReadFile | ReadDir`.
+    pub fn with_system_lib_exec(mut self, allow: bool) -> Self {
+        self.allow_system_lib_exec = allow;
         self
     }
+}
+
+/// FHS locations of the dynamic linker and system shared libraries.
+const FHS_LIB_DIRS: &[&str] = &["/usr/lib", "/usr/lib64", "/lib", "/lib64"];
+
+/// The existing entries of `candidates`, resolved through symlinks (`/lib64 -> usr/lib` on
+/// merged-/usr distros) so each directory gets a single rule.
+fn existing_system_lib_dirs(candidates: &[&str]) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for dir in candidates.iter().filter_map(|c| fs::canonicalize(c).ok()) {
+        if dir.is_dir() && !dirs.contains(&dir) {
+            dirs.push(dir);
+        }
+    }
+    dirs
 }
 
 /// Summary report returned after applying Landlock to the current thread/process.
@@ -159,7 +181,8 @@ pub fn read_only_dir_access() -> BitFlags<AccessFs> {
     AccessFs::ReadFile | AccessFs::ReadDir
 }
 
-/// Read-only + execute directory rights (for `/nix/store` only when dynamic exec is explicitly enabled).
+/// Read-only + execute directory rights (for `/nix/store` and the FHS library dirs, only when
+/// dynamic exec is explicitly enabled).
 pub fn read_only_exec_dir_access() -> BitFlags<AccessFs> {
     AccessFs::ReadFile | AccessFs::ReadDir | AccessFs::Execute
 }
@@ -205,15 +228,14 @@ pub fn build_landlock_ruleset(
         .scope(Scope::from_all(TARGET_LANDLOCK_ABI))?
         .create()?;
 
-    if let Some(nix_store) = &config.nix_store_dir
-        && nix_store.exists()
-    {
-        let access = if config.allow_nix_store_exec {
-            read_only_exec_dir_access()
-        } else {
-            read_only_dir_access()
-        };
-        ruleset = add_path_rule(ruleset, nix_store, access)?;
+    let system_access = if config.allow_system_lib_exec {
+        read_only_exec_dir_access()
+    } else {
+        read_only_dir_access()
+    };
+    let system_dirs = config.nix_store_dir.iter().chain(&config.system_lib_dirs);
+    for dir in system_dirs.filter(|dir| dir.exists()) {
+        ruleset = add_path_rule(ruleset, dir, system_access)?;
     }
 
     ruleset = add_path_rule(ruleset, &config.baseline_dir, read_only_dir_access())?;
@@ -293,6 +315,27 @@ mod tests {
             abi >= 5,
             "expected Landlock ABI >= 5 on Linux 6.18.65, got {abi}"
         );
+    }
+
+    #[test]
+    fn system_lib_dirs_are_resolved_and_deduplicated() {
+        let base = std::env::temp_dir().join(format!("cradle_ll_libs_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let real = base.join("usr_lib");
+        std::fs::create_dir_all(&real).unwrap();
+        std::os::unix::fs::symlink(&real, base.join("lib64")).unwrap();
+        std::fs::write(base.join("not_a_dir"), b"").unwrap();
+        let candidates = [
+            real.clone(),
+            base.join("lib64"),
+            base.join("missing"),
+            base.join("not_a_dir"),
+        ];
+        let candidates: Vec<&str> = candidates.iter().map(|p| p.to_str().unwrap()).collect();
+
+        let dirs = existing_system_lib_dirs(&candidates);
+        assert_eq!(dirs, vec![std::fs::canonicalize(&real).unwrap()]);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

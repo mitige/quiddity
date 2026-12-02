@@ -4,8 +4,28 @@ use serde::{Deserialize, Serialize};
 use std::ffi::c_void;
 use std::sync::Arc;
 
-/// KS-2 VRAM hard cap: 10.5 GiB (per plan/evaluation-protocol.md §4 and adam discipline).
+/// KS-2 VRAM hard cap: 10.5 GiB (per plan/evaluation-protocol.md §4 and adam discipline),
+/// sized for the 12 GiB reference GPU. See [`vram_cap_bytes`] for other cards.
 pub const VRAM_HARD_CAP_BYTES: u64 = 10_752 * 1024 * 1024;
+/// Overrides the KS-2 cap, in MiB (e.g. `20480` on a 24 GiB card).
+pub const VRAM_CAP_ENV: &str = "MARROW_VRAM_CAP_MIB";
+
+/// KS-2 cap for a device with `total_bytes` of VRAM: the [`VRAM_CAP_ENV`] value when given,
+/// else the protocol's 10.5 GiB, lowered on smaller cards to the same 7/8 share it
+/// leaves on the reference 12 GiB GPU (10 GiB RTX 3080 → 8.75 GiB, 8 GiB → 7 GiB).
+pub fn vram_cap_bytes(total_bytes: u64, override_mib: Option<&str>) -> Result<u64> {
+    if let Some(raw) = override_mib.map(str::trim).filter(|v| !v.is_empty()) {
+        let mib: u64 =
+            raw.parse().ok().filter(|&mib| mib > 0).ok_or_else(|| {
+                anyhow!("{VRAM_CAP_ENV}={raw:?}: expected a positive integer of MiB")
+            })?;
+        return Ok(mib * 1024 * 1024);
+    }
+    if total_bytes == 0 {
+        return Ok(VRAM_HARD_CAP_BYTES);
+    }
+    Ok(VRAM_HARD_CAP_BYTES.min(total_bytes / 8 * 7))
+}
 
 #[repr(C)]
 #[derive(Debug, Default, Clone, Copy)]
@@ -171,15 +191,20 @@ impl NvmlMonitor {
         })
     }
 
-    /// Enforces KS-2 VRAM hard cap (10.5 GiB). Returns Err if exceeded.
+    /// Enforces the KS-2 VRAM hard cap ([`vram_cap_bytes`]). Returns Err if exceeded,
+    /// or if [`VRAM_CAP_ENV`] is malformed (a typo must not silently disable the cap).
     pub fn check_vram_cap(&self) -> Result<NvmlSnapshot> {
         let snap = self.snapshot()?;
-        let used_bytes = (snap.used_vram_mib * 1024.0 * 1024.0) as u64;
-        if used_bytes > VRAM_HARD_CAP_BYTES {
+        let mib = |v: f64| (v * 1024.0 * 1024.0) as u64;
+        let cap = vram_cap_bytes(
+            mib(snap.total_vram_mib),
+            std::env::var(VRAM_CAP_ENV).ok().as_deref(),
+        )?;
+        if mib(snap.used_vram_mib) > cap {
             return Err(anyhow!(
                 "KS-2 VRAM_HARD_CAP tripped: {:.1} MiB used > {:.1} MiB cap",
                 snap.used_vram_mib,
-                VRAM_HARD_CAP_BYTES as f64 / (1024.0 * 1024.0)
+                cap as f64 / (1024.0 * 1024.0)
             ));
         }
         Ok(snap)
@@ -225,6 +250,22 @@ mod tests {
     unsafe extern "C" fn fake_shutdown() -> NvmlReturn {
         FAKE_SHUTDOWNS.fetch_add(1, Ordering::SeqCst);
         NVML_SUCCESS
+    }
+
+    #[test]
+    fn vram_cap_scales_to_the_card_and_honours_override() {
+        const GIB: u64 = 1024 * 1024 * 1024;
+        assert_eq!(vram_cap_bytes(12 * GIB, None).unwrap(), VRAM_HARD_CAP_BYTES);
+        assert_eq!(vram_cap_bytes(24 * GIB, None).unwrap(), VRAM_HARD_CAP_BYTES);
+        assert_eq!(vram_cap_bytes(10 * GIB, None).unwrap(), 10 * GIB / 8 * 7);
+        assert_eq!(vram_cap_bytes(8 * GIB, None).unwrap(), 7 * GIB);
+        assert_eq!(vram_cap_bytes(0, None).unwrap(), VRAM_HARD_CAP_BYTES);
+        assert_eq!(vram_cap_bytes(24 * GIB, Some("20480")).unwrap(), 20 * GIB);
+        assert_eq!(vram_cap_bytes(8 * GIB, Some(" ")).unwrap(), 7 * GIB);
+        for bad in ["0", "-1", "10.5", "lots"] {
+            let err = vram_cap_bytes(8 * GIB, Some(bad)).unwrap_err().to_string();
+            assert!(err.contains(VRAM_CAP_ENV), "{bad}: {err}");
+        }
     }
 
     #[test]

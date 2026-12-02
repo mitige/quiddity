@@ -400,6 +400,7 @@ impl EngineWorker {
             vram_total_mib: vram_total,
             power_w,
             temp_c,
+            gpu_name: self.gpu_name(),
         });
         Ok(())
     }
@@ -1538,7 +1539,36 @@ impl EngineWorker {
                 snap.temp_c,
             );
         }
-        (0.0, 12_288.0, 0.0, 0)
+        // No NVML (e.g. driver without libnvidia-ml): the CUDA driver still knows the
+        // memory split; power and temperature stay unknown. 0/0 means "no GPU info",
+        // which callers read as zero free VRAM rather than guessing a card size.
+        const MIB: f32 = 1024.0 * 1024.0;
+        match self.cuda.as_ref().map(|cuda| cuda.ctx.mem_get_info()) {
+            Some(Ok((free, total))) => ((total - free) as f32 / MIB, total as f32 / MIB, 0.0, 0),
+            _ => (0.0, 0.0, 0.0, 0),
+        }
+    }
+
+    fn gpu_name(&self) -> String {
+        self.cuda
+            .as_ref()
+            .and_then(|cuda| cuda.ctx.name().ok())
+            .map_or_else(|| "gpu".to_string(), |name| short_gpu_name(&name))
+    }
+}
+
+/// "NVIDIA GeForce RTX 3080" → "rtx 3080", for the sidebar's lowercase style.
+fn short_gpu_name(name: &str) -> String {
+    let short = name
+        .split_whitespace()
+        .filter(|w| !w.eq_ignore_ascii_case("nvidia") && !w.eq_ignore_ascii_case("geforce"))
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    if short.is_empty() {
+        name.trim().to_lowercase()
+    } else {
+        short
     }
 }
 
@@ -1867,6 +1897,14 @@ mod tests {
             .expect("tests run inside the checkout")
             .root()
             .to_path_buf()
+    }
+
+    #[test]
+    fn short_gpu_name_drops_vendor_branding() {
+        assert_eq!(short_gpu_name("NVIDIA GeForce RTX 3080"), "rtx 3080");
+        assert_eq!(short_gpu_name("NVIDIA RTX A6000"), "rtx a6000");
+        assert_eq!(short_gpu_name("NVIDIA H100 80GB HBM3"), "h100 80gb hbm3");
+        assert_eq!(short_gpu_name("NVIDIA"), "nvidia");
     }
 
     #[test]

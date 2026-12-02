@@ -835,15 +835,13 @@ impl LlmExpertPool {
             .arg("127.0.0.1")
             .arg("--port")
             .arg(port.to_string())
-            .env(
-                "VK_ICD_FILENAMES",
-                std::env::var("VK_ICD_FILENAMES").unwrap_or_else(|_| {
-                    "/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json".to_string()
-                }),
-            )
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
+
+        if let Some(icd) = nixos_vulkan_icd() {
+            cmd.env("VK_ICD_FILENAMES", icd);
+        }
 
         let mut child = cmd
             .spawn()
@@ -1358,7 +1356,16 @@ fn parse_http_host_port(url: &str) -> Option<(String, u16)> {
     }
 }
 
-/// Locates `llama-server` from `LLAMA_SERVER_BIN`, `PATH`, or `/nix/store/*-llama-cpp-*`.
+/// NixOS keeps the NVIDIA Vulkan ICD outside the loader's search path, so point llama-server
+/// at it there. Elsewhere (or when the user already exported `VK_ICD_FILENAMES`, which the
+/// child inherits) the Vulkan loader's own discovery is left alone.
+fn nixos_vulkan_icd() -> Option<&'static Path> {
+    const NIXOS_NVIDIA_ICD: &str = "/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json";
+    let icd = Path::new(NIXOS_NVIDIA_ICD);
+    (std::env::var_os("VK_ICD_FILENAMES").is_none() && icd.is_file()).then_some(icd)
+}
+
+/// Locates `llama-server` from `LLAMA_SERVER_BIN`, `PATH`, or (on Nix) `/nix/store/*-llama-cpp-*`.
 pub fn find_llama_server_bin() -> Option<PathBuf> {
     if let Ok(p) = std::env::var("LLAMA_SERVER_BIN") {
         let pb = PathBuf::from(p);

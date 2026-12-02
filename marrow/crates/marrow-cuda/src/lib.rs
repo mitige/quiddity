@@ -1,7 +1,7 @@
 pub mod nvml;
 pub mod provenance;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, bail};
 use core::ffi::c_void;
 use cudarc::cublas::{
     CudaBlas, Gemm, GemmConfig, StridedBatchedConfig, result as cublas_result, sys as cublas_sys,
@@ -23,7 +23,46 @@ use std::sync::{Arc, Mutex};
 
 use nvml::NvmlMonitor;
 
-pub const DEFAULT_ARCH: &str = "compute_86";
+/// Overrides the NVRTC target, e.g. `compute_89` or `sm_86`; default: the device's own SM.
+pub const CUDA_ARCH_ENV: &str = "MARROW_CUDA_ARCH";
+/// Minimum compute capability (major, minor): the FlashAttention-2 and BF16 tensor-core
+/// kernels emit `mma.sync.aligned.m16n8k16` with bf16 operands, which needs SM 8.0+.
+pub const MIN_COMPUTE_CAPABILITY: (u32, u32) = (8, 0);
+
+/// NVRTC `--gpu-architecture` for a device of compute capability `sm_major.sm_minor`,
+/// or the validated `override_arch` (the [`CUDA_ARCH_ENV`] value) when given.
+pub fn nvrtc_arch(sm_major: u32, sm_minor: u32, override_arch: Option<&str>) -> Result<String> {
+    let (arch, cc) = match override_arch.map(str::trim).filter(|v| !v.is_empty()) {
+        Some(arch) => {
+            let digits = arch
+                .strip_prefix("compute_")
+                .or_else(|| arch.strip_prefix("sm_"))
+                .map(|rest| rest.trim_end_matches(|c: char| c.is_ascii_alphabetic()))
+                .filter(|d| (2..=3).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()))
+                .ok_or_else(|| {
+                    anyhow!(
+                        "{CUDA_ARCH_ENV}={arch:?}: expected compute_XY or sm_XY (e.g. compute_86)"
+                    )
+                })?;
+            let cc: u32 = digits.parse()?;
+            (arch.to_string(), (cc / 10, cc % 10))
+        }
+        None => (
+            format!("compute_{sm_major}{sm_minor}"),
+            (sm_major, sm_minor),
+        ),
+    };
+    if cc < MIN_COMPUTE_CAPABILITY {
+        let (min_major, min_minor) = MIN_COMPUTE_CAPABILITY;
+        bail!(
+            "{arch} (SM {}.{}) is below the SM {min_major}.{min_minor} minimum: marrow's \
+             FlashAttention-2 / BF16 kernels use mma.sync.aligned.m16n8k16",
+            cc.0,
+            cc.1
+        );
+    }
+    Ok(arch)
+}
 
 /// Environment variable cuBLAS reads (once, when a handle is created) to pick its workspace.
 pub const CUBLAS_WORKSPACE_CONFIG_ENV: &str = "CUBLAS_WORKSPACE_CONFIG";
@@ -108,6 +147,8 @@ pub struct CudaEnv {
     pub blas_tf32: CudaBlas,
     pub blas_lt: CudaBlasLT,
     pub nvml: Option<NvmlMonitor>,
+    /// NVRTC target for every kernel this env compiles (see [`nvrtc_arch`]).
+    pub arch: String,
     pub cache_dir: PathBuf,
     modules: Mutex<HashMap<String, Arc<CudaModule>>>,
 }
@@ -121,6 +162,16 @@ impl CudaEnv {
 
         let ctx = CudaContext::new(ordinal)
             .with_context(|| format!("Failed to initialize CUDA context on ordinal {ordinal}"))?;
+        let sm_major = ctx
+            .attribute(cu_sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR)?;
+        let sm_minor = ctx
+            .attribute(cu_sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR)?;
+        let arch = nvrtc_arch(
+            sm_major as u32,
+            sm_minor as u32,
+            std::env::var(CUDA_ARCH_ENV).ok().as_deref(),
+        )
+        .with_context(|| format!("selecting the NVRTC target for CUDA device {ordinal}"))?;
         let stream = ctx.default_stream();
         let copy_stream = ctx
             .new_stream()
@@ -149,6 +200,7 @@ impl CudaEnv {
             blas_tf32,
             blas_lt,
             nvml,
+            arch,
             cache_dir,
             modules: Mutex::new(HashMap::new()),
         })
@@ -178,7 +230,7 @@ impl CudaEnv {
             .ctx
             .attribute(cu_sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_WARP_SIZE)?;
 
-        let (free_vram_mib, total_vram_mib) = match cudarc::driver::result::mem_get_info() {
+        let (free_vram_mib, total_vram_mib) = match self.ctx.mem_get_info() {
             Ok((free, total)) => (
                 free as f64 / (1024.0 * 1024.0),
                 total as f64 / (1024.0 * 1024.0),
@@ -211,11 +263,11 @@ impl CudaEnv {
         })
     }
 
-    /// Compile CUDA-C source via NVRTC with arch=compute_86 and deterministic flags,
+    /// Compile CUDA-C source via NVRTC for [`Self::arch`] with deterministic flags,
     /// caching PTX by content SHA-256 on disk and in memory.
     pub fn compile_and_load(&self, name: &str, cuda_src: &str) -> Result<Arc<CudaModule>> {
         let mut hasher = Sha256::new();
-        hasher.update(DEFAULT_ARCH.as_bytes());
+        hasher.update(self.arch.as_bytes());
         hasher.update(b"|fast_math=false|");
         hasher.update(cuda_src.as_bytes());
         let hash_hex = hex::encode(hasher.finalize());
@@ -232,7 +284,8 @@ impl CudaEnv {
             Ptx::from_file(&cache_file)
         } else {
             let opts = CompileOptions {
-                arch: Some(DEFAULT_ARCH),
+                // `arch` wants a `&'static str`; pass the runtime target as a raw flag.
+                options: vec![format!("--gpu-architecture={}", self.arch)],
                 use_fast_math: Some(false),
                 name: Some(format!("{name}.cu")),
                 ..Default::default()
@@ -884,6 +937,31 @@ impl CudaEnv {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nvrtc_arch_follows_the_device_and_rejects_pre_ampere() {
+        assert_eq!(nvrtc_arch(8, 6, None).unwrap(), "compute_86");
+        assert_eq!(nvrtc_arch(8, 9, Some("")).unwrap(), "compute_89");
+        assert_eq!(nvrtc_arch(9, 0, None).unwrap(), "compute_90");
+        assert_eq!(nvrtc_arch(12, 0, None).unwrap(), "compute_120");
+        let err = nvrtc_arch(7, 5, None).unwrap_err().to_string();
+        assert!(err.contains("SM 7.5") && err.contains("SM 8.0"), "{err}");
+    }
+
+    #[test]
+    fn nvrtc_arch_override_is_validated() {
+        assert_eq!(nvrtc_arch(8, 6, Some("compute_80")).unwrap(), "compute_80");
+        assert_eq!(nvrtc_arch(8, 6, Some(" sm_89 ")).unwrap(), "sm_89");
+        assert_eq!(
+            nvrtc_arch(9, 0, Some("compute_90a")).unwrap(),
+            "compute_90a"
+        );
+        assert!(nvrtc_arch(8, 6, Some("compute_75")).is_err());
+        for bad in ["86", "compute_", "compute_8x", "gfx1100", "compute_8"] {
+            let err = nvrtc_arch(8, 6, Some(bad)).unwrap_err().to_string();
+            assert!(err.contains(CUDA_ARCH_ENV), "{bad}: {err}");
+        }
+    }
 
     #[test]
     fn recognises_documented_deterministic_cublas_workspaces() {

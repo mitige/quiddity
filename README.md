@@ -88,7 +88,7 @@ flowchart TB
 ### Hardware & OS Prerequisites
 
 - **Tested host:** x86_64 Linux (NixOS 27.05, Linux 6.18.65), **NVIDIA RTX 3060 12 GB** (SM 8.6), NVIDIA CUDA driver 13.5, NVIDIA Vulkan ICD, `rustc 1.99.1`, `lld 21.1.8`, `wasm32-unknown-unknown` stdlib target.
-- **Note on other GPUs / non-NixOS Linux:** Currently `marrow-cuda` hardcodes `compute_86`. See [`REFACTORING.md`](REFACTORING.md) (`P1-2`) for the exact lines to generalize first if running on another GPU or distro. The workspace root is auto-detected (or set with `--repo-root` / `QUIDDITY_ROOT`).
+- **Note on other GPUs / non-NixOS Linux:** NVRTC targets the detected GPU (any SM ≥ 8.0, override with `MARROW_CUDA_ARCH`), the KS-2 VRAM cap scales to the card (override with `MARROW_VRAM_CAP_MIB`), and NixOS-only driver paths are used only when present. The workspace root is auto-detected (or set with `--repo-root` / `QUIDDITY_ROOT`).
 
 ### 1. Clone & Fetch Models
 

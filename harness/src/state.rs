@@ -383,14 +383,15 @@ impl Default for MindTelemetry {
             craving: 0.0,
             dom_hack: 0.0,
             vram_used_mib: 0.0,
-            vram_total_mib: 12_288.0,
+            // Filled from the live device by `EngineEvent::Ready`.
+            vram_total_mib: 0.0,
             power_w: 0.0,
             temp_c: 0,
             rag_docs: 0,
             episodic_count: 0,
             haec_std_mods: 0,
             rustc_calls: 0,
-            gpu_name: "rtx 3060".to_string(),
+            gpu_name: "gpu".to_string(),
         }
     }
 }
@@ -479,6 +480,7 @@ pub enum EngineEvent {
         vram_total_mib: f32,
         power_w: f32,
         temp_c: u32,
+        gpu_name: String,
     },
     RouteSelected {
         session_id: u64,
@@ -907,6 +909,7 @@ impl AppState {
                     vram_total_mib,
                     power_w,
                     temp_c,
+                    gpu_name,
                 } => {
                     self.telemetry.phase = EnginePhase::Ready;
                     self.telemetry.active_checkpoint = checkpoint;
@@ -922,6 +925,7 @@ impl AppState {
                     self.telemetry.vram_total_mib = vram_total_mib;
                     self.telemetry.power_w = power_w;
                     self.telemetry.temp_c = temp_c;
+                    self.telemetry.gpu_name = gpu_name;
                     self.status_banner = None;
                 }
                 EngineEvent::RouteSelected {

@@ -1,4 +1,5 @@
-/// Inline CUDA-C kernels compiled at runtime via NVRTC (arch=compute_86, use_fast_math=false).
+/// Inline CUDA-C kernels compiled at runtime via NVRTC for the device's own SM (>= 8.0, see
+/// `marrow_cuda::nvrtc_arch`; override with `MARROW_CUDA_ARCH`), use_fast_math=false.
 /// Determinism first: fixed-order tree reductions, zero non-deterministic float atomics.
 
 pub const ELEMENTWISE_AND_NORM_CU: &str = r#"

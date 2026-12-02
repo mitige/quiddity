@@ -85,7 +85,9 @@ If no GGUF models or `llama-server` binary are installed, `haec-harness` degrade
 | `QUIDDITY_ROOT` / `HAEC_ROOT` | Auto-detected by walking up from `cwd`, then from the executable; error if not found | Path to repository root containing `results/`, `data/`, and `models/` (`QUIDDITY_ROOT` wins over `HAEC_ROOT`) |
 | `LLAMA_SERVER_BIN` | Set by `harness/flake.nix`; else `PATH` or `/nix/store/*-llama-cpp-*` | Path to Vulkan-enabled `llama-server` binary |
 | `HAEC_LLM_URL` | Unset (spawns managed `llama-server`) | Optional URL of an external local OpenAI-compatible server |
-| `VK_ICD_FILENAMES` | `/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json` | Vulkan ICD manifest passed to `llama-server` |
+| `VK_ICD_FILENAMES` | Inherited if set; else the NixOS `/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json` when it exists; else the Vulkan loader's own discovery | Vulkan ICD manifest seen by `llama-server` |
+| `MARROW_CUDA_ARCH` | The device's own SM (`compute_86` on SM 8.6) | NVRTC target override (`compute_XY` / `sm_XY`); SM < 8.0 is rejected (kernels need `mma.sync` BF16) |
+| `MARROW_VRAM_CAP_MIB` | 10.5 GiB, capped at 7/8 of the card's VRAM | KS-2 VRAM hard cap; a malformed value is an error, not a silent default |
 | `CUDARC_CUDA_VERSION` | `13040` (set by `flake.nix`) | Required for `cudarc 0.19.10` build |
 
 ### Commands
