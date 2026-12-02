@@ -6,9 +6,7 @@ use rune::{Cursor, El, Key, KeyEvent, Tx, auto_grow, col, el, row, spacer, text,
 
 use crate::moe::ExpertPolicy;
 use crate::state::{AppState, GenerationMode};
-use crate::theme::{
-    CONTENT_MAX_W, FONT_INPUT, FONT_LABEL, FONT_MICRO, FONT_MONO_MICRO, Palette,
-};
+use crate::theme::{CONTENT_MAX_W, FONT_INPUT, FONT_LABEL, FONT_MICRO, FONT_MONO_MICRO, Palette};
 
 fn toggle_pill(
     key: &'static str,
@@ -36,11 +34,11 @@ fn toggle_pill(
         .child(text(label).font(FONT_MICRO).color(fg));
 
     if let Some(detail) = sub {
-        pill = pill.child(
-            text(detail)
-                .font(FONT_MONO_MICRO)
-                .color(if active { p.ink_mid } else { p.ink_faint }),
-        );
+        pill = pill.child(text(detail).font(FONT_MONO_MICRO).color(if active {
+            p.ink_mid
+        } else {
+            p.ink_faint
+        }));
     }
 
     pill.on_press(on_click)
@@ -58,19 +56,21 @@ pub fn composer_card(state: &AppState, p: &Palette) -> El {
         .color(p.ink)
         .w_full()
         .on_edit(|s: &mut AppState| &mut s.composer)
-        .on_input_key(|s: &mut AppState, ev: &KeyEvent, tx: &mut Tx| match ev.key {
-            Key::Enter if !ev.mods.shift && !ev.mods.alt => {
-                if s.submit_prompt(None) {
-                    tx.focus("composer-input", false);
+        .on_input_key(
+            |s: &mut AppState, ev: &KeyEvent, tx: &mut Tx| match ev.key {
+                Key::Enter if !ev.mods.shift && !ev.mods.alt => {
+                    if s.submit_prompt(None) {
+                        tx.focus("composer-input", false);
+                    }
+                    true
                 }
-                true
-            }
-            Key::Escape if s.is_generating() => {
-                s.stop_generation();
-                true
-            }
-            _ => false,
-        });
+                Key::Escape if s.is_generating() => {
+                    s.stop_generation();
+                    true
+                }
+                _ => false,
+            },
+        );
 
     let input_area = auto_grow(field, 1, 6);
 
@@ -113,20 +113,14 @@ pub fn composer_card(state: &AppState, p: &Palette) -> El {
     );
 
     let action_btn = if generating {
-        el()
-            .key("composer-stop")
+        el().key("composer-stop")
             .label("Stop generation")
             .size(30.0, 30.0)
             .center()
             .radius(999.0)
             .fill(p.btn_primary_bg)
             .cursor(Cursor::Pointer)
-            .child(
-                el()
-                    .size(9.0, 9.0)
-                    .radius(2.0)
-                    .fill(p.btn_primary_fg),
-            )
+            .child(el().size(9.0, 9.0).radius(2.0).fill(p.btn_primary_fg))
             .on_press(|s: &mut AppState| s.stop_generation())
     } else {
         let bg = if can_send {

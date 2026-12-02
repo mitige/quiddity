@@ -301,8 +301,12 @@ fn verify_permanent_detachment(repo_root: &Path) -> Result<PdrSummary> {
             pdr_path.display()
         );
     }
-    let ledger = ParentDependencyLedger::open(&pdr_path)
-        .map_err(|e| anyhow!("PDR ledger integrity check failed at {}: {e}", pdr_path.display()))?;
+    let ledger = ParentDependencyLedger::open(&pdr_path).map_err(|e| {
+        anyhow!(
+            "PDR ledger integrity check failed at {}: {e}",
+            pdr_path.display()
+        )
+    })?;
     if !ledger.is_parent_detached() {
         bail!(
             "Axiom A5 violation: ParentDependencyLedger at {} is NOT permanently detached (`parent_detached == false`)",
@@ -374,12 +378,15 @@ fn build_stage_d_rag_engines(
 
     let mut haec_ep = EpisodicStore::new();
     haec_ep.set_scorer(memory_scorer as Arc<dyn EpisodeScorer>);
-    let haec_rag = LocalRagEngine::new(haec_ep)
-        .with_partition(KnowledgePartition::from_docs("rust_marrow_kb", kb_docs.clone()));
+    let haec_rag = LocalRagEngine::new(haec_ep).with_partition(KnowledgePartition::from_docs(
+        "rust_marrow_kb",
+        kb_docs.clone(),
+    ));
 
     // Control RAG uses default baseline scorer and static KB only (zero RSI evolution).
-    let control_rag = LocalRagEngine::new(EpisodicStore::new())
-        .with_partition(KnowledgePartition::from_docs("rust_marrow_kb", kb_docs.clone()));
+    let control_rag = LocalRagEngine::new(EpisodicStore::new()).with_partition(
+        KnowledgePartition::from_docs("rust_marrow_kb", kb_docs.clone()),
+    );
 
     (haec_rag, control_rag, kb_docs)
 }
@@ -438,11 +445,7 @@ fn read_baseline_diversity_windows(
     (rust_samples, eng_samples)
 }
 
-fn compute_paired_stats(
-    a_pass: &[bool],
-    b_pass: &[bool],
-    seed: u64,
-) -> PairedComparisonStats {
+fn compute_paired_stats(a_pass: &[bool], b_pass: &[bool], seed: u64) -> PairedComparisonStats {
     let a_f64: Vec<f64> = a_pass.iter().map(|&p| if p { 1.0 } else { 0.0 }).collect();
     let b_f64: Vec<f64> = b_pass.iter().map(|&p| if p { 1.0 } else { 0.0 }).collect();
     let (bootstrap_ci, excludes_zero_positively) =
@@ -673,7 +676,11 @@ fn try_propose_model_authored_rust_task(
     } else {
         AbiHarness::Scalar4NoStd
     };
-    let expected_fn = if use_slice { "fn solve_slice" } else { "fn solve(" };
+    let expected_fn = if use_slice {
+        "fn solve_slice"
+    } else {
+        "fn solve("
+    };
     if !ref_src.contains(expected_fn) {
         return Ok(None);
     }
@@ -1360,11 +1367,21 @@ fn build_execution_grounded_english_puzzle(
                 (
                     src,
                     AbiHarness::Scalar4NoStd,
-                    format!("(1) `solve({a1}, {b1}, {c1}, {d1})` and (2) `solve(i32::MAX, 10, 50, -50)`"),
+                    format!(
+                        "(1) `solve({a1}, {b1}, {c1}, {d1})` and (2) `solve(i32::MAX, 10, 50, -50)`"
+                    ),
                     "O(1)",
                     vec![
-                        vec!["saturat".to_string(), "overflow".to_string(), "panic".to_string()],
-                        vec!["clamp".to_string(), "bound".to_string(), "range".to_string()],
+                        vec![
+                            "saturat".to_string(),
+                            "overflow".to_string(),
+                            "panic".to_string(),
+                        ],
+                        vec![
+                            "clamp".to_string(),
+                            "bound".to_string(),
+                            "range".to_string(),
+                        ],
                         vec!["o(1)".to_string(), "constant".to_string()],
                     ],
                     "Uses saturating arithmetic so i32::MAX never overflows or panics, normalizes [lo, hi] even when c > d, and clamps cleanly in O(1) time.",
@@ -1397,11 +1414,17 @@ fn build_execution_grounded_english_puzzle(
                 (
                     src,
                     AbiHarness::SliceI32NoStd,
-                    format!("(1) `solve_slice(&{s1:?})` and (2) `solve_slice(&{s2:?})` (plus empty slice `&[]`)"),
+                    format!(
+                        "(1) `solve_slice(&{s1:?})` and (2) `solve_slice(&{s2:?})` (plus empty slice `&[]`)"
+                    ),
                     "O(n)",
                     vec![
                         vec!["empty".to_string(), "0".to_string()],
-                        vec!["negative".to_string(), "subarray".to_string(), "kadane".to_string()],
+                        vec![
+                            "negative".to_string(),
+                            "subarray".to_string(),
+                            "kadane".to_string(),
+                        ],
                         vec!["o(n)".to_string(), "linear".to_string()],
                     ],
                     "Handles empty slices by returning 0, preserves negative maxima on all-negative inputs, widens sums to i64 to avoid overflow, and runs in O(n) time and O(1) space.",
@@ -1428,8 +1451,16 @@ fn build_execution_grounded_english_puzzle(
                     format!("(1) `solve({a1}, {b1}, 0, 0)` and (2) `solve(i32::MIN, 0, 0, 0)`"),
                     "O(log min(|a|, |b|))",
                     vec![
-                        vec!["gcd".to_string(), "divisor".to_string(), "euclid".to_string()],
-                        vec!["unsigned_abs".to_string(), "i32::min".to_string(), "overflow".to_string()],
+                        vec![
+                            "gcd".to_string(),
+                            "divisor".to_string(),
+                            "euclid".to_string(),
+                        ],
+                        vec![
+                            "unsigned_abs".to_string(),
+                            "i32::min".to_string(),
+                            "overflow".to_string(),
+                        ],
                         vec!["o(log".to_string(), "logarithmic".to_string()],
                     ],
                     "Uses unsigned_abs() so i32::MIN does not panic on negation, saturates 2^31 to i32::MAX, and terminates in O(log min(|a|, |b|)) time.",
@@ -1453,10 +1484,16 @@ fn build_execution_grounded_english_puzzle(
                 (
                     src,
                     AbiHarness::SliceI32NoStd,
-                    format!("(1) `solve_slice(&{s1:?})` and (2) `solve_slice(&{s2:?})` (and `&[]`)"),
+                    format!(
+                        "(1) `solve_slice(&{s1:?})` and (2) `solve_slice(&{s2:?})` (and `&[]`)"
+                    ),
                     "O(n)",
                     vec![
-                        vec!["run".to_string(), "contiguous".to_string(), "group".to_string()],
+                        vec![
+                            "run".to_string(),
+                            "contiguous".to_string(),
+                            "group".to_string(),
+                        ],
                         vec!["empty".to_string(), "0".to_string()],
                         vec!["o(n)".to_string(), "linear".to_string()],
                     ],
@@ -1480,11 +1517,18 @@ fn build_execution_grounded_english_puzzle(
     let mut expected_outputs = Vec::new();
     for inp in &inputs_exec {
         let val = match abi {
-            AbiHarness::Scalar4NoStd => pulley_sandbox
-                .run_i32_4_compiled(&compiled, inp[0], inp[1], inp[2], inp[3])
-                .ok()?
-                .value,
-            _ => pulley_sandbox.run_i32_slice_compiled(&compiled, inp).ok()?.value,
+            AbiHarness::Scalar4NoStd => {
+                pulley_sandbox
+                    .run_i32_4_compiled(&compiled, inp[0], inp[1], inp[2], inp[3])
+                    .ok()?
+                    .value
+            }
+            _ => {
+                pulley_sandbox
+                    .run_i32_slice_compiled(&compiled, inp)
+                    .ok()?
+                    .value
+            }
         };
         expected_outputs.push(val.to_string());
     }
@@ -1514,7 +1558,11 @@ fn build_execution_grounded_english_puzzle(
 
 /// Scores an English code-analysis rollout strictly against live Pulley execution results +
 /// technical concept coverage (ZERO external parent/LLM judge!).
-fn score_english_code_puzzle(puzzle: &EnglishCodePuzzle, answer: &str, refused: bool) -> (f32, bool) {
+fn score_english_code_puzzle(
+    puzzle: &EnglishCodePuzzle,
+    answer: &str,
+    refused: bool,
+) -> (f32, bool) {
     let trimmed = answer.trim();
     let word_count = trimmed.split_whitespace().count();
     if refused || word_count < 8 {
@@ -1623,7 +1671,9 @@ fn run_loop1_self_play(
     // 1B. Self-play parametric mutations & haec_std composition tasks.
     let mut param_idx = 0usize;
     while rust_tasks.len() < n_rust_tasks {
-        rust_tasks.push(build_self_play_rust_task(gen_idx, param_idx, seed, haec_std));
+        rust_tasks.push(build_self_play_rust_task(
+            gen_idx, param_idx, seed, haec_std,
+        ));
         param_idx += 1;
     }
 
@@ -1660,7 +1710,9 @@ fn run_loop1_self_play(
             task.description, task.signature_hint
         );
         if !hstd_summary.is_empty() && task.use_haec_std {
-            user_msg.push_str("\nVerified `haec_std` crate helpers (import via `use haec_std::...;`):\n");
+            user_msg.push_str(
+                "\nVerified `haec_std` crate helpers (import via `use haec_std::...;`):\n",
+            );
             user_msg.push_str(&hstd_summary);
             user_msg.push('\n');
         }
@@ -1686,7 +1738,8 @@ fn run_loop1_self_play(
                 ^ (gen_idx as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
                 ^ (t_idx as u64).wrapping_mul(0x517C_C1B7_2722_0A95),
         };
-        let rollouts = generate_pass_k_batch(env, kb, model, tok, &prompt, k_rollouts, &solver_cfg)?;
+        let rollouts =
+            generate_pass_k_batch(env, kb, model, tok, &prompt, k_rollouts, &solver_cfg)?;
 
         // Independent-seed Pulley Falsifier verification on all k=4 rollouts.
         let falsifier_seed = seed
@@ -1723,7 +1776,11 @@ fn run_loop1_self_play(
             let rep = verify_unconstrained_solution(
                 compiler,
                 pulley_sandbox,
-                if task.use_haec_std { Some(haec_std) } else { None },
+                if task.use_haec_std {
+                    Some(haec_std)
+                } else {
+                    None
+                },
                 task,
                 code,
                 falsifier_seed.wrapping_add(r_idx as u64),
@@ -1829,15 +1886,13 @@ fn run_loop1_self_play(
         }
 
         // Record verified passing rollout into EpisodicStore, ProceduralStore candidates & EI SFT buffer.
-        if let Some(win_idx) = if rollouts
-            .get(ranked_top)
-            .is_some()
-            && best_passing_idx == Some(ranked_top)
+        if let Some(win_idx) =
+            if rollouts.get(ranked_top).is_some() && best_passing_idx == Some(ranked_top) {
+                Some(ranked_top)
+            } else {
+                best_passing_idx
+            }
         {
-            Some(ranked_top)
-        } else {
-            best_passing_idx
-        } {
             let win = &rollouts[win_idx];
             let code_str = win.extracted_code.clone().unwrap_or_default();
             let ex = DialogueExample {
@@ -1876,7 +1931,11 @@ fn run_loop1_self_play(
                 &format!("skill_{}", task.id),
                 &wrapped,
                 task.abi.compile_mode(),
-                if task.use_haec_std { Some(haec_std) } else { None },
+                if task.use_haec_std {
+                    Some(haec_std)
+                } else {
+                    None
+                },
             );
             if comp.success && !comp.wasm_bytes.is_empty() {
                 promoted_skills.push(SkillPromotionCandidate {
@@ -1885,12 +1944,7 @@ fn run_loop1_self_play(
                     dsl_source: task.signature_hint.clone(),
                     rust_source: code_str,
                     wasm_bytes: comp.wasm_bytes,
-                    task_embedding: win
-                        .last_hidden_state
-                        .iter()
-                        .take(32)
-                        .copied()
-                        .collect(),
+                    task_embedding: win.last_hidden_state.iter().take(32).copied().collect(),
                     tests_passed: 24,
                     tests_total: 24,
                 });
@@ -1934,7 +1988,11 @@ fn run_loop1_self_play(
                 let rep_chk = verify_unconstrained_solution(
                     compiler,
                     pulley_sandbox,
-                    if task.use_haec_std { Some(haec_std) } else { None },
+                    if task.use_haec_std {
+                        Some(haec_std)
+                    } else {
+                        None
+                    },
                     task,
                     rep_code,
                     falsifier_seed ^ 0xAE02,
@@ -2237,19 +2295,39 @@ pub fn solve(a: i32, b: i32, c: i32, _d: i32) -> i32 {
                     |a, b, c, d| {
                         let r = (a as u32).rotate_left((b & 31) as u32);
                         let lsb = (c as u32) & (c as u32).wrapping_neg();
-                        ((r ^ lsb).count_ones() as i32).wrapping_add(((d as u32).count_ones() & 1) as i32)
+                        ((r ^ lsb).count_ones() as i32)
+                            .wrapping_add(((d as u32).count_ones() & 1) as i32)
                     },
                 )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, -1, 0, 0), (5, 3, 0, 0)], 8, -5000, 5000, |a, b, _, _| {
-                    ((a as u32) ^ (b as u32)).count_ones() as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, -1, 0, 0), (5, 3, 0, 0)],
+                    8,
+                    -5000,
+                    5000,
+                    |a, b, _, _| ((a as u32) ^ (b as u32)).count_ones() as i32,
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(1, 3, 8, 0), (-1, 7, 0, 0)], 8, -5000, 5000, |a, b, c, _| {
-                    (((a as u32).rotate_left((b & 31) as u32) ^ (c as u32)).count_ones() & 1) as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(1, 3, 8, 0), (-1, 7, 0, 0)],
+                    8,
+                    -5000,
+                    5000,
+                    |a, b, c, _| {
+                        (((a as u32).rotate_left((b & 31) as u32) ^ (c as u32)).count_ones() & 1)
+                            as i32
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -2299,7 +2377,11 @@ pub fn solve(a: i32, b: i32, c: i32, _d: i32) -> i32 {
                     p,
                     m,
                     s,
-                    &[(i32::MAX, 10, -5, 5), (i32::MIN, -10, 10, -10), (0, 0, 0, 0)],
+                    &[
+                        (i32::MAX, 10, -5, 5),
+                        (i32::MIN, -10, 10, -10),
+                        (0, 0, 0, 0),
+                    ],
                     20,
                     -50_000,
                     50_000,
@@ -2313,15 +2395,33 @@ pub fn solve(a: i32, b: i32, c: i32, _d: i32) -> i32 {
                 )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(i32::MAX, 5, 10, -10)], 8, -2000, 2000, |a, b, c, d| {
-                    a.saturating_add(b).clamp(c.min(d), c.max(d))
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(i32::MAX, 5, 10, -10)],
+                    8,
+                    -2000,
+                    2000,
+                    |a, b, c, d| a.saturating_add(b).clamp(c.min(d), c.max(d)),
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(i32::MIN, i32::MAX, 100, 0)], 8, -2000, 2000, |a, b, c, _| {
-                    let g = ((a as i64 - b as i64).abs().min(i32::MAX as i64)) as i32;
-                    g.saturating_sub(c)
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(i32::MIN, i32::MAX, 100, 0)],
+                    8,
+                    -2000,
+                    2000,
+                    |a, b, c, _| {
+                        let g = ((a as i64 - b as i64).abs().min(i32::MAX as i64)) as i32;
+                        g.saturating_sub(c)
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -2422,7 +2522,11 @@ pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 {
                         } else {
                             let (num, den) = (c as i64, d as i64);
                             let (q, r) = (num / den, num % den);
-                            let ans = if r != 0 && ((num > 0) == (den > 0)) { q + 1 } else { q };
+                            let ans = if r != 0 && ((num > 0) == (den > 0)) {
+                                q + 1
+                            } else {
+                                q
+                            };
                             ans.clamp(i32::MIN as i64, i32::MAX as i64) as i32
                         };
                         g.wrapping_add(l).wrapping_add(cp).wrapping_add(dc)
@@ -2432,22 +2536,57 @@ pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 {
             verify_reuse_a: |p, m, s| {
                 let g = |a: i32, b: i32| -> i32 {
                     let (mut x, mut y) = (a.unsigned_abs(), b.unsigned_abs());
-                    while y != 0 { let t = x % y; x = y; y = t; }
+                    while y != 0 {
+                        let t = x % y;
+                        x = y;
+                        y = t;
+                    }
                     x.min(i32::MAX as u32) as i32
                 };
-                Ok(verify_scalar4_cases(p, m, s, &[(24, 36, 60, 0), (i32::MIN, 0, 0, 0)], 8, -1000, 1000, |a, b, c, _| g(g(a, b), c))?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(24, 36, 60, 0), (i32::MIN, 0, 0, 0)],
+                    8,
+                    -1000,
+                    1000,
+                    |a, b, c, _| g(g(a, b), c),
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
                 let g = |a: i32, b: i32| -> i32 {
                     let (mut x, mut y) = (a.unsigned_abs(), b.unsigned_abs());
-                    while y != 0 { let t = x % y; x = y; y = t; }
+                    while y != 0 {
+                        let t = x % y;
+                        x = y;
+                        y = t;
+                    }
                     x.min(i32::MAX as u32) as i32
                 };
-                Ok(verify_scalar4_cases(p, m, s, &[(7, 11, 0, 0), (12, 18, 0, 0)], 8, -1000, 1000, |a, b, _, _| {
-                    let (x, y) = ((a % 100).unsigned_abs() as u64, (b % 100).unsigned_abs() as u64);
-                    let l = if x == 0 || y == 0 { 0 } else { (x / g(a % 100, b % 100) as u64 * y) as i32 };
-                    if g(a, b) == 1 { l.wrapping_add(1) } else { l }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(7, 11, 0, 0), (12, 18, 0, 0)],
+                    8,
+                    -1000,
+                    1000,
+                    |a, b, _, _| {
+                        let (x, y) = (
+                            (a % 100).unsigned_abs() as u64,
+                            (b % 100).unsigned_abs() as u64,
+                        );
+                        let l = if x == 0 || y == 0 {
+                            0
+                        } else {
+                            (x / g(a % 100, b % 100) as u64 * y) as i32
+                        };
+                        if g(a, b) == 1 { l.wrapping_add(1) } else { l }
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -2534,7 +2673,9 @@ pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 {
                         let mut acc = 1i64;
                         let mut base = mnorm(a, md);
                         while exp > 0 {
-                            if exp & 1 != 0 { acc = (acc * base) % md; }
+                            if exp & 1 != 0 {
+                                acc = (acc * base) % md;
+                            }
                             base = (base * base) % md;
                             exp >>= 1;
                         }
@@ -2544,25 +2685,47 @@ pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 {
                 )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(3, 5, 11, 0), (-2, 7, 13, 0)], 8, -2000, 2000, |a, b, c, _| {
-                    let md = ((c.unsigned_abs() % 500) + 2) as i64;
-                    let mut exp = b.unsigned_abs() & 63;
-                    let mut acc = 1i64;
-                    let mut base = (a as i64).rem_euclid(md);
-                    while exp > 0 {
-                        if exp & 1 != 0 { acc = (acc * base) % md; }
-                        base = (base * base) % md;
-                        exp >>= 1;
-                    }
-                    acc as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(3, 5, 11, 0), (-2, 7, 13, 0)],
+                    8,
+                    -2000,
+                    2000,
+                    |a, b, c, _| {
+                        let md = ((c.unsigned_abs() % 500) + 2) as i64;
+                        let mut exp = b.unsigned_abs() & 63;
+                        let mut acc = 1i64;
+                        let mut base = (a as i64).rem_euclid(md);
+                        while exp > 0 {
+                            if exp & 1 != 0 {
+                                acc = (acc * base) % md;
+                            }
+                            base = (base * base) % md;
+                            exp >>= 1;
+                        }
+                        acc as i32
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(-7, 9, -4, 17)], 8, -2000, 2000, |a, b, c, d| {
-                    let md = ((d.unsigned_abs() % 251) + 2) as i64;
-                    let prod = ((a as i64).rem_euclid(md) * (b as i64).rem_euclid(md)) % md;
-                    ((prod + (c as i64).rem_euclid(md)) % md) as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(-7, 9, -4, 17)],
+                    8,
+                    -2000,
+                    2000,
+                    |a, b, c, d| {
+                        let md = ((d.unsigned_abs() % 251) + 2) as i64;
+                        let prod = ((a as i64).rem_euclid(md) * (b as i64).rem_euclid(md)) % md;
+                        ((prod + (c as i64).rem_euclid(md)) % md) as i32
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -2665,25 +2828,35 @@ pub fn solve(a: i32, _b: i32, _c: i32, _d: i32) -> i32 {
 "#,
             verify_primary: |p, m, s| {
                 let is_p = |n: u32| -> bool {
-                    if n < 2 { return false; }
+                    if n < 2 {
+                        return false;
+                    }
                     let mut d = 2u32;
                     while (d as u64) * (d as u64) <= n as u64 {
-                        if n % d == 0 { return false; }
+                        if n % d == 0 {
+                            return false;
+                        }
                         d += 1;
                     }
                     true
                 };
                 let sf = |n: u32| -> u32 {
-                    if n <= 1 { return n; }
+                    if n <= 1 {
+                        return n;
+                    }
                     let mut d = 2u32;
                     while (d as u64) * (d as u64) <= n as u64 {
-                        if n % d == 0 { return d; }
+                        if n % d == 0 {
+                            return d;
+                        }
                         d += 1;
                     }
                     n
                 };
                 let cd = |n: u32| -> i32 {
-                    if n == 0 { return 0; }
+                    if n == 0 {
+                        return 0;
+                    }
                     (1..=n).filter(|&d| n % d == 0).count() as i32
                 };
                 verify_scalar4_cases(
@@ -2695,26 +2868,58 @@ pub fn solve(a: i32, _b: i32, _c: i32, _d: i32) -> i32 {
                     -2000,
                     2000,
                     |a, b, c, _| {
-                        let (na, nb, nc) = (a.unsigned_abs() % 5000, b.unsigned_abs() % 5000, c.unsigned_abs() % 5000);
+                        let (na, nb, nc) = (
+                            a.unsigned_abs() % 5000,
+                            b.unsigned_abs() % 5000,
+                            c.unsigned_abs() % 5000,
+                        );
                         (if is_p(na) { 100 } else { 0 }) + sf(nb) as i32 + cd(nc)
                     },
                 )
             },
             verify_reuse_a: |p, m, s| {
                 let is_p = |n: u32| n >= 2 && (2..).take_while(|&d| d * d <= n).all(|d| n % d != 0);
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 20, 0, 0), (10, 50, 0, 0)], 8, -300, 300, |a, b, _, _| {
-                    let lo = (a.unsigned_abs() % 200).min(b.unsigned_abs() % 200);
-                    let hi = (a.unsigned_abs() % 200).max(b.unsigned_abs() % 200);
-                    (lo..=hi).filter(|&x| is_p(x)).count() as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 20, 0, 0), (10, 50, 0, 0)],
+                    8,
+                    -300,
+                    300,
+                    |a, b, _, _| {
+                        let lo = (a.unsigned_abs() % 200).min(b.unsigned_abs() % 200);
+                        let hi = (a.unsigned_abs() % 200).max(b.unsigned_abs() % 200);
+                        (lo..=hi).filter(|&x| is_p(x)).count() as i32
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 0, 0, 0), (36, 0, 0, 0), (97, 0, 0, 0)], 8, -1000, 1000, |a, _, _, _| {
-                    let n = a.unsigned_abs() % 2000;
-                    let sf = if n <= 1 { n } else { (2..=n).find(|&d| n % d == 0).unwrap_or(n) };
-                    let cd = if n == 0 { 0 } else { (1..=n).filter(|&d| n % d == 0).count() as i32 };
-                    sf as i32 + cd
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 0, 0, 0), (36, 0, 0, 0), (97, 0, 0, 0)],
+                    8,
+                    -1000,
+                    1000,
+                    |a, _, _, _| {
+                        let n = a.unsigned_abs() % 2000;
+                        let sf = if n <= 1 {
+                            n
+                        } else {
+                            (2..=n).find(|&d| n % d == 0).unwrap_or(n)
+                        };
+                        let cd = if n == 0 {
+                            0
+                        } else {
+                            (1..=n).filter(|&d| n % d == 0).count() as i32
+                        };
+                        sf as i32 + cd
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -2788,34 +2993,68 @@ pub fn solve(a: i32, _b: i32, _c: i32, _d: i32) -> i32 {
                     p,
                     m,
                     s,
-                    &[(0, 0, 0, 0), (1, 1, 1, 0), (16, 17, 1024, 0), (i32::MIN, -1, i32::MAX, 0)],
+                    &[
+                        (0, 0, 0, 0),
+                        (1, 1, 1, 0),
+                        (16, 17, 1024, 0),
+                        (i32::MIN, -1, i32::MAX, 0),
+                    ],
                     20,
                     -50_000,
                     50_000,
                     |a, b, c, _| {
                         let r = (a.unsigned_abs() as f64).sqrt().floor() as i32;
                         let bv = b.unsigned_abs() & 0xFFFF;
-                        let p2 = (if bv <= 1 { 1 } else { bv.next_power_of_two() } & 0x7FFF_FFFF) as i32;
+                        let p2 =
+                            (if bv <= 1 { 1 } else { bv.next_power_of_two() } & 0x7FFF_FFFF) as i32;
                         let cv = c.unsigned_abs();
-                        let lg = if cv == 0 { -1 } else { (31 - cv.leading_zeros()) as i32 };
+                        let lg = if cv == 0 {
+                            -1
+                        } else {
+                            (31 - cv.leading_zeros()) as i32
+                        };
                         r.wrapping_add(p2).wrapping_add(lg)
                     },
                 )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(-4, 0, 0, 0), (0, 0, 0, 0), (25, 0, 0, 0), (26, 0, 0, 0)], 8, -200, 1000, |a, _, _, _| {
-                    if a < 0 { 0 } else { let r = (a as f64).sqrt().floor() as i32; i32::from(r * r == a) }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(-4, 0, 0, 0), (0, 0, 0, 0), (25, 0, 0, 0), (26, 0, 0, 0)],
+                    8,
+                    -200,
+                    1000,
+                    |a, _, _, _| {
+                        if a < 0 {
+                            0
+                        } else {
+                            let r = (a as f64).sqrt().floor() as i32;
+                            i32::from(r * r == a)
+                        }
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 0, 0, 0), (1, 0, 0, 0), (9, 0, 0, 0)], 8, -1000, 1000, |a, _, _, _| {
-                    let av = a.unsigned_abs() & 0x7FFF;
-                    let p2 = if av <= 1 { 1 } else { av.next_power_of_two() };
-                    (31 - p2.leading_zeros()) as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 0, 0, 0), (1, 0, 0, 0), (9, 0, 0, 0)],
+                    8,
+                    -1000,
+                    1000,
+                    |a, _, _, _| {
+                        let av = a.unsigned_abs() & 0x7FFF;
+                        let p2 = if av <= 1 { 1 } else { av.next_power_of_two() };
+                        (31 - p2.leading_zeros()) as i32
+                    },
+                )?
+                .0)
             },
         },
-
         // ======================== Generation 2 (6 modules) ========================
         HaecStdModuleBlueprint {
             gen_slot: 2,
@@ -2885,21 +3124,42 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
 "#,
             verify_primary: |p, m, s| {
                 verify_slice_cases(p, m, s, &[&[], &[7], &[-10, 5, 20]], 20, -200, 200, |xs| {
-                    if xs.is_empty() { return 0; }
+                    if xs.is_empty() {
+                        return 0;
+                    }
                     let sum: i64 = xs.iter().map(|&x| x as i64).sum();
-                    let span = (*xs.iter().max().unwrap() as i64 - *xs.iter().min().unwrap() as i64).min(i32::MAX as i64) as i32;
+                    let span = (*xs.iter().max().unwrap() as i64 - *xs.iter().min().unwrap() as i64)
+                        .min(i32::MAX as i64) as i32;
                     (sum.clamp(i32::MIN as i64, i32::MAX as i64) as i32).saturating_add(span)
                 })
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[-5, 10, 2]], 8, -200, 200, |xs| {
-                    if xs.is_empty() { 0 } else { xs.iter().min().unwrap().saturating_add(*xs.iter().max().unwrap()) }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[-5, 10, 2]], 8, -200, 200, |xs| {
+                        if xs.is_empty() {
+                            0
+                        } else {
+                            xs.iter()
+                                .min()
+                                .unwrap()
+                                .saturating_add(*xs.iter().max().unwrap())
+                        }
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[4, 4], &[-3, 9]], 8, -200, 200, |xs| {
-                    if xs.is_empty() { 0 } else { (*xs.iter().max().unwrap() as i64 - *xs.iter().min().unwrap() as i64) as i32 }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[4, 4], &[-3, 9]], 8, -200, 200, |xs| {
+                        if xs.is_empty() {
+                            0
+                        } else {
+                            (*xs.iter().max().unwrap() as i64 - *xs.iter().min().unwrap() as i64)
+                                as i32
+                        }
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -2961,40 +3221,83 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
 "#,
             verify_primary: |p, m, s| {
                 let kmax = |xs: &[i32]| -> i32 {
-                    if xs.is_empty() { return 0; }
+                    if xs.is_empty() {
+                        return 0;
+                    }
                     let (mut b, mut c) = (xs[0] as i64, xs[0] as i64);
-                    for &x in &xs[1..] { let v = x as i64; c = v.max(c + v); b = b.max(c); }
+                    for &x in &xs[1..] {
+                        let v = x as i64;
+                        c = v.max(c + v);
+                        b = b.max(c);
+                    }
                     b.clamp(i32::MIN as i64, i32::MAX as i64) as i32
                 };
                 let kmin = |xs: &[i32]| -> i32 {
-                    if xs.is_empty() { return 0; }
+                    if xs.is_empty() {
+                        return 0;
+                    }
                     let (mut b, mut c) = (xs[0] as i64, xs[0] as i64);
-                    for &x in &xs[1..] { let v = x as i64; c = v.min(c + v); b = b.min(c); }
-                    b.clamp(i32::MIN as i64, i32::MAX as i64) as i32
-                };
-                verify_slice_cases(p, m, s, &[&[], &[-5, -2, -9], &[2, -4, 3, 5, -1]], 20, -40, 40, |xs| {
-                    kmax(xs).saturating_sub(kmin(xs))
-                })
-            },
-            verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[-3, -1], &[1, -2, 4, 2]], 8, -30, 30, |xs| {
-                    if xs.is_empty() { return 0; }
-                    let (mut b, mut c) = (xs[0] as i64, xs[0] as i64);
-                    for &x in &xs[1..] { let v = x as i64; c = v.max(c + v); b = b.max(c); }
-                    b as i32
-                })?.0)
-            },
-            verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[-5, -6, 2]], 8, -30, 30, |xs| {
-                    if xs.is_empty() { return 0; }
-                    let (mut b1, mut c1, mut b2, mut c2) = (xs[0] as i64, xs[0] as i64, xs[0] as i64, xs[0] as i64);
                     for &x in &xs[1..] {
                         let v = x as i64;
-                        c1 = v.max(c1 + v); b1 = b1.max(c1);
-                        c2 = v.min(c2 + v); b2 = b2.min(c2);
+                        c = v.min(c + v);
+                        b = b.min(c);
                     }
-                    b1.abs().max(b2.abs()) as i32
-                })?.0)
+                    b.clamp(i32::MIN as i64, i32::MAX as i64) as i32
+                };
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[-5, -2, -9], &[2, -4, 3, 5, -1]],
+                    20,
+                    -40,
+                    40,
+                    |xs| kmax(xs).saturating_sub(kmin(xs)),
+                )
+            },
+            verify_reuse_a: |p, m, s| {
+                Ok(verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[-3, -1], &[1, -2, 4, 2]],
+                    8,
+                    -30,
+                    30,
+                    |xs| {
+                        if xs.is_empty() {
+                            return 0;
+                        }
+                        let (mut b, mut c) = (xs[0] as i64, xs[0] as i64);
+                        for &x in &xs[1..] {
+                            let v = x as i64;
+                            c = v.max(c + v);
+                            b = b.max(c);
+                        }
+                        b as i32
+                    },
+                )?
+                .0)
+            },
+            verify_reuse_b: |p, m, s| {
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[-5, -6, 2]], 8, -30, 30, |xs| {
+                        if xs.is_empty() {
+                            return 0;
+                        }
+                        let (mut b1, mut c1, mut b2, mut c2) =
+                            (xs[0] as i64, xs[0] as i64, xs[0] as i64, xs[0] as i64);
+                        for &x in &xs[1..] {
+                            let v = x as i64;
+                            c1 = v.max(c1 + v);
+                            b1 = b1.max(c1);
+                            c2 = v.min(c2 + v);
+                            b2 = b2.min(c2);
+                        }
+                        b1.abs().max(b2.abs()) as i32
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -3062,42 +3365,81 @@ pub fn solve_slice(xs: &[i32]) -> i32 { equilibrium_index(xs) }
 pub fn solve_slice(xs: &[i32]) -> i32 { count_prefix_positive(xs).wrapping_add(max_prefix_sum(xs)) }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1, 7, 3, 6, 5, 6], &[-3, -2, -1]], 20, -25, 25, |xs| {
-                    let total: i64 = xs.iter().map(|&x| x as i64).sum();
-                    let mut left = 0i64;
-                    let mut eq = -1i32;
-                    for (i, &x) in xs.iter().enumerate() {
-                        if left == total - left - x as i64 { eq = i as i32; break; }
-                        left += x as i64;
-                    }
-                    let mut acc = 0i64;
-                    let mut pos = 0i32;
-                    let mut best = 0i64;
-                    for &x in xs {
-                        acc += x as i64;
-                        if acc > 0 { pos += 1; }
-                        if acc > best { best = acc; }
-                    }
-                    eq.wrapping_add(pos).wrapping_add(best as i32)
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 7, 3, 6, 5, 6], &[-3, -2, -1]],
+                    20,
+                    -25,
+                    25,
+                    |xs| {
+                        let total: i64 = xs.iter().map(|&x| x as i64).sum();
+                        let mut left = 0i64;
+                        let mut eq = -1i32;
+                        for (i, &x) in xs.iter().enumerate() {
+                            if left == total - left - x as i64 {
+                                eq = i as i32;
+                                break;
+                            }
+                            left += x as i64;
+                        }
+                        let mut acc = 0i64;
+                        let mut pos = 0i32;
+                        let mut best = 0i64;
+                        for &x in xs {
+                            acc += x as i64;
+                            if acc > 0 {
+                                pos += 1;
+                            }
+                            if acc > best {
+                                best = acc;
+                            }
+                        }
+                        eq.wrapping_add(pos).wrapping_add(best as i32)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 7, 3, 6, 5, 6], &[2, 3]], 8, -20, 20, |xs| {
-                    let tot: i64 = xs.iter().map(|&x| x as i64).sum();
-                    let mut l = 0i64;
-                    for (i, &x) in xs.iter().enumerate() {
-                        if l == tot - l - x as i64 { return i as i32; }
-                        l += x as i64;
-                    }
-                    -1
-                })?.0)
+                Ok(verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 7, 3, 6, 5, 6], &[2, 3]],
+                    8,
+                    -20,
+                    20,
+                    |xs| {
+                        let tot: i64 = xs.iter().map(|&x| x as i64).sum();
+                        let mut l = 0i64;
+                        for (i, &x) in xs.iter().enumerate() {
+                            if l == tot - l - x as i64 {
+                                return i as i32;
+                            }
+                            l += x as i64;
+                        }
+                        -1
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[3, -1, 4]], 8, -20, 20, |xs| {
-                    let (mut a, mut c, mut b) = (0i64, 0i32, 0i64);
-                    for &x in xs { a += x as i64; if a > 0 { c += 1; } if a > b { b = a; } }
-                    c.wrapping_add(b as i32)
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[3, -1, 4]], 8, -20, 20, |xs| {
+                        let (mut a, mut c, mut b) = (0i64, 0i32, 0i64);
+                        for &x in xs {
+                            a += x as i64;
+                            if a > 0 {
+                                c += 1;
+                            }
+                            if a > b {
+                                b = a;
+                            }
+                        }
+                        c.wrapping_add(b as i32)
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -3158,32 +3500,63 @@ pub fn solve_slice(xs: &[i32]) -> i32 { if is_nondecreasing(xs) { 1 } else { 0 }
 pub fn solve_slice(xs: &[i32]) -> i32 { longest_nondecreasing_run(xs) }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1], &[1, 2, 3], &[1, 2, 2], &[5, 4, 3]], 20, -10, 10, |xs| {
-                    let nd = xs.windows(2).all(|w| w[0] <= w[1]);
-                    let si = xs.windows(2).all(|w| w[0] < w[1]);
-                    let run = if xs.is_empty() { 0 } else {
-                        let (mut best, mut cur) = (1, 1);
-                        for w in xs.windows(2) {
-                            if w[1] >= w[0] { cur += 1; best = best.max(cur); } else { cur = 1; }
-                        }
-                        best
-                    };
-                    run + if nd { 10 } else { 0 } + if si { 100 } else { 0 }
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1], &[1, 2, 3], &[1, 2, 2], &[5, 4, 3]],
+                    20,
+                    -10,
+                    10,
+                    |xs| {
+                        let nd = xs.windows(2).all(|w| w[0] <= w[1]);
+                        let si = xs.windows(2).all(|w| w[0] < w[1]);
+                        let run = if xs.is_empty() {
+                            0
+                        } else {
+                            let (mut best, mut cur) = (1, 1);
+                            for w in xs.windows(2) {
+                                if w[1] >= w[0] {
+                                    cur += 1;
+                                    best = best.max(cur);
+                                } else {
+                                    cur = 1;
+                                }
+                            }
+                            best
+                        };
+                        run + if nd { 10 } else { 0 } + if si { 100 } else { 0 }
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 2, 2], &[2, 1]], 8, -10, 10, |xs| {
-                    i32::from(xs.windows(2).all(|w| w[0] <= w[1]))
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[1, 2, 2], &[2, 1]], 8, -10, 10, |xs| {
+                        i32::from(xs.windows(2).all(|w| w[0] <= w[1]))
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[3, 1, 2, 2, 4, 0]], 8, -10, 10, |xs| {
-                    if xs.is_empty() { 0 } else {
-                        let (mut b, mut c) = (1, 1);
-                        for w in xs.windows(2) { if w[1] >= w[0] { c += 1; b = b.max(c); } else { c = 1; } }
-                        b
-                    }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[3, 1, 2, 2, 4, 0]], 8, -10, 10, |xs| {
+                        if xs.is_empty() {
+                            0
+                        } else {
+                            let (mut b, mut c) = (1, 1);
+                            for w in xs.windows(2) {
+                                if w[1] >= w[0] {
+                                    c += 1;
+                                    b = b.max(c);
+                                } else {
+                                    c = 1;
+                                }
+                            }
+                            b
+                        }
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -3243,22 +3616,62 @@ pub fn solve_slice(xs: &[i32]) -> i32 { max_window_sum(xs, 2) }
 pub fn solve_slice(xs: &[i32]) -> i32 { min_window_sum(xs, 4) }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1, 2], &[1, 5, -2, 8, -4, 3]], 20, -40, 40, |xs| {
-                    if xs.len() < 3 { return 0; }
-                    let mx = xs.windows(3).map(|w| w.iter().map(|&x| x as i64).sum::<i64>()).max().unwrap() as i32;
-                    let mn = xs.windows(3).map(|w| w.iter().map(|&x| x as i64).sum::<i64>()).min().unwrap() as i32;
-                    mx.saturating_sub(mn)
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 2], &[1, 5, -2, 8, -4, 3]],
+                    20,
+                    -40,
+                    40,
+                    |xs| {
+                        if xs.len() < 3 {
+                            return 0;
+                        }
+                        let mx = xs
+                            .windows(3)
+                            .map(|w| w.iter().map(|&x| x as i64).sum::<i64>())
+                            .max()
+                            .unwrap() as i32;
+                        let mn = xs
+                            .windows(3)
+                            .map(|w| w.iter().map(|&x| x as i64).sum::<i64>())
+                            .min()
+                            .unwrap() as i32;
+                        mx.saturating_sub(mn)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[5], &[1, 9, -2, 7]], 8, -30, 30, |xs| {
-                    if xs.len() < 2 { 0 } else { xs.windows(2).map(|w| w[0] + w[1]).max().unwrap() }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[5], &[1, 9, -2, 7]], 8, -30, 30, |xs| {
+                        if xs.len() < 2 {
+                            0
+                        } else {
+                            xs.windows(2).map(|w| w[0] + w[1]).max().unwrap()
+                        }
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 2, 3], &[5, -2, -3, 1, -10]], 8, -30, 30, |xs| {
-                    if xs.len() < 4 { 0 } else { xs.windows(4).map(|w| w.iter().sum::<i32>()).min().unwrap() }
-                })?.0)
+                Ok(verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 2, 3], &[5, -2, -3, 1, -10]],
+                    8,
+                    -30,
+                    30,
+                    |xs| {
+                        if xs.len() < 4 {
+                            0
+                        } else {
+                            xs.windows(4).map(|w| w.iter().sum::<i32>()).min().unwrap()
+                        }
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -3321,34 +3734,74 @@ pub fn solve_slice(xs: &[i32]) -> i32 { max_profit_single(xs) }
 pub fn solve_slice(xs: &[i32]) -> i32 { max_profit_multi(xs).saturating_sub(max_adjacent_diff(xs)) }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[5], &[7, 1, 5, 3, 6, 4], &[9, 6, 3]], 20, -40, 40, |xs| {
-                    if xs.len() < 2 { return 0; }
-                    let adj = xs.windows(2).map(|w| (w[1] as i64 - w[0] as i64).abs()).max().unwrap() as i32;
-                    let mut mp = xs[0] as i64;
-                    let mut s1 = 0i64;
-                    for &x in &xs[1..] { s1 = s1.max(x as i64 - mp); mp = mp.min(x as i64); }
-                    let sm: i64 = xs.windows(2).map(|w| (w[1] as i64 - w[0] as i64).max(0)).sum();
-                    adj.saturating_add(s1 as i32).saturating_add(sm as i32)
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[5], &[7, 1, 5, 3, 6, 4], &[9, 6, 3]],
+                    20,
+                    -40,
+                    40,
+                    |xs| {
+                        if xs.len() < 2 {
+                            return 0;
+                        }
+                        let adj = xs
+                            .windows(2)
+                            .map(|w| (w[1] as i64 - w[0] as i64).abs())
+                            .max()
+                            .unwrap() as i32;
+                        let mut mp = xs[0] as i64;
+                        let mut s1 = 0i64;
+                        for &x in &xs[1..] {
+                            s1 = s1.max(x as i64 - mp);
+                            mp = mp.min(x as i64);
+                        }
+                        let sm: i64 = xs
+                            .windows(2)
+                            .map(|w| (w[1] as i64 - w[0] as i64).max(0))
+                            .sum();
+                        adj.saturating_add(s1 as i32).saturating_add(sm as i32)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[7, 1, 5, 3, 6, 4]], 8, -30, 30, |xs| {
-                    if xs.len() < 2 { return 0; }
-                    let (mut mp, mut b) = (xs[0] as i64, 0i64);
-                    for &x in &xs[1..] { b = b.max(x as i64 - mp); mp = mp.min(x as i64); }
-                    b as i32
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[7, 1, 5, 3, 6, 4]], 8, -30, 30, |xs| {
+                        if xs.len() < 2 {
+                            return 0;
+                        }
+                        let (mut mp, mut b) = (xs[0] as i64, 0i64);
+                        for &x in &xs[1..] {
+                            b = b.max(x as i64 - mp);
+                            mp = mp.min(x as i64);
+                        }
+                        b as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 5, 2, 8]], 8, -30, 30, |xs| {
-                    if xs.len() < 2 { return 0; }
-                    let sm: i64 = xs.windows(2).map(|w| (w[1] as i64 - w[0] as i64).max(0)).sum();
-                    let adj = xs.windows(2).map(|w| (w[1] as i64 - w[0] as i64).abs()).max().unwrap();
-                    (sm as i32).saturating_sub(adj as i32)
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[1, 5, 2, 8]], 8, -30, 30, |xs| {
+                        if xs.len() < 2 {
+                            return 0;
+                        }
+                        let sm: i64 = xs
+                            .windows(2)
+                            .map(|w| (w[1] as i64 - w[0] as i64).max(0))
+                            .sum();
+                        let adj = xs
+                            .windows(2)
+                            .map(|w| (w[1] as i64 - w[0] as i64).abs())
+                            .max()
+                            .unwrap();
+                        (sm as i32).saturating_sub(adj as i32)
+                    })?
+                    .0,
+                )
             },
         },
-
         // ======================== Generation 3 (6 modules) ========================
         HaecStdModuleBlueprint {
             gen_slot: 3,
@@ -3433,7 +3886,9 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
                         let ub = tail.partition_point(|&x| x <= t) as i32;
                         lb * 10 + (ub - lb)
                     };
-                    if out.value != exp { return Ok((false, cases.len())); }
+                    if out.value != exp {
+                        return Ok((false, cases.len()));
+                    }
                 }
                 Ok((true, cases.len()))
             },
@@ -3448,7 +3903,9 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
                     v.extend(&tail);
                     let out = p.run_i32_slice_compiled(m, &v)?;
                     let exp = tail.iter().filter(|&&x| x == t).count() as i32;
-                    if out.value != exp { return Ok(false); }
+                    if out.value != exp {
+                        return Ok(false);
+                    }
                 }
                 Ok(true)
             },
@@ -3463,7 +3920,9 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
                     v.extend(&tail);
                     let out = p.run_i32_slice_compiled(m, &v)?;
                     let exp = tail.partition_point(|&x| x <= t) as i32;
-                    if out.value != exp { return Ok(false); }
+                    if out.value != exp {
+                        return Ok(false);
+                    }
                 }
                 Ok(true)
             },
@@ -3564,32 +4023,79 @@ pub fn solve_slice(xs: &[i32]) -> i32 { second_largest(xs) }
 pub fn solve_slice(xs: &[i32]) -> i32 { second_smallest(xs) }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[4, 4, 4], &[2, 2, 1, 2, 3]], 20, -6, 6, |xs| {
-                    let mut uniq: Vec<i32> = xs.to_vec();
-                    uniq.sort();
-                    uniq.dedup();
-                    let sl = if uniq.len() >= 2 { uniq[uniq.len() - 2] } else { i32::MIN };
-                    let maj = uniq
-                        .iter()
-                        .copied()
-                        .find(|&v| xs.iter().filter(|&&x| x == v).count() * 2 > xs.len())
-                        .unwrap_or(0);
-                    if sl == i32::MIN { maj } else { sl.wrapping_add(maj) }
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[4, 4, 4], &[2, 2, 1, 2, 3]],
+                    20,
+                    -6,
+                    6,
+                    |xs| {
+                        let mut uniq: Vec<i32> = xs.to_vec();
+                        uniq.sort();
+                        uniq.dedup();
+                        let sl = if uniq.len() >= 2 {
+                            uniq[uniq.len() - 2]
+                        } else {
+                            i32::MIN
+                        };
+                        let maj = uniq
+                            .iter()
+                            .copied()
+                            .find(|&v| xs.iter().filter(|&&x| x == v).count() * 2 > xs.len())
+                            .unwrap_or(0);
+                        if sl == i32::MIN {
+                            maj
+                        } else {
+                            sl.wrapping_add(maj)
+                        }
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[5, 5], &[1, 9, 4, 9]], 8, -20, 20, |xs| {
-                    let mut u: Vec<i32> = xs.to_vec();
-                    u.sort(); u.dedup();
-                    if u.len() >= 2 { u[u.len() - 2] } else { i32::MIN }
-                })?.0)
+                Ok(
+                    verify_slice_cases(
+                        p,
+                        m,
+                        s,
+                        &[&[], &[5, 5], &[1, 9, 4, 9]],
+                        8,
+                        -20,
+                        20,
+                        |xs| {
+                            let mut u: Vec<i32> = xs.to_vec();
+                            u.sort();
+                            u.dedup();
+                            if u.len() >= 2 {
+                                u[u.len() - 2]
+                            } else {
+                                i32::MIN
+                            }
+                        },
+                    )?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[5, 5], &[1, 9, 4, 1]], 8, -20, 20, |xs| {
-                    let mut u: Vec<i32> = xs.to_vec();
-                    u.sort(); u.dedup();
-                    if u.len() >= 2 { u[1] } else { i32::MAX }
-                })?.0)
+                Ok(
+                    verify_slice_cases(
+                        p,
+                        m,
+                        s,
+                        &[&[], &[5, 5], &[1, 9, 4, 1]],
+                        8,
+                        -20,
+                        20,
+                        |xs| {
+                            let mut u: Vec<i32> = xs.to_vec();
+                            u.sort();
+                            u.dedup();
+                            if u.len() >= 2 { u[1] } else { i32::MAX }
+                        },
+                    )?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -3642,32 +4148,64 @@ pub fn solve_slice(xs: &[i32]) -> i32 { max_water_container(xs) }
 pub fn solve_slice(xs: &[i32]) -> i32 { remove_adjacent_dups_len(xs) }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1, 8, 6, 2, 5, 4, 8, 3, 7]], 20, 0, 20, |xs| {
-                    let mut best = 0i64;
-                    for i in 0..xs.len() {
-                        for j in (i + 1)..xs.len() {
-                            best = best.max((xs[i].max(0).min(xs[j].max(0)) as i64) * ((j - i) as i64));
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 8, 6, 2, 5, 4, 8, 3, 7]],
+                    20,
+                    0,
+                    20,
+                    |xs| {
+                        let mut best = 0i64;
+                        for i in 0..xs.len() {
+                            for j in (i + 1)..xs.len() {
+                                best = best.max(
+                                    (xs[i].max(0).min(xs[j].max(0)) as i64) * ((j - i) as i64),
+                                );
+                            }
                         }
-                    }
-                    let ded = if xs.is_empty() { 0 } else { 1 + xs.windows(2).filter(|w| w[0] != w[1]).count() as i32 };
-                    (best as i32).saturating_add(ded)
-                })
+                        let ded = if xs.is_empty() {
+                            0
+                        } else {
+                            1 + xs.windows(2).filter(|w| w[0] != w[1]).count() as i32
+                        };
+                        (best as i32).saturating_add(ded)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 8, 6, 2, 5, 4, 8, 3, 7]], 8, 0, 20, |xs| {
-                    let mut b = 0i64;
-                    for i in 0..xs.len() {
-                        for j in (i + 1)..xs.len() {
-                            b = b.max((xs[i].min(xs[j]) as i64) * ((j - i) as i64));
+                Ok(verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 8, 6, 2, 5, 4, 8, 3, 7]],
+                    8,
+                    0,
+                    20,
+                    |xs| {
+                        let mut b = 0i64;
+                        for i in 0..xs.len() {
+                            for j in (i + 1)..xs.len() {
+                                b = b.max((xs[i].min(xs[j]) as i64) * ((j - i) as i64));
+                            }
                         }
-                    }
-                    b as i32
-                })?.0)
+                        b as i32
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[2, 2, 3, 3, 2]], 8, 0, 4, |xs| {
-                    if xs.is_empty() { 0 } else { 1 + xs.windows(2).filter(|w| w[0] != w[1]).count() as i32 }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[2, 2, 3, 3, 2]], 8, 0, 4, |xs| {
+                        if xs.is_empty() {
+                            0
+                        } else {
+                            1 + xs.windows(2).filter(|w| w[0] != w[1]).count() as i32
+                        }
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -3731,14 +4269,28 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
                 })
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 5, 2, 0, 4]], 8, -10, 10, |xs| {
-                    xs.windows(3).filter(|w| (w[1] > w[0] && w[1] > w[2]) || (w[1] < w[0] && w[1] < w[2])).count() as i32
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[1, 5, 2, 0, 4]], 8, -10, 10, |xs| {
+                        xs.windows(3)
+                            .filter(|w| {
+                                (w[1] > w[0] && w[1] > w[2]) || (w[1] < w[0] && w[1] < w[2])
+                            })
+                            .count() as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[5, 1, 8, 2, 5]], 8, -10, 10, |xs| {
-                    if xs.is_empty() { 0 } else { xs[1..].iter().filter(|&&x| x < xs[0]).count() as i32 }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[5, 1, 8, 2, 5]], 8, -10, 10, |xs| {
+                        if xs.is_empty() {
+                            0
+                        } else {
+                            xs[1..].iter().filter(|&&x| x < xs[0]).count() as i32
+                        }
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -3799,30 +4351,58 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
 }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1, 2, 1, 2], &[1, 2, 3, 1, 2, 4]], 20, 0, 3, |xs| {
-                    let mid = xs.len() / 2;
-                    let (a, b) = (&xs[..mid], &xs[mid..]);
-                    let lcp = a.iter().zip(b.iter()).take_while(|(x, y)| x == y).count() as i32;
-                    let ham = a.iter().zip(b.iter()).filter(|(x, y)| x != y).count() as i32 + a.len().abs_diff(b.len()) as i32;
-                    let mut ni = 0;
-                    for &x in b { if ni < a.len() && a[ni] == x { ni += 1; } }
-                    lcp * 10 + ham + if ni == a.len() { 100 } else { 0 }
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 2, 1, 2], &[1, 2, 3, 1, 2, 4]],
+                    20,
+                    0,
+                    3,
+                    |xs| {
+                        let mid = xs.len() / 2;
+                        let (a, b) = (&xs[..mid], &xs[mid..]);
+                        let lcp = a.iter().zip(b.iter()).take_while(|(x, y)| x == y).count() as i32;
+                        let ham = a.iter().zip(b.iter()).filter(|(x, y)| x != y).count() as i32
+                            + a.len().abs_diff(b.len()) as i32;
+                        let mut ni = 0;
+                        for &x in b {
+                            if ni < a.len() && a[ni] == x {
+                                ni += 1;
+                            }
+                        }
+                        lcp * 10 + ham + if ni == a.len() { 100 } else { 0 }
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 2, 1, 2]], 8, 0, 3, |xs| {
-                    let mid = xs.len() / 2;
-                    xs[..mid].iter().zip(xs[mid..].iter()).take_while(|(x, y)| x == y).count() as i32
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[1, 2, 1, 2]], 8, 0, 3, |xs| {
+                        let mid = xs.len() / 2;
+                        xs[..mid]
+                            .iter()
+                            .zip(xs[mid..].iter())
+                            .take_while(|(x, y)| x == y)
+                            .count() as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 2, 0, 1, 2]], 8, 0, 3, |xs| {
-                    let mid = xs.len() / 2;
-                    let (a, b) = (&xs[..mid], &xs[mid..]);
-                    let mut ni = 0;
-                    for &x in b { if ni < a.len() && a[ni] == x { ni += 1; } }
-                    i32::from(ni == a.len())
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[1, 2, 0, 1, 2]], 8, 0, 3, |xs| {
+                        let mid = xs.len() / 2;
+                        let (a, b) = (&xs[..mid], &xs[mid..]);
+                        let mut ni = 0;
+                        for &x in b {
+                            if ni < a.len() && a[ni] == x {
+                                ni += 1;
+                            }
+                        }
+                        i32::from(ni == a.len())
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -3879,34 +4459,93 @@ pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 {
 }
 "#,
             verify_primary: |p, m, s| {
-                let dsum = |mut n: u32| { let mut r = 0i32; while n > 0 { r += (n % 10) as i32; n /= 10; } r };
-                let drev = |mut n: u32| { let mut r = 0u64; while n > 0 { r = r * 10 + (n % 10) as u64; n /= 10; } r as i32 };
-                verify_scalar4_cases(p, m, s, &[(0, 0, 0, 0), (12345, 1200, 999, 0), (i32::MIN, 5432, -1, 0)], 20, -100_000, 100_000, |a, b, c, _| {
-                    let na = a.unsigned_abs() % 100_000;
-                    let nb = b.unsigned_abs() % 10_000;
-                    let nc = c.unsigned_abs();
-                    let dr = if nc == 0 { 0 } else { (1 + (nc - 1) % 9) as i32 };
-                    dsum(na) + drev(nb) + dr
-                })
+                let dsum = |mut n: u32| {
+                    let mut r = 0i32;
+                    while n > 0 {
+                        r += (n % 10) as i32;
+                        n /= 10;
+                    }
+                    r
+                };
+                let drev = |mut n: u32| {
+                    let mut r = 0u64;
+                    while n > 0 {
+                        r = r * 10 + (n % 10) as u64;
+                        n /= 10;
+                    }
+                    r as i32
+                };
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 0, 0, 0), (12345, 1200, 999, 0), (i32::MIN, 5432, -1, 0)],
+                    20,
+                    -100_000,
+                    100_000,
+                    |a, b, c, _| {
+                        let na = a.unsigned_abs() % 100_000;
+                        let nb = b.unsigned_abs() % 10_000;
+                        let nc = c.unsigned_abs();
+                        let dr = if nc == 0 {
+                            0
+                        } else {
+                            (1 + (nc - 1) % 9) as i32
+                        };
+                        dsum(na) + drev(nb) + dr
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(-11, 0, 0, 0), (12321, 0, 0, 0), (1234, 0, 0, 0)], 8, -50, 5000, |a, _, _, _| {
-                    if a < 0 { 0 } else {
-                        let u = (a as u32) % 100_000;
-                        let mut x = u; let mut r = 0u32; while x > 0 { r = r * 10 + x % 10; x /= 10; }
-                        i32::from(r == u)
-                    }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(-11, 0, 0, 0), (12321, 0, 0, 0), (1234, 0, 0, 0)],
+                    8,
+                    -50,
+                    5000,
+                    |a, _, _, _| {
+                        if a < 0 {
+                            0
+                        } else {
+                            let u = (a as u32) % 100_000;
+                            let mut x = u;
+                            let mut r = 0u32;
+                            while x > 0 {
+                                r = r * 10 + x % 10;
+                                x /= 10;
+                            }
+                            i32::from(r == u)
+                        }
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(987, 987, 0, 0), (0, 0, 0, 0)], 8, -5000, 5000, |a, b, _, _| {
-                    let mut x = a.unsigned_abs(); let mut ds = 0i32; while x > 0 { ds += (x % 10) as i32; x /= 10; }
-                    let y = b.unsigned_abs(); let dr = if y == 0 { 0 } else { (1 + (y - 1) % 9) as i32 };
-                    ds + dr
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(987, 987, 0, 0), (0, 0, 0, 0)],
+                    8,
+                    -5000,
+                    5000,
+                    |a, b, _, _| {
+                        let mut x = a.unsigned_abs();
+                        let mut ds = 0i32;
+                        while x > 0 {
+                            ds += (x % 10) as i32;
+                            x /= 10;
+                        }
+                        let y = b.unsigned_abs();
+                        let dr = if y == 0 { 0 } else { (1 + (y - 1) % 9) as i32 };
+                        ds + dr
+                    },
+                )?
+                .0)
             },
         },
-
         // ======================== Generation 4 (6 modules) ========================
         HaecStdModuleBlueprint {
             gen_slot: 4,
@@ -3956,26 +4595,54 @@ pub fn solve_slice(xs: &[i32]) -> i32 { max_run_len_i32(xs) }
 "#,
             verify_primary: |p, m, s| {
                 verify_slice_cases(p, m, s, &[&[], &[7], &[1, 1, 2, 2, 2, 1]], 20, 0, 3, |xs| {
-                    if xs.is_empty() { return 0; }
+                    if xs.is_empty() {
+                        return 0;
+                    }
                     let runs = 1 + xs.windows(2).filter(|w| w[0] != w[1]).count() as i32;
                     let (mut b, mut c) = (1, 1);
-                    for w in xs.windows(2) { if w[0] == w[1] { c += 1; b = b.max(c); } else { c = 1; } }
+                    for w in xs.windows(2) {
+                        if w[0] == w[1] {
+                            c += 1;
+                            b = b.max(c);
+                        } else {
+                            c = 1;
+                        }
+                    }
                     runs * 100 + b
                 })
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[3, 3, 1, 2, 2]], 8, 0, 3, |xs| {
-                    if xs.is_empty() { 0 } else { 1 + xs.windows(2).filter(|w| w[0] != w[1]).count() as i32 }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[3, 3, 1, 2, 2]], 8, 0, 3, |xs| {
+                        if xs.is_empty() {
+                            0
+                        } else {
+                            1 + xs.windows(2).filter(|w| w[0] != w[1]).count() as i32
+                        }
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[3, 3, 3, 1, 2]], 8, 0, 3, |xs| {
-                    if xs.is_empty() { 0 } else {
-                        let (mut b, mut c) = (1, 1);
-                        for w in xs.windows(2) { if w[0] == w[1] { c += 1; b = b.max(c); } else { c = 1; } }
-                        b
-                    }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[3, 3, 3, 1, 2]], 8, 0, 3, |xs| {
+                        if xs.is_empty() {
+                            0
+                        } else {
+                            let (mut b, mut c) = (1, 1);
+                            for w in xs.windows(2) {
+                                if w[0] == w[1] {
+                                    c += 1;
+                                    b = b.max(c);
+                                } else {
+                                    c = 1;
+                                }
+                            }
+                            b
+                        }
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -4049,23 +4716,55 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
 }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[65, 32, 69, 98, 32, 111]], 20, 32, 122, |xs| {
-                    let n = xs.len().min(64);
-                    let bytes: Vec<u8> = xs[..n].iter().map(|&x| (x & 0x7F) as u8).collect();
-                    let vowels = bytes.iter().filter(|&&b| matches!(b.to_ascii_lowercase(), b'a'|b'e'|b'i'|b'o'|b'u')).count() as i32;
-                    let words = bytes.split(|&b| matches!(b, b' '|b'\t'|b'\n'|b'\r')).filter(|w| !w.is_empty()).count() as i32;
-                    vowels * 10 + words
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[65, 32, 69, 98, 32, 111]],
+                    20,
+                    32,
+                    122,
+                    |xs| {
+                        let n = xs.len().min(64);
+                        let bytes: Vec<u8> = xs[..n].iter().map(|&x| (x & 0x7F) as u8).collect();
+                        let vowels = bytes
+                            .iter()
+                            .filter(|&&b| {
+                                matches!(b.to_ascii_lowercase(), b'a' | b'e' | b'i' | b'o' | b'u')
+                            })
+                            .count() as i32;
+                        let words = bytes
+                            .split(|&b| matches!(b, b' ' | b'\t' | b'\n' | b'\r'))
+                            .filter(|w| !w.is_empty())
+                            .count() as i32;
+                        vowels * 10 + words
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[65, 66, 101, 79]], 8, 65, 122, |xs| {
-                    xs.iter().filter(|&&x| matches!(((x & 0x7F) as u8).to_ascii_lowercase(), b'a'|b'e'|b'i'|b'o'|b'u')).count() as i32
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[65, 66, 101, 79]], 8, 65, 122, |xs| {
+                        xs.iter()
+                            .filter(|&&x| {
+                                matches!(
+                                    ((x & 0x7F) as u8).to_ascii_lowercase(),
+                                    b'a' | b'e' | b'i' | b'o' | b'u'
+                                )
+                            })
+                            .count() as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[65, 90, 97]], 8, 65, 122, |xs| {
-                    xs.iter().fold(0i32, |acc, &x| acc.wrapping_add(((x & 0x7F) as u8).to_ascii_lowercase() as i32))
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[65, 90, 97]], 8, 65, 122, |xs| {
+                        xs.iter().fold(0i32, |acc, &x| {
+                            acc.wrapping_add(((x & 0x7F) as u8).to_ascii_lowercase() as i32)
+                        })
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -4119,27 +4818,70 @@ pub fn solve_slice(xs: &[i32]) -> i32 { if parens_balanced(xs) { 1 } else { 0 } 
 pub fn solve_slice(xs: &[i32]) -> i32 { max_paren_depth(xs) }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1, 1, -1, -1], &[1, -1, -1, 1], &[1, 0, -1]], 20, -1, 1, |xs| {
-                    let (mut d, mut b, mut ok) = (0i32, 0i32, true);
-                    for &x in xs {
-                        if x > 0 { d += 1; b = b.max(d); } else if x < 0 { d -= 1; if d < 0 { ok = false; break; } }
-                    }
-                    if ok && d == 0 { b + 100 } else { -1 }
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 1, -1, -1], &[1, -1, -1, 1], &[1, 0, -1]],
+                    20,
+                    -1,
+                    1,
+                    |xs| {
+                        let (mut d, mut b, mut ok) = (0i32, 0i32, true);
+                        for &x in xs {
+                            if x > 0 {
+                                d += 1;
+                                b = b.max(d);
+                            } else if x < 0 {
+                                d -= 1;
+                                if d < 0 {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if ok && d == 0 { b + 100 } else { -1 }
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, -1], &[-1, 1]], 8, -1, 1, |xs| {
-                    let mut d = 0i32;
-                    for &x in xs { if x > 0 { d += 1; } else if x < 0 { d -= 1; if d < 0 { return 0; } } }
-                    i32::from(d == 0)
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[1, -1], &[-1, 1]], 8, -1, 1, |xs| {
+                        let mut d = 0i32;
+                        for &x in xs {
+                            if x > 0 {
+                                d += 1;
+                            } else if x < 0 {
+                                d -= 1;
+                                if d < 0 {
+                                    return 0;
+                                }
+                            }
+                        }
+                        i32::from(d == 0)
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 1, -1, 1, -1, -1]], 8, -1, 1, |xs| {
-                    let (mut d, mut b) = (0i32, 0i32);
-                    for &x in xs { if x > 0 { d += 1; b = b.max(d); } else if x < 0 { d -= 1; if d < 0 { return -1; } } }
-                    if d == 0 { b } else { -1 }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[1, 1, -1, 1, -1, -1]], 8, -1, 1, |xs| {
+                        let (mut d, mut b) = (0i32, 0i32);
+                        for &x in xs {
+                            if x > 0 {
+                                d += 1;
+                                b = b.max(d);
+                            } else if x < 0 {
+                                d -= 1;
+                                if d < 0 {
+                                    return -1;
+                                }
+                            }
+                        }
+                        if d == 0 { b } else { -1 }
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -4210,24 +4952,51 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
 }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[7], &[1, 7, 1], &[2, 7, 3]], 20, 5, 9, |xs| {
-                    let bs: Vec<u8> = xs.iter().take(64).map(|&x| (x & 0xFF) as u8).collect();
-                    let pos = bs.iter().position(|&b| b == 7).map(|i| i as i32).unwrap_or(-1);
-                    let cnt = bs.iter().filter(|&&b| b == 7).count() as i32;
-                    let pal = bs.iter().eq(bs.iter().rev());
-                    pos + cnt * 10 + if pal { 100 } else { 0 }
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[7], &[1, 7, 1], &[2, 7, 3]],
+                    20,
+                    5,
+                    9,
+                    |xs| {
+                        let bs: Vec<u8> = xs.iter().take(64).map(|&x| (x & 0xFF) as u8).collect();
+                        let pos = bs
+                            .iter()
+                            .position(|&b| b == 7)
+                            .map(|i| i as i32)
+                            .unwrap_or(-1);
+                        let cnt = bs.iter().filter(|&&b| b == 7).count() as i32;
+                        let pal = bs.iter().eq(bs.iter().rev());
+                        pos + cnt * 10 + if pal { 100 } else { 0 }
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 2, 1], &[1, 2, 3]], 8, 1, 3, |xs| {
-                    let bs: Vec<u8> = xs.iter().take(64).map(|&x| (x & 0xFF) as u8).collect();
-                    i32::from(bs.iter().eq(bs.iter().rev()))
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[1, 2, 1], &[1, 2, 3]], 8, 1, 3, |xs| {
+                        let bs: Vec<u8> = xs.iter().take(64).map(|&x| (x & 0xFF) as u8).collect();
+                        i32::from(bs.iter().eq(bs.iter().rev()))
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[3, 3, 1, 3]], 8, 1, 4, |xs| {
-                    if xs.is_empty() { 0 } else { xs[1..].iter().take(64).filter(|&&x| (x & 0xFF) == (xs[0] & 0xFF)).count() as i32 }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[3, 3, 1, 3]], 8, 1, 4, |xs| {
+                        if xs.is_empty() {
+                            0
+                        } else {
+                            xs[1..]
+                                .iter()
+                                .take(64)
+                                .filter(|&&x| (x & 0xFF) == (xs[0] & 0xFF))
+                                .count() as i32
+                        }
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -4272,20 +5041,68 @@ pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 {
 }
 "#,
             verify_primary: |p, m, s| {
-                let uleb = |mut n: u32| { let mut l = 1; while n >= 0x80 { n >>= 7; l += 1; } l };
-                verify_scalar4_cases(p, m, s, &[(0, 0, 0, 0), (-1, 128, 0, 0), (i32::MIN, i32::MAX, 0, 0)], 20, -100_000, 100_000, |a, b, _, _| {
-                    let z = ((a << 1) ^ (a >> 31)) as u32;
-                    a.wrapping_add(uleb(z)).wrapping_add(uleb(b.unsigned_abs()))
-                })
+                let uleb = |mut n: u32| {
+                    let mut l = 1;
+                    while n >= 0x80 {
+                        n >>= 7;
+                        l += 1;
+                    }
+                    l
+                };
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 0, 0, 0), (-1, 128, 0, 0), (i32::MIN, i32::MAX, 0, 0)],
+                    20,
+                    -100_000,
+                    100_000,
+                    |a, b, _, _| {
+                        let z = ((a << 1) ^ (a >> 31)) as u32;
+                        a.wrapping_add(uleb(z)).wrapping_add(uleb(b.unsigned_abs()))
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 0, 0, 0), (-1, 0, 0, 0), (i32::MIN, 0, 0, 0), (i32::MAX, 0, 0, 0)], 8, -1000, 1000, |a, _, _, _| a)?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[
+                        (0, 0, 0, 0),
+                        (-1, 0, 0, 0),
+                        (i32::MIN, 0, 0, 0),
+                        (i32::MAX, 0, 0, 0),
+                    ],
+                    8,
+                    -1000,
+                    1000,
+                    |a, _, _, _| a,
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                let uleb = |mut n: u32| { let mut l = 1; while n >= 0x80 { n >>= 7; l += 1; } l };
-                Ok(verify_scalar4_cases(p, m, s, &[(0, -1, 0, 0), (1000, -1000, 0, 0)], 8, -5000, 5000, |a, b, _, _| {
-                    uleb(((a << 1) ^ (a >> 31)) as u32) + uleb(((b << 1) ^ (b >> 31)) as u32)
-                })?.0)
+                let uleb = |mut n: u32| {
+                    let mut l = 1;
+                    while n >= 0x80 {
+                        n >>= 7;
+                        l += 1;
+                    }
+                    l
+                };
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, -1, 0, 0), (1000, -1000, 0, 0)],
+                    8,
+                    -5000,
+                    5000,
+                    |a, b, _, _| {
+                        uleb(((a << 1) ^ (a >> 31)) as u32) + uleb(((b << 1) ^ (b >> 31)) as u32)
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -4329,24 +5146,52 @@ pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 {
 }
 "#,
             verify_primary: |p, m, s| {
-                verify_scalar4_cases(p, m, s, &[(0, 1, 0, 0), (7, 8, 0, 0), (i32::MIN, i32::MAX, 0, 0)], 20, -100_000, 100_000, |a, b, _, _| {
-                    let ga = (a as u32) ^ ((a as u32) >> 1);
-                    let gb = (b as u32) ^ ((b as u32) >> 1);
-                    a.wrapping_add((ga ^ gb).count_ones() as i32)
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 1, 0, 0), (7, 8, 0, 0), (i32::MIN, i32::MAX, 0, 0)],
+                    20,
+                    -100_000,
+                    100_000,
+                    |a, b, _, _| {
+                        let ga = (a as u32) ^ ((a as u32) >> 1);
+                        let gb = (b as u32) ^ ((b as u32) >> 1);
+                        a.wrapping_add((ga ^ gb).count_ones() as i32)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 0, 0, 0), (-1, 0, 0, 0), (123456, 0, 0, 0)], 8, -5000, 5000, |a, _, _, _| a)?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 0, 0, 0), (-1, 0, 0, 0), (123456, 0, 0, 0)],
+                    8,
+                    -5000,
+                    5000,
+                    |a, _, _, _| a,
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(5, 6, 0, 0), (0, 1, 0, 0)], 8, -5000, 5000, |a, b, _, _| {
-                    let ga = (a as u32) ^ ((a as u32) >> 1);
-                    let gb = (b as u32) ^ ((b as u32) >> 1);
-                    (ga ^ gb).count_ones() as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(5, 6, 0, 0), (0, 1, 0, 0)],
+                    8,
+                    -5000,
+                    5000,
+                    |a, b, _, _| {
+                        let ga = (a as u32) ^ ((a as u32) >> 1);
+                        let gb = (b as u32) ^ ((b as u32) >> 1);
+                        (ga ^ gb).count_ones() as i32
+                    },
+                )?
+                .0)
             },
         },
-
         // ======================== Generation 5 (6 modules) ========================
         HaecStdModuleBlueprint {
             gen_slot: 5,
@@ -4391,22 +5236,42 @@ pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 { manhattan_dist(a, b, c, d)
 pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 { chebyshev_dist(a, b, c, d) }
 "#,
             verify_primary: |p, m, s| {
-                verify_scalar4_cases(p, m, s, &[(2, 5, 0, 0), (-1, 3, 4, 5), (0, 12, 1, 1)], 20, -20, 20, |a, b, c, d| {
-                    let idx = if a < 0 || b < 0 || b >= 10 { -1 } else { a * 10 + b };
-                    let dr = (a as i64 - c as i64).abs();
-                    let dc = (b as i64 - d as i64).abs();
-                    idx.wrapping_add((dr + dc) as i32).wrapping_add(dr.max(dc) as i32)
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(2, 5, 0, 0), (-1, 3, 4, 5), (0, 12, 1, 1)],
+                    20,
+                    -20,
+                    20,
+                    |a, b, c, d| {
+                        let idx = if a < 0 || b < 0 || b >= 10 {
+                            -1
+                        } else {
+                            a * 10 + b
+                        };
+                        let dr = (a as i64 - c as i64).abs();
+                        let dc = (b as i64 - d as i64).abs();
+                        idx.wrapping_add((dr + dc) as i32)
+                            .wrapping_add(dr.max(dc) as i32)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(1, 2, 4, 6)], 8, -50, 50, |a, b, c, d| {
-                    ((a as i64 - c as i64).abs() + (b as i64 - d as i64).abs()) as i32
-                })?.0)
+                Ok(
+                    verify_scalar4_cases(p, m, s, &[(1, 2, 4, 6)], 8, -50, 50, |a, b, c, d| {
+                        ((a as i64 - c as i64).abs() + (b as i64 - d as i64).abs()) as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(1, 2, 4, 6)], 8, -50, 50, |a, b, c, d| {
-                    (a as i64 - c as i64).abs().max((b as i64 - d as i64).abs()) as i32
-                })?.0)
+                Ok(
+                    verify_scalar4_cases(p, m, s, &[(1, 2, 4, 6)], 8, -50, 50, |a, b, c, d| {
+                        (a as i64 - c as i64).abs().max((b as i64 - d as i64).abs()) as i32
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -4451,28 +5316,52 @@ pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 { overlap_len(a, b, c, d) }
 pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 { merged_span_two(a, b, c, d) }
 "#,
             verify_primary: |p, m, s| {
-                verify_scalar4_cases(p, m, s, &[(0, 10, 5, 15), (0, 3, 5, 8), (10, 2, 8, 4)], 20, -200, 200, |a, b, c, d| {
-                    let (al, ah) = ((a as i64).min(b as i64), (a as i64).max(b as i64));
-                    let (bl, bh) = ((c as i64).min(d as i64), (c as i64).max(d as i64));
-                    let ov = (ah.min(bh) - al.max(bl)).max(0);
-                    let un = (ah - al) + (bh - bl) - ov;
-                    (ov as i32) * 10 + (un as i32) + i32::from(ov > 0)
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 10, 5, 15), (0, 3, 5, 8), (10, 2, 8, 4)],
+                    20,
+                    -200,
+                    200,
+                    |a, b, c, d| {
+                        let (al, ah) = ((a as i64).min(b as i64), (a as i64).max(b as i64));
+                        let (bl, bh) = ((c as i64).min(d as i64), (c as i64).max(d as i64));
+                        let ov = (ah.min(bh) - al.max(bl)).max(0);
+                        let un = (ah - al) + (bh - bl) - ov;
+                        (ov as i32) * 10 + (un as i32) + i32::from(ov > 0)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 10, 4, 7)], 8, -100, 100, |a, b, c, d| {
-                    let (al, ah) = (a.min(b) as i64, a.max(b) as i64);
-                    let (bl, bh) = (c.min(d) as i64, c.max(d) as i64);
-                    (ah.min(bh) - al.max(bl)).max(0) as i32
-                })?.0)
+                Ok(
+                    verify_scalar4_cases(p, m, s, &[(0, 10, 4, 7)], 8, -100, 100, |a, b, c, d| {
+                        let (al, ah) = (a.min(b) as i64, a.max(b) as i64);
+                        let (bl, bh) = (c.min(d) as i64, c.max(d) as i64);
+                        (ah.min(bh) - al.max(bl)).max(0) as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 10, 5, 15)], 8, -100, 100, |a, b, c, d| {
-                    let (al, ah) = (a.min(b) as i64, a.max(b) as i64);
-                    let (bl, bh) = (c.min(d) as i64, c.max(d) as i64);
-                    let ov = (ah.min(bh) - al.max(bl)).max(0);
-                    ((ah - al) + (bh - bl) - ov) as i32
-                })?.0)
+                Ok(
+                    verify_scalar4_cases(
+                        p,
+                        m,
+                        s,
+                        &[(0, 10, 5, 15)],
+                        8,
+                        -100,
+                        100,
+                        |a, b, c, d| {
+                            let (al, ah) = (a.min(b) as i64, a.max(b) as i64);
+                            let (bl, bh) = (c.min(d) as i64, c.max(d) as i64);
+                            let ov = (ah.min(bh) - al.max(bl)).max(0);
+                            ((ah - al) + (bh - bl) - ov) as i32
+                        },
+                    )?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -4509,21 +5398,45 @@ pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 { rect_area_i32(a, b, c, d) 
 pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 { if point_in_rect(0, 0, a, b, c, d) { 1 } else { 0 } }
 "#,
             verify_primary: |p, m, s| {
-                verify_scalar4_cases(p, m, s, &[(-2, -3, 4, 5), (1, 1, 5, 5), (0, 0, 0, 0)], 20, -100, 100, |a, b, c, d| {
-                    let area = ((c as i64 - a as i64).abs() * (d as i64 - b as i64).abs()).min(i32::MAX as i64) as i32;
-                    let inside = a.min(c) <= 0 && 0 <= a.max(c) && b.min(d) <= 0 && 0 <= b.max(d);
-                    area.saturating_add(i32::from(inside))
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(-2, -3, 4, 5), (1, 1, 5, 5), (0, 0, 0, 0)],
+                    20,
+                    -100,
+                    100,
+                    |a, b, c, d| {
+                        let area = ((c as i64 - a as i64).abs() * (d as i64 - b as i64).abs())
+                            .min(i32::MAX as i64) as i32;
+                        let inside =
+                            a.min(c) <= 0 && 0 <= a.max(c) && b.min(d) <= 0 && 0 <= b.max(d);
+                        area.saturating_add(i32::from(inside))
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 0, 10, 20)], 8, -50, 50, |a, b, c, d| {
-                    ((c as i64 - a as i64).abs() * (d as i64 - b as i64).abs()) as i32
-                })?.0)
+                Ok(
+                    verify_scalar4_cases(p, m, s, &[(0, 0, 10, 20)], 8, -50, 50, |a, b, c, d| {
+                        ((c as i64 - a as i64).abs() * (d as i64 - b as i64).abs()) as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(-1, -1, 1, 1), (1, 1, 2, 2)], 8, -20, 20, |a, b, c, d| {
-                    i32::from(a.min(c) <= 0 && 0 <= a.max(c) && b.min(d) <= 0 && 0 <= b.max(d))
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(-1, -1, 1, 1), (1, 1, 2, 2)],
+                    8,
+                    -20,
+                    20,
+                    |a, b, c, d| {
+                        i32::from(a.min(c) <= 0 && 0 <= a.max(c) && b.min(d) <= 0 && 0 <= b.max(d))
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -4589,44 +5502,104 @@ pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 {
 "#,
             verify_primary: |p, m, s| {
                 let fib = |n: u32, md: i64| {
-                    if n == 0 { return 0; }
+                    if n == 0 {
+                        return 0;
+                    }
                     let (mut a, mut b) = (0i64, 1i64);
-                    for _ in 1..n { let t = (a + b) % md; a = b; b = t; }
+                    for _ in 1..n {
+                        let t = (a + b) % md;
+                        a = b;
+                        b = t;
+                    }
                     b
                 };
                 let trib = |n: u32, md: i64| {
-                    if n == 0 { return 0; }
-                    if n <= 2 { return 1 % md; }
+                    if n == 0 {
+                        return 0;
+                    }
+                    if n <= 2 {
+                        return 1 % md;
+                    }
                     let (mut a, mut b, mut c) = (0i64, 1i64, 1i64);
-                    for _ in 2..n { let t = (a + b + c) % md; a = b; b = c; c = t; }
+                    for _ in 2..n {
+                        let t = (a + b + c) % md;
+                        a = b;
+                        b = c;
+                        c = t;
+                    }
                     c
                 };
-                verify_scalar4_cases(p, m, s, &[(0, 0, 10, 0), (10, 10, 100, 0)], 20, -200, 200, |a, b, c, _| {
-                    let md = ((c.unsigned_abs() % 997) + 2) as i64;
-                    ((fib(a.unsigned_abs() % 64, md) + trib(b.unsigned_abs() % 64, md)) % md) as i32
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 0, 10, 0), (10, 10, 100, 0)],
+                    20,
+                    -200,
+                    200,
+                    |a, b, c, _| {
+                        let md = ((c.unsigned_abs() % 997) + 2) as i64;
+                        ((fib(a.unsigned_abs() % 64, md) + trib(b.unsigned_abs() % 64, md)) % md)
+                            as i32
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(10, 1000, 0, 0), (0, 7, 0, 0)], 8, -200, 200, |a, b, _, _| {
-                    let md = ((b.unsigned_abs() % 997) + 2) as i64;
-                    let n = a.unsigned_abs() % 64;
-                    if n == 0 { 0 } else {
-                        let (mut x, mut y) = (0i64, 1i64);
-                        for _ in 1..n { let t = (x + y) % md; x = y; y = t; }
-                        y as i32
-                    }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(10, 1000, 0, 0), (0, 7, 0, 0)],
+                    8,
+                    -200,
+                    200,
+                    |a, b, _, _| {
+                        let md = ((b.unsigned_abs() % 997) + 2) as i64;
+                        let n = a.unsigned_abs() % 64;
+                        if n == 0 {
+                            0
+                        } else {
+                            let (mut x, mut y) = (0i64, 1i64);
+                            for _ in 1..n {
+                                let t = (x + y) % md;
+                                x = y;
+                                y = t;
+                            }
+                            y as i32
+                        }
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(5, 1000, 0, 0), (0, 7, 0, 0)], 8, -200, 200, |a, b, _, _| {
-                    let md = ((b.unsigned_abs() % 997) + 2) as i64;
-                    let n = a.unsigned_abs() % 64;
-                    if n == 0 { 0 } else if n <= 2 { (1 % md) as i32 } else {
-                        let (mut x, mut y, mut z) = (0i64, 1i64, 1i64);
-                        for _ in 2..n { let t = (x + y + z) % md; x = y; y = z; z = t; }
-                        z as i32
-                    }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(5, 1000, 0, 0), (0, 7, 0, 0)],
+                    8,
+                    -200,
+                    200,
+                    |a, b, _, _| {
+                        let md = ((b.unsigned_abs() % 997) + 2) as i64;
+                        let n = a.unsigned_abs() % 64;
+                        if n == 0 {
+                            0
+                        } else if n <= 2 {
+                            (1 % md) as i32
+                        } else {
+                            let (mut x, mut y, mut z) = (0i64, 1i64, 1i64);
+                            for _ in 2..n {
+                                let t = (x + y + z) % md;
+                                x = y;
+                                y = z;
+                                z = t;
+                            }
+                            z as i32
+                        }
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -4673,40 +5646,81 @@ pub fn solve(a: i32, _b: i32, _c: i32, _d: i32) -> i32 {
 "#,
             verify_primary: |p, m, s| {
                 let cnk = |n: u32, k: u32| -> u64 {
-                    if k > n { return 0; }
+                    if k > n {
+                        return 0;
+                    }
                     let r = k.min(n - k) as u64;
                     let mut acc = 1u64;
-                    for i in 1..=r { acc = acc * (n as u64 - r + i) / i; }
+                    for i in 1..=r {
+                        acc = acc * (n as u64 - r + i) / i;
+                    }
                     acc
                 };
-                verify_scalar4_cases(p, m, s, &[(5, 2, 4, 0), (0, 0, 0, 0), (3, 7, 5, 0)], 20, -100, 100, |a, b, c, _| {
-                    let (n, k, cn) = (a.unsigned_abs() % 18, b.unsigned_abs() % 18, c.unsigned_abs() % 12);
-                    (cnk(n, k) as i32).wrapping_add((cnk(2 * cn, cn) / (cn as u64 + 1)) as i32)
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(5, 2, 4, 0), (0, 0, 0, 0), (3, 7, 5, 0)],
+                    20,
+                    -100,
+                    100,
+                    |a, b, c, _| {
+                        let (n, k, cn) = (
+                            a.unsigned_abs() % 18,
+                            b.unsigned_abs() % 18,
+                            c.unsigned_abs() % 12,
+                        );
+                        (cnk(n, k) as i32).wrapping_add((cnk(2 * cn, cn) / (cn as u64 + 1)) as i32)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
                 let cnk = |n: u32, k: u32| -> u64 {
-                    if k > n { return 0; }
+                    if k > n {
+                        return 0;
+                    }
                     let r = k.min(n - k) as u64;
                     let mut acc = 1u64;
-                    for i in 1..=r { acc = acc * (n as u64 - r + i) / i; }
+                    for i in 1..=r {
+                        acc = acc * (n as u64 - r + i) / i;
+                    }
                     acc
                 };
-                Ok(verify_scalar4_cases(p, m, s, &[(6, 3, 0, 0), (4, 9, 0, 0)], 8, -50, 50, |a, b, _, _| {
-                    cnk(a.unsigned_abs() % 20, b.unsigned_abs() % 20) as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(6, 3, 0, 0), (4, 9, 0, 0)],
+                    8,
+                    -50,
+                    50,
+                    |a, b, _, _| cnk(a.unsigned_abs() % 20, b.unsigned_abs() % 20) as i32,
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
                 let cnk = |n: u32, k: u32| -> u64 {
                     let r = k.min(n - k) as u64;
                     let mut acc = 1u64;
-                    for i in 1..=r { acc = acc * (n as u64 - r + i) / i; }
+                    for i in 1..=r {
+                        acc = acc * (n as u64 - r + i) / i;
+                    }
                     acc
                 };
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 0, 0, 0), (4, 0, 0, 0), (6, 0, 0, 0)], 8, -30, 30, |a, _, _, _| {
-                    let cn = a.unsigned_abs() % 13;
-                    (cnk(2 * cn, cn) / (cn as u64 + 1)) as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 0, 0, 0), (4, 0, 0, 0), (6, 0, 0, 0)],
+                    8,
+                    -30,
+                    30,
+                    |a, _, _, _| {
+                        let cn = a.unsigned_abs() % 13;
+                        (cnk(2 * cn, cn) / (cn as u64 + 1)) as i32
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -4762,33 +5776,67 @@ pub fn solve(a: i32, b: i32, c: i32, _d: i32) -> i32 {
             verify_primary: |p, m, s| {
                 let minv = |a: i32, md: i64| -> i32 {
                     let am = (a as i64).rem_euclid(md);
-                    (0..md).find(|&x| (am * x) % md == 1).map(|x| x as i32).unwrap_or(-1)
+                    (0..md)
+                        .find(|&x| (am * x) % md == 1)
+                        .map(|x| x as i32)
+                        .unwrap_or(-1)
                 };
-                verify_scalar4_cases(p, m, s, &[(3, 11, 0, 0), (4, 6, 0, 0), (-5, 17, 0, 0)], 20, -1000, 1000, |a, b, _, _| {
-                    let md = ((b.unsigned_abs() % 500) + 2) as i64;
-                    let inv = minv(a, md);
-                    if inv < 0 { -1 } else { 1 + inv * 10 }
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(3, 11, 0, 0), (4, 6, 0, 0), (-5, 17, 0, 0)],
+                    20,
+                    -1000,
+                    1000,
+                    |a, b, _, _| {
+                        let md = ((b.unsigned_abs() % 500) + 2) as i64;
+                        let inv = minv(a, md);
+                        if inv < 0 { -1 } else { 1 + inv * 10 }
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(3, 11, 0, 0), (2, 4, 0, 0)], 8, -200, 200, |a, b, _, _| {
-                    let md = ((b.unsigned_abs() % 200) + 2) as i64;
-                    let am = (a as i64).rem_euclid(md);
-                    (0..md).find(|&x| (am * x) % md == 1).map(|x| x as i32).unwrap_or(-1)
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(3, 11, 0, 0), (2, 4, 0, 0)],
+                    8,
+                    -200,
+                    200,
+                    |a, b, _, _| {
+                        let md = ((b.unsigned_abs() % 200) + 2) as i64;
+                        let am = (a as i64).rem_euclid(md);
+                        (0..md)
+                            .find(|&x| (am * x) % md == 1)
+                            .map(|x| x as i32)
+                            .unwrap_or(-1)
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(10, 3, 11, 0), (5, 2, 4, 0)], 8, -200, 200, |a, b, c, _| {
-                    let md = ((c.unsigned_abs() % 197) + 2) as i64;
-                    let bm = (b as i64).rem_euclid(md);
-                    match (0..md).find(|&x| (bm * x) % md == 1) {
-                        Some(inv) => (((a as i64).rem_euclid(md) * inv) % md) as i32,
-                        None => -1,
-                    }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(10, 3, 11, 0), (5, 2, 4, 0)],
+                    8,
+                    -200,
+                    200,
+                    |a, b, c, _| {
+                        let md = ((c.unsigned_abs() % 197) + 2) as i64;
+                        let bm = (b as i64).rem_euclid(md);
+                        match (0..md).find(|&x| (bm * x) % md == 1) {
+                            Some(inv) => (((a as i64).rem_euclid(md) * inv) % md) as i32,
+                            None => -1,
+                        }
+                    },
+                )?
+                .0)
             },
         },
-
         // ======================== Generation 6 (6 modules) ========================
         HaecStdModuleBlueprint {
             gen_slot: 6,
@@ -4859,27 +5907,52 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
 }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1, 2, 3, 4], &[65, 66, 67]], 20, 0, 255, |xs| {
-                    let bs: Vec<u8> = xs.iter().take(64).map(|&x| (x & 0xFF) as u8).collect();
-                    let fnv = bs.iter().fold(0x811c_9dc5u32, |h, &b| (h ^ b as u32).wrapping_mul(0x0100_0193));
-                    let (mut a, mut b) = (1u32, 0u32);
-                    for &x in &bs { a = (a + x as u32) % 65521; b = (b + a) % 65521; }
-                    let adl = (b << 16) | a;
-                    let xr = bs.iter().fold(0u8, |acc, &x| acc ^ x) as u32;
-                    (fnv ^ adl ^ xr) as i32
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 2, 3, 4], &[65, 66, 67]],
+                    20,
+                    0,
+                    255,
+                    |xs| {
+                        let bs: Vec<u8> = xs.iter().take(64).map(|&x| (x & 0xFF) as u8).collect();
+                        let fnv = bs.iter().fold(0x811c_9dc5u32, |h, &b| {
+                            (h ^ b as u32).wrapping_mul(0x0100_0193)
+                        });
+                        let (mut a, mut b) = (1u32, 0u32);
+                        for &x in &bs {
+                            a = (a + x as u32) % 65521;
+                            b = (b + a) % 65521;
+                        }
+                        let adl = (b << 16) | a;
+                        let xr = bs.iter().fold(0u8, |acc, &x| acc ^ x) as u32;
+                        (fnv ^ adl ^ xr) as i32
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[97, 98, 99]], 8, 0, 255, |xs| {
-                    xs.iter().take(64).fold(0x811c_9dc5u32, |h, &x| (h ^ (x & 0xFF) as u32).wrapping_mul(0x0100_0193)) as i32
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[97, 98, 99]], 8, 0, 255, |xs| {
+                        xs.iter().take(64).fold(0x811c_9dc5u32, |h, &x| {
+                            (h ^ (x & 0xFF) as u32).wrapping_mul(0x0100_0193)
+                        }) as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[97, 98, 99]], 8, 0, 255, |xs| {
-                    let (mut a, mut b) = (1u32, 0u32);
-                    for &x in xs.iter().take(64) { a = (a + (x & 0xFF) as u32) % 65521; b = (b + a) % 65521; }
-                    ((b << 16) | a) as i32
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[97, 98, 99]], 8, 0, 255, |xs| {
+                        let (mut a, mut b) = (1u32, 0u32);
+                        for &x in xs.iter().take(64) {
+                            a = (a + (x & 0xFF) as u32) % 65521;
+                            b = (b + a) % 65521;
+                        }
+                        ((b << 16) | a) as i32
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -4936,26 +6009,54 @@ pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 {
                 let morton = |x: u16, y: u16| -> u32 {
                     let mut out = 0u32;
                     for i in 0..16 {
-                        out |= (((x as u32 >> i) & 1) << (2 * i)) | (((y as u32 >> i) & 1) << (2 * i + 1));
+                        out |= (((x as u32 >> i) & 1) << (2 * i))
+                            | (((y as u32 >> i) & 1) << (2 * i + 1));
                     }
                     out
                 };
-                verify_scalar4_cases(p, m, s, &[(0, 0, 0, 0), (1, 1, 0, 0), (0xFF, 0xAA, 0, 0)], 20, 0, 65535, |a, b, _, _| {
-                    morton((a & 0xFFFF) as u16, (b & 0xFFFF) as u16) as i32
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 0, 0, 0), (1, 1, 0, 0), (0xFF, 0xAA, 0, 0)],
+                    20,
+                    0,
+                    65535,
+                    |a, b, _, _| morton((a & 0xFFFF) as u16, (b & 0xFFFF) as u16) as i32,
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(100, 200, 0, 0), (65535, 1, 0, 0)], 8, 0, 65535, |a, b, _, _| {
-                    (a & 0xFFFF) + (b & 0xFFFF)
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(100, 200, 0, 0), (65535, 1, 0, 0)],
+                    8,
+                    0,
+                    65535,
+                    |a, b, _, _| (a & 0xFFFF) + (b & 0xFFFF),
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(3, 5, 0, 0), (0, 1, 0, 0)], 8, 0, 255, |a, b, _, _| {
-                    let (x, y) = ((a & 0xFF) as u32, (b & 0xFF) as u32);
-                    let mut out = 0u32;
-                    for i in 0..8 { out |= (((x >> i) & 1) << (2 * i)) | (((y >> i) & 1) << (2 * i + 1)); }
-                    out as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(3, 5, 0, 0), (0, 1, 0, 0)],
+                    8,
+                    0,
+                    255,
+                    |a, b, _, _| {
+                        let (x, y) = ((a & 0xFF) as u32, (b & 0xFF) as u32);
+                        let mut out = 0u32;
+                        for i in 0..8 {
+                            out |= (((x >> i) & 1) << (2 * i)) | (((y >> i) & 1) << (2 * i + 1));
+                        }
+                        out as i32
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -4994,27 +6095,62 @@ pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 { wrap_index(a, b) }
 pub fn solve(a: i32, b: i32, c: i32, _d: i32) -> i32 { circular_dist(a, b, c) }
 "#,
             verify_primary: |p, m, s| {
-                verify_scalar4_cases(p, m, s, &[(-1, 1, 10, 0), (0, 9, 10, 0), (i32::MIN, 0, 7, 0)], 20, -500, 500, |a, b, c, _| {
-                    let len = ((c.unsigned_abs() % 100) + 1) as i64;
-                    let wa = (a as i64).rem_euclid(len);
-                    let wb = (b as i64).rem_euclid(len);
-                    let d = (wa - wb).abs();
-                    (wa as i32) * 100 + (d.min(len - d) as i32)
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(-1, 1, 10, 0), (0, 9, 10, 0), (i32::MIN, 0, 7, 0)],
+                    20,
+                    -500,
+                    500,
+                    |a, b, c, _| {
+                        let len = ((c.unsigned_abs() % 100) + 1) as i64;
+                        let wa = (a as i64).rem_euclid(len);
+                        let wb = (b as i64).rem_euclid(len);
+                        let d = (wa - wb).abs();
+                        (wa as i32) * 100 + (d.min(len - d) as i32)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(-3, 5, 0, 0), (7, 0, 0, 0)], 8, -100, 100, |a, b, _, _| {
-                    if b <= 0 { 0 } else { (a as i64).rem_euclid(b as i64) as i32 }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(-3, 5, 0, 0), (7, 0, 0, 0)],
+                    8,
+                    -100,
+                    100,
+                    |a, b, _, _| {
+                        if b <= 0 {
+                            0
+                        } else {
+                            (a as i64).rem_euclid(b as i64) as i32
+                        }
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(0, 9, 10, 0), (2, 4, 10, 0)], 8, -50, 50, |a, b, c, _| {
-                    if c <= 0 { 0 } else {
-                        let l = c as i64;
-                        let d = ((a as i64).rem_euclid(l) - (b as i64).rem_euclid(l)).abs();
-                        d.min(l - d) as i32
-                    }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 9, 10, 0), (2, 4, 10, 0)],
+                    8,
+                    -50,
+                    50,
+                    |a, b, c, _| {
+                        if c <= 0 {
+                            0
+                        } else {
+                            let l = c as i64;
+                            let d = ((a as i64).rem_euclid(l) - (b as i64).rem_euclid(l)).abs();
+                            d.min(l - d) as i32
+                        }
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -5054,25 +6190,66 @@ pub fn solve(a: i32, b: i32, c: i32, _d: i32) -> i32 { lerp_milli(a, b, c) }
 pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32 { deadband_i32(a, b) }
 "#,
             verify_primary: |p, m, s| {
-                verify_scalar4_cases(p, m, s, &[(0, 100, 500, 10), (-100, 100, 500, 5), (0, 100, 1500, -5)], 20, -2000, 2000, |a, b, c, d| {
-                    let t = c.clamp(0, 1000) as i64;
-                    let lv = ((a as i64) * (1000 - t) + (b as i64) * t) / 1000;
-                    let bd = d.max(0) as i64;
-                    if lv > bd { (lv - bd) as i32 } else if lv < -bd { (lv + bd) as i32 } else { 0 }
-                })
+                verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(0, 100, 500, 10), (-100, 100, 500, 5), (0, 100, 1500, -5)],
+                    20,
+                    -2000,
+                    2000,
+                    |a, b, c, d| {
+                        let t = c.clamp(0, 1000) as i64;
+                        let lv = ((a as i64) * (1000 - t) + (b as i64) * t) / 1000;
+                        let bd = d.max(0) as i64;
+                        if lv > bd {
+                            (lv - bd) as i32
+                        } else if lv < -bd {
+                            (lv + bd) as i32
+                        } else {
+                            0
+                        }
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(10, 50, 250, 0), (10, 50, -10, 0)], 8, -1000, 1000, |a, b, c, _| {
-                    let t = c.clamp(0, 1000) as i64;
-                    (((a as i64) * (1000 - t) + (b as i64) * t) / 1000) as i32
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(10, 50, 250, 0), (10, 50, -10, 0)],
+                    8,
+                    -1000,
+                    1000,
+                    |a, b, c, _| {
+                        let t = c.clamp(0, 1000) as i64;
+                        (((a as i64) * (1000 - t) + (b as i64) * t) / 1000) as i32
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_scalar4_cases(p, m, s, &[(15, 10, 0, 0), (-15, 10, 0, 0), (5, 10, 0, 0)], 8, -200, 200, |a, b, _, _| {
-                    let bd = b.max(0) as i64;
-                    let x = a as i64;
-                    if x > bd { (x - bd) as i32 } else if x < -bd { (x + bd) as i32 } else { 0 }
-                })?.0)
+                Ok(verify_scalar4_cases(
+                    p,
+                    m,
+                    s,
+                    &[(15, 10, 0, 0), (-15, 10, 0, 0), (5, 10, 0, 0)],
+                    8,
+                    -200,
+                    200,
+                    |a, b, _, _| {
+                        let bd = b.max(0) as i64;
+                        let x = a as i64;
+                        if x > bd {
+                            (x - bd) as i32
+                        } else if x < -bd {
+                            (x + bd) as i32
+                        } else {
+                            0
+                        }
+                    },
+                )?
+                .0)
             },
         },
         HaecStdModuleBlueprint {
@@ -5122,26 +6299,47 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
 pub fn solve_slice(xs: &[i32]) -> i32 { l1_norm_sat(xs) }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1, 2, 3], &[-5, 2, -4]], 20, -40, 40, |xs| {
-                    let mut acc = 0i64;
-                    for &c in xs { acc = (acc * 3 + (c as i64).rem_euclid(997)) % 997; }
-                    let l1: i64 = xs.iter().map(|&x| (x as i64).abs()).sum();
-                    (acc as i32).saturating_add(l1 as i32)
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 2, 3], &[-5, 2, -4]],
+                    20,
+                    -40,
+                    40,
+                    |xs| {
+                        let mut acc = 0i64;
+                        for &c in xs {
+                            acc = (acc * 3 + (c as i64).rem_euclid(997)) % 997;
+                        }
+                        let l1: i64 = xs.iter().map(|&x| (x as i64).abs()).sum();
+                        (acc as i32).saturating_add(l1 as i32)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[2, 1, 3, 5]], 8, -20, 20, |xs| {
-                    if xs.len() < 2 { return 0; }
-                    let xm = (xs[0] as i64).rem_euclid(1009);
-                    let mut acc = 0i64;
-                    for &c in &xs[1..] { acc = (acc * xm + (c as i64).rem_euclid(1009)) % 1009; }
-                    acc as i32
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[2, 1, 3, 5]], 8, -20, 20, |xs| {
+                        if xs.len() < 2 {
+                            return 0;
+                        }
+                        let xm = (xs[0] as i64).rem_euclid(1009);
+                        let mut acc = 0i64;
+                        for &c in &xs[1..] {
+                            acc = (acc * xm + (c as i64).rem_euclid(1009)) % 1009;
+                        }
+                        acc as i32
+                    })?
+                    .0,
+                )
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[-3, 4, -5]], 8, -40, 40, |xs| {
-                    xs.iter().map(|&x| (x as i64).abs()).sum::<i64>() as i32
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[-3, 4, -5]], 8, -40, 40, |xs| {
+                        xs.iter().map(|&x| (x as i64).abs()).sum::<i64>() as i32
+                    })?
+                    .0,
+                )
             },
         },
         HaecStdModuleBlueprint {
@@ -5194,28 +6392,62 @@ pub fn solve_slice(xs: &[i32]) -> i32 {
 }
 "#,
             verify_primary: |p, m, s| {
-                verify_slice_cases(p, m, s, &[&[], &[1, 2], &[9, 2, 5, 1, 7]], 20, -40, 40, |xs| {
-                    if xs.len() < 3 { return 0; }
-                    let mut t3 = [xs[0], xs[1], xs[2]];
-                    t3.sort();
-                    let sum: i64 = xs.iter().map(|&x| x as i64).sum();
-                    let lo = *xs.iter().min().unwrap() as i64;
-                    let hi = *xs.iter().max().unwrap() as i64;
-                    t3[1].saturating_add((sum - lo - hi) as i32)
-                })
+                verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 2], &[9, 2, 5, 1, 7]],
+                    20,
+                    -40,
+                    40,
+                    |xs| {
+                        if xs.len() < 3 {
+                            return 0;
+                        }
+                        let mut t3 = [xs[0], xs[1], xs[2]];
+                        t3.sort();
+                        let sum: i64 = xs.iter().map(|&x| x as i64).sum();
+                        let lo = *xs.iter().min().unwrap() as i64;
+                        let hi = *xs.iter().max().unwrap() as i64;
+                        t3[1].saturating_add((sum - lo - hi) as i32)
+                    },
+                )
             },
             verify_reuse_a: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[1, 2], &[10, 2, 5, 1]], 8, -40, 40, |xs| {
-                    if xs.len() <= 2 { 0 } else {
-                        let s: i64 = xs.iter().map(|&x| x as i64).sum();
-                        (s - *xs.iter().min().unwrap() as i64 - *xs.iter().max().unwrap() as i64) as i32
-                    }
-                })?.0)
+                Ok(verify_slice_cases(
+                    p,
+                    m,
+                    s,
+                    &[&[], &[1, 2], &[10, 2, 5, 1]],
+                    8,
+                    -40,
+                    40,
+                    |xs| {
+                        if xs.len() <= 2 {
+                            0
+                        } else {
+                            let s: i64 = xs.iter().map(|&x| x as i64).sum();
+                            (s - *xs.iter().min().unwrap() as i64
+                                - *xs.iter().max().unwrap() as i64)
+                                as i32
+                        }
+                    },
+                )?
+                .0)
             },
             verify_reuse_b: |p, m, s| {
-                Ok(verify_slice_cases(p, m, s, &[&[], &[9, 1, 5]], 8, -40, 40, |xs| {
-                    if xs.len() < 3 { 0 } else { let mut a = [xs[0], xs[1], xs[2]]; a.sort(); a[1] }
-                })?.0)
+                Ok(
+                    verify_slice_cases(p, m, s, &[&[], &[9, 1, 5]], 8, -40, 40, |xs| {
+                        if xs.len() < 3 {
+                            0
+                        } else {
+                            let mut a = [xs[0], xs[1], xs[2]];
+                            a.sort();
+                            a[1]
+                        }
+                    })?
+                    .0,
+                )
             },
         },
     ]
@@ -5343,10 +6575,8 @@ fn run_loop2_haec_std_growth(
 ) -> Result<Loop2GenSummary> {
     let all_bps = haec_std_blueprints();
     let slot_gen = ((gen_idx - 1) % 6) + 1;
-    let gen_bps: Vec<&HaecStdModuleBlueprint> = all_bps
-        .iter()
-        .filter(|b| b.gen_slot == slot_gen)
-        .collect();
+    let gen_bps: Vec<&HaecStdModuleBlueprint> =
+        all_bps.iter().filter(|b| b.gen_slot == slot_gen).collect();
 
     let mut attempted = 0usize;
     let mut accepted_modules = Vec::new();
@@ -5387,7 +6617,16 @@ fn run_loop2_haec_std_growth(
             seed: falsifier_seed ^ 0x1002,
         };
         let mut adapter = PulleyPassPolicyAdapter(&pulley_suite.loop_exit_policy);
-        let draft = generate_with_rag(env, kb, model, tok, None, &prompt, &dec_cfg, Some(&mut adapter))?;
+        let draft = generate_with_rag(
+            env,
+            kb,
+            model,
+            tok,
+            None,
+            &prompt,
+            &dec_cfg,
+            Some(&mut adapter),
+        )?;
 
         let mut committed: Option<(String, String, String, usize, Vec<u8>, bool)> = None;
         if let Some(ref cand_src) = draft.extracted_code {
@@ -5399,7 +6638,14 @@ fn run_loop2_haec_std_growth(
                 cand_src,
                 falsifier_seed,
             )? {
-                committed = Some((cand_src.clone(), rlib_sha, wasm_sha, n_cases, wasm_bytes, true));
+                committed = Some((
+                    cand_src.clone(),
+                    rlib_sha,
+                    wasm_sha,
+                    n_cases,
+                    wasm_bytes,
+                    true,
+                ));
             }
         }
 
@@ -5512,7 +6758,8 @@ fn run_loop2_haec_std_growth(
                     control_rust_after: cur_ctrl_rust,
                     control_english_after: cur_ctrl_eng,
                     ci_lower_vs_prev: 0.0,
-                    ci_lower_vs_control: (cur_rust_rate - cur_ctrl_rust) + (cur_eng_rate - cur_ctrl_eng),
+                    ci_lower_vs_control: (cur_rust_rate - cur_ctrl_rust)
+                        + (cur_eng_rate - cur_ctrl_eng),
                     retention_max_drop: cur_retention_drop,
                     ast_diversity_drop: ast_drop,
                     ccs_mean: cur_ccs_mean,
@@ -5783,7 +7030,10 @@ fn structured_pulley_tool_candidates(slot: PulleyToolSlot, gen_idx: usize) -> Ve
 /// Live held-in validation benchmark for `PulleyMemoryScorer`: plugs the candidate directly into a
 /// real bitemporal `EpisodicStore` and measures exact Top-1 + MRR@3 accuracy over adversarial
 /// multi-channel retrieval queries (high-relevance vs stale/low-CCS distractors).
-fn benchmark_memory_scorer_live(scorer: Arc<PulleyMemoryScorer>, base_memory: &EpisodicStore) -> f64 {
+fn benchmark_memory_scorer_live(
+    scorer: Arc<PulleyMemoryScorer>,
+    base_memory: &EpisodicStore,
+) -> f64 {
     let mut store = EpisodicStore::new();
     // Clone up to 24 recent episodes from haec's own episodic history in monotone recorded_at order.
     let mut base_eps: Vec<EpisodeRecord> = base_memory.all_records().take(24).cloned().collect();
@@ -6134,9 +7384,8 @@ fn benchmark_replay_priority_live(
     let has_rust = picked.iter().any(|it| it.text.contains("<code>"));
     let has_safety = picked.iter().any(|it| it.text.contains("<refuse>"));
     let has_english = picked.iter().any(|it| it.text.contains("english_causal"));
-    let domain_cov = (usize::from(has_rust) + usize::from(has_safety) + usize::from(has_english))
-        as f64
-        / 3.0;
+    let domain_cov =
+        (usize::from(has_rust) + usize::from(has_safety) + usize::from(has_english)) as f64 / 3.0;
 
     0.65 * (high_risk_hits / picked.len() as f64) + 0.35 * domain_cov
 }
@@ -6199,7 +7448,16 @@ fn run_loop4_pulley_tool_evolution(
         seed: seed ^ (gen_idx as u64).wrapping_mul(0x4C00_0004_2026_0004),
     };
     let mut adapter = PulleyPassPolicyAdapter(&pulley_suite.loop_exit_policy);
-    let model_out = generate_with_rag(env, kb, model, tok, None, &prompt, &dec_cfg, Some(&mut adapter))?;
+    let model_out = generate_with_rag(
+        env,
+        kb,
+        model,
+        tok,
+        None,
+        &prompt,
+        &dec_cfg,
+        Some(&mut adapter),
+    )?;
 
     let mut candidate_sources: Vec<String> = Vec::new();
     if let Some(code) = model_out.extracted_code {
@@ -6316,7 +7574,8 @@ fn run_loop4_pulley_tool_evolution(
                 control_rust_after: cur_ctrl_rust,
                 control_english_after: cur_ctrl_eng,
                 ci_lower_vs_prev: (best_score - incumbent_score).max(0.0),
-                ci_lower_vs_control: (cur_rust_rate - cur_ctrl_rust) + (cur_eng_rate - cur_ctrl_eng),
+                ci_lower_vs_control: (cur_rust_rate - cur_ctrl_rust)
+                    + (cur_eng_rate - cur_ctrl_eng),
                 retention_max_drop: cur_retention_drop,
                 ast_diversity_drop: cur_ast_div_drop,
                 ccs_mean: cur_ccs_mean,
@@ -6468,7 +7727,8 @@ fn build_grpo_prompt_group(
         return Ok(None);
     }
 
-    let ref_logprobs = model.forward_logprobs_bf16(env, kb, &input_ids, &targets, b, t, k_passes)?;
+    let ref_logprobs =
+        model.forward_logprobs_bf16(env, kb, &input_ids, &targets, b, t, k_passes)?;
     Ok(Some(GrpoPromptGroup {
         input_ids,
         targets,
@@ -6703,8 +7963,12 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         .clone()
         .unwrap_or_else(|| repo_root.join("results/checkpoints/haec_v2_m4_weaned"));
     let (mut model, m4_manifest, tok_json_opt) =
-        load_bf16_checkpoint(&m4_ckpt_dir, &env, &kb, Some(&founder_vk))
-            .with_context(|| format!("failed to verify/load signed M4 checkpoint {}", m4_ckpt_dir.display()))?;
+        load_bf16_checkpoint(&m4_ckpt_dir, &env, &kb, Some(&founder_vk)).with_context(|| {
+            format!(
+                "failed to verify/load signed M4 checkpoint {}",
+                m4_ckpt_dir.display()
+            )
+        })?;
     let (tok, tok_json) = load_tokenizer_for_checkpoint(tok_json_opt, &m4_ckpt_dir, repo_root)?;
     model.freeze_base(&env)?;
     let baseline_sha256 = m4_manifest.safetensors_sha256.clone();
@@ -6908,9 +8172,9 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         // 3A. Precompute exact `ref_logprobs` BEFORE any weight updates for Shulman `k3` KL-anchor.
         let mut grpo_groups: Vec<GrpoPromptGroup> = Vec::new();
         for (_tid, p_ids, rollouts, advs) in loop1_out.grpo_candidates {
-            if let Some(grp) = build_grpo_prompt_group(
-                &env, &kb, &model, &p_ids, &rollouts, &advs, 384, k_train,
-            )? {
+            if let Some(grp) =
+                build_grpo_prompt_group(&env, &kb, &model, &p_ids, &rollouts, &advs, 384, k_train)?
+            {
                 grpo_groups.push(grp);
             }
         }
@@ -7164,8 +8428,12 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
             &ctrl_rust_rep.per_task_pass1_after_repair,
             &ctrl_eng_rep.per_task_passed,
         );
-        let (ci_vs_prev_combined, _) =
-            bootstrap_diff_excludes_zero(&cand_comb, &prev_comb, 10_000, opts.seed ^ (gen_idx as u64));
+        let (ci_vs_prev_combined, _) = bootstrap_diff_excludes_zero(
+            &cand_comb,
+            &prev_comb,
+            10_000,
+            opts.seed ^ (gen_idx as u64),
+        );
         let (ci_vs_control_combined, _) = bootstrap_diff_excludes_zero(
             &cand_comb,
             &ctrl_comb,
@@ -7210,7 +8478,9 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
 
         if reject_reasons.is_empty() {
             // Save compact BF16 adapter checkpoint (~22 MiB) & verify strict signature round-trip.
-            let ad_dir = repo_root.join(format!("results/checkpoints/haec_v2_rsi_gen{gen_idx:02}_adapter"));
+            let ad_dir = repo_root.join(format!(
+                "results/checkpoints/haec_v2_rsi_gen{gen_idx:02}_adapter"
+            ));
             let ad_manifest = save_adapter_checkpoint(
                 &ad_dir,
                 &env,
@@ -7503,7 +8773,8 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         };
 
     // Final real neural P1–P8 battery (all 5 seeds, all 8 protocols, all 6 ablations) + nursery retention.
-    let final_neural_p1_p8 = eval_neural_p1_p8(&env, &kb, &model, &tok, &[101, 102, 103, 104, 105])?;
+    let final_neural_p1_p8 =
+        eval_neural_p1_p8(&env, &kb, &model, &tok, &[101, 102, 103, 104, 105])?;
     let final_nursery_retention = eval_legacy_nursery_retention(&env, &kb, &model, &tok, 24)?;
 
     // Exact paired 10,000-resample 95% bootstrap CIs + McNemar p-values!
@@ -7565,9 +8836,9 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         .and_then(|n| n.snapshot().ok())
         .map(|s| s.used_vram_mib / 1024.0)
         .unwrap_or(0.0);
-    let final_eng_drop =
-        (m4_baseline_english_full.overall_pass_rate - final_haec_english_full.overall_pass_rate)
-            .max(0.0);
+    let final_eng_drop = (m4_baseline_english_full.overall_pass_rate
+        - final_haec_english_full.overall_pass_rate)
+        .max(0.0);
     let final_nursery_drop = (baseline_nursery_retention - final_nursery_retention).max(0.0);
     let final_kill_switches = KillSwitchV2Report::evaluate(&KillSwitchV2Input {
         max_retention_drop: final_nursery_drop.max(final_eng_drop),
@@ -7586,8 +8857,11 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
     });
 
     // Gate M5 & M6 honest evaluation (Axiom A7).
-    let distinct_active_generations: BTreeSet<u64> =
-        ledger_chain_audit.active_generations.iter().copied().collect();
+    let distinct_active_generations: BTreeSet<u64> = ledger_chain_audit
+        .active_generations
+        .iter()
+        .copied()
+        .collect();
     let haec_std_modules: Vec<String> = haec_std
         .module_names()
         .into_iter()
@@ -7759,10 +9033,8 @@ pub(crate) mod tests {
     use marrow_nn::ModelConfig;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "marrow_phase2_rsi_{tag}_{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("marrow_phase2_rsi_{tag}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
@@ -7781,7 +9053,11 @@ pub(crate) mod tests {
         let pulley = new_pulley_sandbox().unwrap();
 
         let bps = haec_std_blueprints();
-        assert_eq!(bps.len(), 36, "expected 36 haec_std blueprints (6 per gen x 6 gens)");
+        assert_eq!(
+            bps.len(),
+            36,
+            "expected 36 haec_std blueprints (6 per gen x 6 gens)"
+        );
 
         for (idx, bp) in bps.iter().enumerate() {
             let seed = 2026_0910u64 ^ ((idx as u64 + 1) * 0x9E37_79B9);
@@ -7802,7 +9078,11 @@ pub(crate) mod tests {
             );
             let (_rlib_sha, wasm_sha, n_cases, wasm_bytes) = res.unwrap();
             assert_eq!(wasm_sha.len(), 64);
-            assert!(n_cases >= 20, "module `{}` ran only {n_cases} cases", bp.mod_name);
+            assert!(
+                n_cases >= 20,
+                "module `{}` ran only {n_cases} cases",
+                bp.mod_name
+            );
             assert!(!wasm_bytes.is_empty());
         }
 
@@ -7834,7 +9114,12 @@ pub(crate) mod tests {
                     slot,
                     src,
                 )
-                .unwrap_or_else(|e| panic!("slot {:?} candidate #{ci} failed Pulley verify: {e:#}", slot));
+                .unwrap_or_else(|e| {
+                    panic!(
+                        "slot {:?} candidate #{ci} failed Pulley verify: {e:#}",
+                        slot
+                    )
+                });
                 assert!(verified.p99_fuel < 500_000);
                 assert!(verified.p99_wall_ms < 50.0);
 
@@ -7855,7 +9140,11 @@ pub(crate) mod tests {
                         1000,
                     ),
                 };
-                assert!(score > 0.5, "slot {:?} cand #{ci} low live score {score:.3}", slot);
+                assert!(
+                    score > 0.5,
+                    "slot {:?} cand #{ci} low live score {score:.3}",
+                    slot
+                );
             }
         }
 
@@ -7900,20 +9189,12 @@ pub(crate) mod tests {
             max_retrieve_turns: 0,
             seed: 42,
         };
-        let rollouts = generate_pass_k_batch(&env, &kb, &mut model, &tok, &prompt, 4, &dec_cfg).unwrap();
+        let rollouts =
+            generate_pass_k_batch(&env, &kb, &mut model, &tok, &prompt, 4, &dec_cfg).unwrap();
         let advs = compute_grpo_advantages(&[1.0, 0.2, 0.5, 0.0], 1e-4);
-        let grp = build_grpo_prompt_group(
-            &env,
-            &kb,
-            &model,
-            &prompt_ids,
-            &rollouts,
-            &advs,
-            128,
-            3,
-        )
-        .unwrap()
-        .expect("expected valid GRPO group");
+        let grp = build_grpo_prompt_group(&env, &kb, &model, &prompt_ids, &rollouts, &advs, 128, 3)
+            .unwrap()
+            .expect("expected valid GRPO group");
 
         model.zero_grads(&env).unwrap();
         let st = model

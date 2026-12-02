@@ -352,7 +352,8 @@ impl DrivesState {
                     self.deviations[5] = (self.deviations[5] - 0.25).clamp(-0.4, 1.0);
                 }
                 Some(false) => {
-                    self.consecutive_mastery_fails = self.consecutive_mastery_fails.saturating_add(1);
+                    self.consecutive_mastery_fails =
+                        self.consecutive_mastery_fails.saturating_add(1);
                     let bump = 0.12 + 0.03 * (self.consecutive_mastery_fails.min(10) as f32);
                     self.deviations[5] = (self.deviations[5] + bump).clamp(-1.0, 1.0);
                 }

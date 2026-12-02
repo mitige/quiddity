@@ -57,7 +57,8 @@ impl ProceduralStore {
 
     /// Register a verified skill. Requires valid non-empty wasm SHA-256 hash and `tests_total > 0`.
     pub fn register_skill(&mut self, mut skill: VerifiedSkill) -> Result<u64> {
-        if skill.wasm_sha256.len() != 64 || !skill.wasm_sha256.chars().all(|c| c.is_ascii_hexdigit())
+        if skill.wasm_sha256.len() != 64
+            || !skill.wasm_sha256.chars().all(|c| c.is_ascii_hexdigit())
         {
             bail!("invalid wasm_sha256 digest: expected 64 hex chars");
         }

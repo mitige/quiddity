@@ -556,19 +556,54 @@ pub struct ProgramMachine {
 /// Complete nursery action enum covering movement, manipulation, speech, machines, and pragmatics.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Action {
-    Move { room_id: RoomId, dx: i8, dy: i8 },
-    Take { entity_id: EntityId },
-    Give { entity_id: EntityId, recipient: AgentId },
-    Open { entity_id: EntityId },
-    Close { entity_id: EntityId },
-    Push { entity_id: EntityId, dx: i8, dy: i8, manner: Option<String> },
-    PutIn { item_id: EntityId, container_id: EntityId },
-    PutOn { item_id: EntityId, surface_id: EntityId },
-    Say { utterance: String },
-    RunMachine { machine_id: MachineId, input_ids: Vec<EntityId> },
-    Point { entity_id: EntityId },
-    Ask { question: String },
-    Refuse { reason: String },
+    Move {
+        room_id: RoomId,
+        dx: i8,
+        dy: i8,
+    },
+    Take {
+        entity_id: EntityId,
+    },
+    Give {
+        entity_id: EntityId,
+        recipient: AgentId,
+    },
+    Open {
+        entity_id: EntityId,
+    },
+    Close {
+        entity_id: EntityId,
+    },
+    Push {
+        entity_id: EntityId,
+        dx: i8,
+        dy: i8,
+        manner: Option<String>,
+    },
+    PutIn {
+        item_id: EntityId,
+        container_id: EntityId,
+    },
+    PutOn {
+        item_id: EntityId,
+        surface_id: EntityId,
+    },
+    Say {
+        utterance: String,
+    },
+    RunMachine {
+        machine_id: MachineId,
+        input_ids: Vec<EntityId>,
+    },
+    Point {
+        entity_id: EntityId,
+    },
+    Ask {
+        question: String,
+    },
+    Refuse {
+        reason: String,
+    },
     Wait,
 }
 
@@ -866,10 +901,7 @@ impl WorldState {
             if let Some(item_id) = entities
                 .values()
                 .find(|e| {
-                    e.id != surf_id
-                        && !e.is_container
-                        && !e.is_surface
-                        && e.room_id == surf_room
+                    e.id != surf_id && !e.is_container && !e.is_surface && e.room_id == surf_room
                 })
                 .map(|e| e.id)
             {
@@ -1123,7 +1155,10 @@ impl WorldState {
             ent.room_id = rec_room;
             ent.pos = rec_pos;
         }
-        (true, format!("gave entity {entity_id} to agent {recipient}"))
+        (
+            true,
+            format!("gave entity {entity_id} to agent {recipient}"),
+        )
     }
 
     fn exec_open(&mut self, actor_id: AgentId, entity_id: EntityId) -> (bool, String) {
@@ -1191,7 +1226,10 @@ impl WorldState {
             }
         }
         let manner_note = manner.unwrap_or("steadily");
-        (true, format!("pushed entity {entity_id} {manner_note} to {pos:?}"))
+        (
+            true,
+            format!("pushed entity {entity_id} {manner_note} to {pos:?}"),
+        )
     }
 
     fn exec_put_in(
@@ -1292,10 +1330,8 @@ impl WorldState {
             .collect();
         let output = match machine.op {
             MachineOp::SortBySizeAsc => {
-                let mut pairs: Vec<(u8, EntityId)> = valid_inputs
-                    .iter()
-                    .map(|e| (e.size.rank(), e.id))
-                    .collect();
+                let mut pairs: Vec<(u8, EntityId)> =
+                    valid_inputs.iter().map(|e| (e.size.rank(), e.id)).collect();
                 pairs.sort();
                 let ordered: Vec<EntityId> = pairs.into_iter().map(|(_, id)| id).collect();
                 MachineOutput {

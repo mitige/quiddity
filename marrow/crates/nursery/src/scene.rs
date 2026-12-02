@@ -190,7 +190,8 @@ impl SceneGraph {
             .map(|r| r.kind)
             .unwrap_or(RoomKind::Playroom);
 
-        let entities: Vec<EntitySnapshot> = world.entities.values().map(EntitySnapshot::from).collect();
+        let entities: Vec<EntitySnapshot> =
+            world.entities.values().map(EntitySnapshot::from).collect();
         let agents: Vec<AgentSnapshot> = world.agents.values().map(AgentSnapshot::from).collect();
         let machines: Vec<MachineSnapshot> =
             world.machines.values().map(MachineSnapshot::from).collect();
@@ -327,7 +328,12 @@ impl SceneGraph {
             } else {
                 format!("ent#{}", r.subject_id)
             };
-            parts.push(format!("rel({},{},ent#{})", subj, r.rel.as_str(), r.object_id));
+            parts.push(format!(
+                "rel({},{},ent#{})",
+                subj,
+                r.rel.as_str(),
+                r.object_id
+            ));
         }
         parts.join(" | ")
     }
@@ -358,7 +364,12 @@ impl EntityDesc {
         }
     }
 
-    pub fn from_snapshot(e: &EntitySnapshot, include_size: bool, include_color: bool, include_material: bool) -> Self {
+    pub fn from_snapshot(
+        e: &EntitySnapshot,
+        include_size: bool,
+        include_color: bool,
+        include_material: bool,
+    ) -> Self {
         Self {
             noun: e.noun.clone(),
             size: include_size.then_some(e.size),
@@ -373,14 +384,8 @@ impl EntityDesc {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum RelClause {
-    Spatial {
-        rel: SpatialRel,
-        anchor: EntityDesc,
-    },
-    ObjectRel {
-        agent: String,
-        verb: String,
-    },
+    Spatial { rel: SpatialRel, anchor: EntityDesc },
+    ObjectRel { agent: String, verb: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -511,7 +516,8 @@ pub fn encode_scene_obs(scene: &SceneGraph) -> [f32; 256] {
         obs[base + 12] = if e.is_open { 1.0 } else { 0.0 };
         obs[base + 13] = if e.is_locked { 1.0 } else { 0.0 };
         obs[base + 14] = if e.held_by.is_some() { 1.0 } else { 0.0 };
-        obs[base + 15] = ((e.room_id as f32) * 8.0 + e.pos.0 as f32 + e.pos.1 as f32 * 0.125) / 64.0;
+        obs[base + 15] =
+            ((e.room_id as f32) * 8.0 + e.pos.0 as f32 + e.pos.1 as f32 * 0.125) / 64.0;
     }
 
     // [144..192] 3 agent slots x 16 dims
@@ -528,7 +534,11 @@ pub fn encode_scene_obs(scene: &SceneGraph) -> [f32; 256] {
         obs[base + 8] = a.holding.map(|id| ((id + 1) as f32) / 16.0).unwrap_or(0.0);
         obs[base + 9 + (a.goal_kind as usize).min(4)] = 1.0;
         obs[base + 14] = (a.id as f32) / 4.0;
-        obs[base + 15] = if a.room_id == scene.active_room_id { 1.0 } else { 0.0 };
+        obs[base + 15] = if a.room_id == scene.active_room_id {
+            1.0
+        } else {
+            0.0
+        };
     }
 
     // [192..224] 4 machine slots x 8 dims

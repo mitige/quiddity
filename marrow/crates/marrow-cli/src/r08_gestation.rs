@@ -57,10 +57,9 @@ pub fn load_or_create_founder_key() -> Result<SigningKey> {
     }
     // Deterministic local founder key seed (kept outside child Landlock root)
     let key_bytes: [u8; 32] = [
-        0x71, 0x75, 0x69, 0x64, 0x64, 0x69, 0x74, 0x79,
-        0x2d, 0x66, 0x6f, 0x75, 0x6e, 0x64, 0x65, 0x72,
-        0x2d, 0x32, 0x30, 0x32, 0x36, 0x2d, 0x31, 0x32,
-        0x2d, 0x30, 0x31, 0x2d, 0x6b, 0x65, 0x79, 0x21,
+        0x71, 0x75, 0x69, 0x64, 0x64, 0x69, 0x74, 0x79, 0x2d, 0x66, 0x6f, 0x75, 0x6e, 0x64, 0x65,
+        0x72, 0x2d, 0x32, 0x30, 0x32, 0x36, 0x2d, 0x31, 0x32, 0x2d, 0x30, 0x31, 0x2d, 0x6b, 0x65,
+        0x79, 0x21,
     ];
     std::fs::write(&key_path, hex::encode(key_bytes))?;
     #[cfg(unix)]
@@ -91,7 +90,10 @@ pub fn run_r08_gestation() -> Result<R08Report> {
     let grammar = ParentGrammar::new();
     let comp = grammar.verify_parent_compositionality(2026_1201, 6);
     if comp.gen_accuracy < 0.95 {
-        bail!("R05 parent Gen compositionality {:.3} < 0.95", comp.gen_accuracy);
+        bail!(
+            "R05 parent Gen compositionality {:.3} < 0.95",
+            comp.gen_accuracy
+        );
     }
 
     // 3. Train 256-d JEPA World Encoder on deterministic nursery transitions (no child involved)
@@ -117,15 +119,20 @@ pub fn run_r08_gestation() -> Result<R08Report> {
     let founder_vk = founder_sk.verifying_key();
 
     let id_prior = IdentityPrior::sign_new(DEFAULT_IDENTITY_STATEMENT, &founder_sk);
-    let id_prior_path = PathBuf::from("/home/yes/last day on earth/results/checkpoints/identity_prior.signed.json");
+    let id_prior_path =
+        PathBuf::from("/home/yes/last day on earth/results/checkpoints/identity_prior.signed.json");
     if let Some(p) = id_prior_path.parent() {
         std::fs::create_dir_all(p)?;
     }
-    std::fs::write(&id_prior_path, serde_json::to_string_pretty(&id_prior.signed)?)?;
+    std::fs::write(
+        &id_prior_path,
+        serde_json::to_string_pretty(&id_prior.signed)?,
+    )?;
     // Verify reload right away
     let _ = IdentityPrior::verify_and_load(id_prior.signed.clone(), &founder_vk)?;
 
-    let baseline_dir = PathBuf::from("/home/yes/last day on earth/results/checkpoints/g_minus_1_baseline");
+    let baseline_dir =
+        PathBuf::from("/home/yes/last day on earth/results/checkpoints/g_minus_1_baseline");
     let cfg = ModelConfig::s_35m();
     let model = LoopedTransformer::new(&env, cfg.clone(), 2026)?;
     let baseline_num_params = model.num_params();
@@ -139,7 +146,8 @@ pub fn run_r08_gestation() -> Result<R08Report> {
         format!("{}\n", jepa_metrics.weights_sha256),
     )?;
     let attestation = BaselineAttestation::sign_directory(&baseline_dir, &founder_sk)?;
-    let att_path = PathBuf::from("/home/yes/last day on earth/results/checkpoints/g_minus_1_attestation.json");
+    let att_path =
+        PathBuf::from("/home/yes/last day on earth/results/checkpoints/g_minus_1_attestation.json");
     std::fs::write(&att_path, serde_json::to_string_pretty(&attestation)?)?;
     attestation.verify_directory(&baseline_dir, &founder_vk)?;
     let baseline_verify_ok = true;

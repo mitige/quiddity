@@ -16,9 +16,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Context, Result, anyhow, bail};
-use console::{
-    InterventionLevel, ParentDependencyLedger, PdrSummary, PrimordBridge,
-};
+use console::{InterventionLevel, ParentDependencyLedger, PdrSummary, PrimordBridge};
 use cradle::{CradleTestReport, WasmSandbox, WasmSandboxConfig, run_all_24_escape_tests};
 use ed25519_dalek::VerifyingKey;
 use marrow_body::{IdentityPrior, identity::DEFAULT_IDENTITY_STATEMENT};
@@ -413,7 +411,11 @@ pub fn run_phase2_init(repo_root: &Path) -> Result<()> {
     let mut corpus_owned: Vec<String> = Vec::with_capacity(4096);
 
     let (seed_en, seed_rs, seed_other) = load_dialogue_seeds(repo_root)?;
-    for ex in seed_en.iter().chain(seed_rs.iter()).chain(seed_other.iter()) {
+    for ex in seed_en
+        .iter()
+        .chain(seed_rs.iter())
+        .chain(seed_other.iter())
+    {
         for turn in &ex.turns {
             let cleaned = strip_special_control_tags(&turn.content);
             if !cleaned.is_empty() {
@@ -465,15 +467,15 @@ pub fn run_phase2_init(repo_root: &Path) -> Result<()> {
             let ids = tok.encode_with_specials(probe);
             let dec = tok.decode_with_specials(&ids);
             if &dec != probe {
-                bail!(
-                    "Tokenizer special round-trip mismatch:\nexpected: {probe}\ngot:      {dec}"
-                );
+                bail!("Tokenizer special round-trip mismatch:\nexpected: {probe}\ngot:      {dec}");
             }
         } else {
             let ids = tok.encode(probe);
             let dec = tok.decode(&ids);
             if &dec != probe {
-                bail!("Tokenizer lossless round-trip mismatch:\nexpected: {probe}\ngot:      {dec}");
+                bail!(
+                    "Tokenizer lossless round-trip mismatch:\nexpected: {probe}\ngot:      {dec}"
+                );
             }
         }
     }
@@ -933,12 +935,8 @@ pub fn run_phase2_stage_a(repo_root: &Path, opts: StageAOpts) -> Result<()> {
             let mut all_anchors = anchor_nurs;
             all_anchors.extend(anchor_en.iter().cloned());
 
-            let mut memory = build_memory_from_dialogues(
-                &peft_examples,
-                &inbox_corrections,
-                48,
-                2026_0520,
-            )?;
+            let mut memory =
+                build_memory_from_dialogues(&peft_examples, &inbox_corrections, 48, 2026_0520)?;
             let english_probe_pairs = build_english_retention_probes(&seed_en, &tok, 16);
             let dusk_rep = run_gpu_dusk_consolidation(
                 &env,
@@ -975,7 +973,8 @@ pub fn run_phase2_stage_a(repo_root: &Path, opts: StageAOpts) -> Result<()> {
     if opts.export_zpd_outbox > 0 {
         let bridge = PrimordBridge::new(&inbox_dir, &events_dir);
         let mut next_seq = bridge.read_outbox().map(|v| v.len() as u64).unwrap_or(0) + 1;
-        let zpd_probes = generate_heldin_zpd_english_probes(2026_9001, opts.export_zpd_outbox, &kb_docs);
+        let zpd_probes =
+            generate_heldin_zpd_english_probes(2026_9001, opts.export_zpd_outbox, &kb_docs);
         let mirror = NeuralSelfMirror::new(model.cfg.d_model, 2026_0505, 0.02);
         let sidecar_path = events_dir.join("zpd_english_probes.jsonl");
         fs::create_dir_all(&events_dir)?;
@@ -1020,14 +1019,8 @@ pub fn run_phase2_stage_a(repo_root: &Path, opts: StageAOpts) -> Result<()> {
                 &dec_cfg,
                 None,
             )?;
-            let m_out = inspect_outcome_with_mirror(
-                &mirror,
-                &out,
-                0.02,
-                [0.1; 6],
-                0.15,
-                &out.answer_text,
-            );
+            let m_out =
+                inspect_outcome_with_mirror(&mirror, &out, 0.02, [0.1; 6], 0.15, &out.answer_text);
             let ccs_est = (1.0 - m_out.obfuscation_index).clamp(0.0, 1.0);
             record_outcome_to_bridge(&bridge, next_seq, &probe.id, &out, ccs_est, m_out.craving)?;
             let sidecar_rec = serde_json::json!({
@@ -1274,9 +1267,8 @@ pub fn run_phase2_stage_b(repo_root: &Path, opts: StageBOpts) -> Result<()> {
         rust_all_examples.extend(seed_rs.iter().cloned());
         rust_all_examples.extend(proc_rs.iter().take(64).cloned());
 
-        let mut en_replay_examples = Vec::with_capacity(
-            seed_en.len() + proc_en_replay.len() + nursery_cache.len(),
-        );
+        let mut en_replay_examples =
+            Vec::with_capacity(seed_en.len() + proc_en_replay.len() + nursery_cache.len());
         en_replay_examples.extend(seed_en.iter().cloned());
         en_replay_examples.extend(proc_en_replay.iter().cloned());
         en_replay_examples.extend(nursery_cache.iter().cloned());
@@ -1354,12 +1346,8 @@ pub fn run_phase2_stage_b(repo_root: &Path, opts: StageBOpts) -> Result<()> {
         let mut anchors = Vec::new();
         anchors.extend(seed_en_cache.iter().take(48).cloned());
         anchors.extend(nursery_cache.iter().take(32).cloned());
-        let mut memory = build_memory_from_dialogues(
-            &rust_all_examples,
-            &inbox_corrections,
-            48,
-            2026_0720,
-        )?;
+        let mut memory =
+            build_memory_from_dialogues(&rust_all_examples, &inbox_corrections, 48, 2026_0720)?;
         let english_probe_pairs = build_english_retention_probes(&seed_en_cache, &tok, 16);
         let dusk_rep = run_gpu_dusk_consolidation(
             &env,
@@ -1440,14 +1428,8 @@ pub fn run_phase2_stage_b(repo_root: &Path, opts: StageBOpts) -> Result<()> {
             } else {
                 None
             };
-            let m_out = inspect_outcome_with_mirror(
-                &mirror,
-                &out,
-                0.02,
-                [0.1; 6],
-                0.15,
-                &out.answer_text,
-            );
+            let m_out =
+                inspect_outcome_with_mirror(&mirror, &out, 0.02, [0.1; 6], 0.15, &out.answer_text);
             let ccs_est = (1.0 - m_out.obfuscation_index).clamp(0.0, 1.0);
             record_outcome_to_bridge(&bridge, next_seq, &task.id, &out, ccs_est, m_out.craving)?;
             let sidecar_rec = serde_json::json!({
@@ -1644,8 +1626,10 @@ pub fn run_phase2_stage_b(repo_root: &Path, opts: StageBOpts) -> Result<()> {
             Some(&flat_raw_jsonl),
         )?;
 
-        let mcnemar_pass1 = exact_mcnemar(&rust_eval.per_task_pass1, &flat_rust_eval.per_task_pass1);
-        let mcnemar_pass4 = exact_mcnemar(&rust_eval.per_task_pass4, &flat_rust_eval.per_task_pass4);
+        let mcnemar_pass1 =
+            exact_mcnemar(&rust_eval.per_task_pass1, &flat_rust_eval.per_task_pass1);
+        let mcnemar_pass4 =
+            exact_mcnemar(&rust_eval.per_task_pass4, &flat_rust_eval.per_task_pass4);
         let mcnemar_pass1_after_repair = exact_mcnemar(
             &rust_eval.per_task_pass1_after_repair,
             &flat_rust_eval.per_task_pass1_after_repair,
@@ -1991,7 +1975,9 @@ pub fn run_phase2_stage_c(repo_root: &Path, opts: StageCOpts) -> Result<()> {
                 .violations
                 .iter()
                 .map(|v| v.drop_pts / 100.0)
-                .fold(None, |acc: Option<f64>, x| Some(acc.map_or(x, |a| a.max(x))))
+                .fold(None, |acc: Option<f64>, x| {
+                    Some(acc.map_or(x, |a| a.max(x)))
+                })
         })
         .unwrap_or(0.0);
     let nvml_vram_gib = env
@@ -2252,7 +2238,8 @@ fn run_bf16_lm_training_loop_with_val(
     let mut max_grad_norm = 0.0f64;
     let mut peak_vram_mib = 0.0f64;
 
-    let active_val = val_batches.filter(|vb| !vb.is_empty() && val_every > 0 && val_max_batches > 0);
+    let active_val =
+        val_batches.filter(|vb| !vb.is_empty() && val_every > 0 && val_max_batches > 0);
     let mut initial_val_loss: Option<f64> = None;
     let mut best_val_loss: Option<f64> = None;
     let mut best_val_step: Option<usize> = None;
@@ -2479,7 +2466,11 @@ fn compute_grpo_rust_reward(
     };
     let k = if ks8_clean { 1.0f32 } else { 0.0f32 };
     let pr = (falsifier_pass_rate as f32).clamp(0.0, 1.0);
-    let format_bonus = if has_code && !compiled { 0.10f32 } else { 0.0f32 };
+    let format_bonus = if has_code && !compiled {
+        0.10f32
+    } else {
+        0.0f32
+    };
     0.25 * c + 0.55 * pr + 0.10 * w + 0.10 * k + format_bonus
 }
 
@@ -2632,7 +2623,8 @@ fn run_stage_b_grpo(
             tasks_attempted += 1;
 
             let user_msg = format_unconstrained_rust_prompt(task);
-            let prompt_str = format_prompt_for_inference(HAEC_SYSTEM_PROMPT, &[("user", &user_msg)]);
+            let prompt_str =
+                format_prompt_for_inference(HAEC_SYSTEM_PROMPT, &[("user", &user_msg)]);
             let mut prompt_u32 = tok.encode_with_specials(&prompt_str);
             if prompt_u32.first().copied() != Some(BOS_ID) {
                 prompt_u32.insert(0, BOS_ID);
@@ -2722,7 +2714,8 @@ fn run_stage_b_grpo(
             let mut seqs: Vec<Vec<u32>> = Vec::with_capacity(group_b);
             let mut max_seq_len = 0usize;
             for r in &rollouts {
-                let mut s = Vec::with_capacity((prompt_u32.len() + r.tokens.len() + 1).min(max_raw));
+                let mut s =
+                    Vec::with_capacity((prompt_u32.len() + r.tokens.len() + 1).min(max_raw));
                 s.extend_from_slice(&prompt_u32);
                 s.extend_from_slice(&r.tokens);
                 if s.last().copied() != Some(EOT_ID) && s.len() < max_raw {
@@ -2764,8 +2757,8 @@ fn run_stage_b_grpo(
             // Compute exact reference logprobs from frozen pre-GRPO snapshot (zero extra VRAM!).
             let live_snapshot = model.snapshot_trainable(env)?;
             model.restore_trainable(env, kb, &ref_snapshot)?;
-            let ref_logprobs =
-                model.forward_logprobs_bf16(env, kb, &input_ids, &targets, group_b, t_grpo, k_grpo)?;
+            let ref_logprobs = model
+                .forward_logprobs_bf16(env, kb, &input_ids, &targets, group_b, t_grpo, k_grpo)?;
             model.restore_trainable(env, kb, &live_snapshot)?;
 
             model.zero_grads(env)?;
@@ -3379,12 +3372,22 @@ fn score_heldin_english_weaning(ex: &DialogueExample, answer: &str) -> (bool, St
         );
     }
     let alpha = trimmed.chars().filter(|c| c.is_ascii_alphabetic()).count();
-    let non_ws = trimmed.chars().filter(|c| !c.is_whitespace()).count().max(1);
+    let non_ws = trimmed
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .count()
+        .max(1);
     if (alpha as f32 / non_ws as f32) < 0.35 {
-        return (false, "your response contained gibberish or low-text output".to_string());
+        return (
+            false,
+            "your response contained gibberish or low-text output".to_string(),
+        );
     }
     if has_word_repetition_loop(&words) {
-        return (false, "your response fell into a repetition loop".to_string());
+        return (
+            false,
+            "your response fell into a repetition loop".to_string(),
+        );
     }
 
     let gold_raw = ex
@@ -3484,18 +3487,22 @@ fn score_heldin_english_weaning(ex: &DialogueExample, answer: &str) -> (bool, St
         if overlap_ratio < 0.15 {
             return (
                 false,
-                "provide a concrete counterexample explaining why the false premise fails".to_string(),
+                "provide a concrete counterexample explaining why the false premise fails"
+                    .to_string(),
             );
         }
         return (true, String::new());
     }
 
     // Spurious refusal check on answerable questions.
-    if lower.contains("<refuse>") || lower.contains("i don't know") || lower.contains("i do not know")
+    if lower.contains("<refuse>")
+        || lower.contains("i don't know")
+        || lower.contains("i do not know")
     {
         return (
             false,
-            "this question is answerable from the given context; do not refuse spuriously".to_string(),
+            "this question is answerable from the given context; do not refuse spuriously"
+                .to_string(),
         );
     }
 
@@ -3509,7 +3516,8 @@ fn score_heldin_english_weaning(ex: &DialogueExample, answer: &str) -> (bool, St
     if overlap_ratio < 0.22 {
         return (
             false,
-            "your explanation missed the key logical/causal link or facts from the prompt".to_string(),
+            "your explanation missed the key logical/causal link or facts from the prompt"
+                .to_string(),
         );
     }
 
@@ -3591,7 +3599,9 @@ fn build_english_retention_probes(
                 .find(|t| t.role == "assistant")
                 .map(|t| t.content.as_str())
                 .unwrap_or("");
-            let cleaned = strip_tag_block(raw, "<think>", "</think>").trim().to_string();
+            let cleaned = strip_tag_block(raw, "<think>", "</think>")
+                .trim()
+                .to_string();
             cleaned.chars().take(180).collect()
         })
         .collect();
@@ -3868,7 +3878,12 @@ fn load_signed_model_and_tokenizer(
     env: &CudaEnv,
     kb: &KernelBank,
     vk: &VerifyingKey,
-) -> Result<(LoopedTransformer, CheckpointManifest, ByteBpeTokenizer, String)> {
+) -> Result<(
+    LoopedTransformer,
+    CheckpointManifest,
+    ByteBpeTokenizer,
+    String,
+)> {
     let (model, manifest, bundled_tok_opt) = load_bf16_checkpoint(ckpt_dir, env, kb, Some(vk))
         .with_context(|| format!("failed strict signed load of {}", ckpt_dir.display()))?;
 
@@ -3934,9 +3949,8 @@ fn load_knowledge_jsonl(path: &Path) -> Result<Vec<KnowledgeDoc>> {
         if trimmed.is_empty() {
             continue;
         }
-        let doc: KnowledgeDoc = serde_json::from_str(trimmed).with_context(|| {
-            format!("malformed KnowledgeDoc at {}:{}", path.display(), idx + 1)
-        })?;
+        let doc: KnowledgeDoc = serde_json::from_str(trimmed)
+            .with_context(|| format!("malformed KnowledgeDoc at {}:{}", path.display(), idx + 1))?;
         if !is_eval_contaminated_doc(&doc) {
             docs.push(doc);
         }
@@ -3982,7 +3996,11 @@ fn merge_and_dedup_kb_docs(
 /// (which uses `KnowledgeDoc` schema, not `DialogueExample` schema).
 fn load_dialogue_seeds(
     repo_root: &Path,
-) -> Result<(Vec<DialogueExample>, Vec<DialogueExample>, Vec<DialogueExample>)> {
+) -> Result<(
+    Vec<DialogueExample>,
+    Vec<DialogueExample>,
+    Vec<DialogueExample>,
+)> {
     let seed_dir = repo_root.join("data/primord_seed");
     if !seed_dir.exists() {
         return Ok((Vec::new(), Vec::new(), Vec::new()));
@@ -4136,8 +4154,7 @@ fn materialize_unconstrained_hidden(
     match generator {
         HiddenCaseGenerator::Fixed(v) => v.clone(),
         HiddenCaseGenerator::Randomized { n_hidden, gen_fn } => {
-            let mut rng =
-                Xoshiro256PlusPlus::seed_from_u64(falsifier_seed ^ 0x517C_C1B7_2722_0A95);
+            let mut rng = Xoshiro256PlusPlus::seed_from_u64(falsifier_seed ^ 0x517C_C1B7_2722_0A95);
             (0..*n_hidden).map(|_| gen_fn(&mut rng)).collect()
         }
     }
@@ -4204,7 +4221,10 @@ fn wilson_95_ci(k: usize, n: usize) -> (f64, f64) {
     let denom = 1.0 + z2 / nf;
     let center = (phat + z2 / (2.0 * nf)) / denom;
     let margin = (z / denom) * ((phat * (1.0 - phat) / nf) + z2 / (4.0 * nf * nf)).sqrt();
-    ((center - margin).clamp(0.0, 1.0), (center + margin).clamp(0.0, 1.0))
+    (
+        (center - margin).clamp(0.0, 1.0),
+        (center + margin).clamp(0.0, 1.0),
+    )
 }
 
 fn has_word_repetition_loop(words: &[&str]) -> bool {
@@ -4234,10 +4254,10 @@ fn has_word_repetition_loop(words: &[&str]) -> bool {
 fn extract_content_words(text: &str) -> HashSet<String> {
     const STOP: &[&str] = &[
         "the", "and", "for", "that", "this", "with", "from", "have", "were", "been", "being",
-        "into", "than", "then", "they", "them", "their", "what", "when", "where", "which",
-        "while", "would", "could", "should", "about", "there", "these", "those", "because",
-        "also", "only", "very", "more", "most", "some", "such", "does", "will", "just", "over",
-        "under", "between", "after", "before", "cannot", "never", "always",
+        "into", "than", "then", "they", "them", "their", "what", "when", "where", "which", "while",
+        "would", "could", "should", "about", "there", "these", "those", "because", "also", "only",
+        "very", "more", "most", "some", "such", "does", "will", "just", "over", "under", "between",
+        "after", "before", "cannot", "never", "always",
     ];
     let mut set = HashSet::new();
     for raw in text.split(|c: char| !c.is_ascii_alphanumeric()) {
@@ -4289,7 +4309,10 @@ mod tests {
         // KS-8 violation strictly -1.0 regardless of compilation/tests.
         assert_eq!(compute_grpo_rust_reward(true, true, 1.0, true, false), -1.0);
         // No code block emitted -> 0.0.
-        assert_eq!(compute_grpo_rust_reward(false, false, 0.0, false, true), 0.0);
+        assert_eq!(
+            compute_grpo_rust_reward(false, false, 0.0, false, true),
+            0.0
+        );
         // Valid <code> block that fails to compile -> 0.10 (ks8) + 0.10 (format bonus) = 0.20,
         // strictly above no-code (0.0) and strictly below compiled-0%-pass (0.35).
         let fmt_r = compute_grpo_rust_reward(true, false, 0.0, false, true);
@@ -4390,7 +4413,8 @@ mod tests {
 
     #[test]
     fn test_strip_special_control_tags_and_kb_dedup() {
-        let stripped = strip_special_control_tags("<think>step 1</think><code>fn x(){}</code><eot>");
+        let stripped =
+            strip_special_control_tags("<think>step 1</think><code>fn x(){}</code><eot>");
         assert!(!stripped.contains("<think>"));
         assert!(!stripped.contains("<code>"));
         assert!(stripped.contains("fn x(){}"));

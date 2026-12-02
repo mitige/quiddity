@@ -16,9 +16,7 @@ use crate::theme::{
 use crate::views::composer::composer_card;
 
 pub fn chat_area(state: &AppState, p: &Palette) -> El {
-    let is_empty = state
-        .active_session()
-        .is_none_or(|s| s.messages.is_empty());
+    let is_empty = state.active_session().is_none_or(|s| s.messages.is_empty());
 
     if is_empty {
         empty_hero_view(state, p)
@@ -35,13 +33,21 @@ fn empty_hero_view(state: &AppState, p: &Palette) -> El {
             t.moe_status,
             t.params_m,
             t.active_short,
-            if t.checkpoint_signed { "ed25519" } else { "unsigned" }
+            if t.checkpoint_signed {
+                "ed25519"
+            } else {
+                "unsigned"
+            }
         ),
         EnginePhase::Ready => format!(
             "haec-s2 · {:.1}m bf16 · {} · {}",
             t.params_m,
             t.active_short,
-            if t.checkpoint_signed { "ed25519" } else { "unsigned" }
+            if t.checkpoint_signed {
+                "ed25519"
+            } else {
+                "unsigned"
+            }
         ),
         other => format!("haec-moe · {}", other.label()),
     };
@@ -94,13 +100,7 @@ fn empty_hero_view(state: &AppState, p: &Palette) -> El {
                 .child(text(subtitle).font(FONT_MONO_MICRO).color(p.ink_dim)),
         )
         .child(composer_card(state, p))
-        .child(
-            col()
-                .w_full()
-                .gap(8.0)
-                .child(row_top)
-                .child(row_bot),
-        );
+        .child(col().w_full().gap(8.0).child(row_top).child(row_bot));
 
     if let Some(err) = &state.status_banner {
         center_stack = center_stack.child(error_strip(err, p));
@@ -199,12 +199,11 @@ fn assistant_message_view(state: &AppState, msg: &Message, is_last: bool, p: &Pa
         .w_full()
         .gap(8.0)
         .items_center()
-        .child(
-            el()
-                .size(6.0, 6.0)
-                .radius(999.0)
-                .fill(if msg.streaming { p.ink } else { p.ink_dim }),
-        )
+        .child(el().size(6.0, 6.0).radius(999.0).fill(if msg.streaming {
+            p.ink
+        } else {
+            p.ink_dim
+        }))
         .child(text("haec").font(FONT_LABEL).color(p.ink_mid))
         .child(
             text(if msg.expert_badge.is_empty() {
@@ -218,13 +217,16 @@ fn assistant_message_view(state: &AppState, msg: &Message, is_last: bool, p: &Pa
 
     if msg.refused {
         header = header.child(
-            el()
-                .px(7.0)
+            el().px(7.0)
                 .py(2.0)
                 .radius(999.0)
                 .fill(p.surface)
                 .border(1.0, p.border)
-                .child(text("axiom a4 · refused").font(FONT_MONO_MICRO).color(p.ink_mid)),
+                .child(
+                    text("axiom a4 · refused")
+                        .font(FONT_MONO_MICRO)
+                        .color(p.ink_mid),
+                ),
         );
     }
 
@@ -249,7 +251,10 @@ fn assistant_message_view(state: &AppState, msg: &Message, is_last: bool, p: &Pa
 
     for (seg_idx, seg) in msg.segments.iter().enumerate() {
         match seg {
-            MessageSegment::Think { text: thought, open } => {
+            MessageSegment::Think {
+                text: thought,
+                open,
+            } => {
                 body = body.child(think_drawer_view(msg, thought, *open, seg_idx, p));
             }
             MessageSegment::Retrieve {
@@ -345,8 +350,7 @@ fn assistant_message_view(state: &AppState, msg: &Message, is_last: bool, p: &Pa
             .child(text(stats_text).font(FONT_MONO_MICRO).color(p.ink_faint))
             .child(spacer())
             .child(
-                el()
-                    .key(copy_key)
+                el().key(copy_key)
                     .px(8.0)
                     .py(3.0)
                     .radius(6.0)
@@ -365,8 +369,7 @@ fn assistant_message_view(state: &AppState, msg: &Message, is_last: bool, p: &Pa
 
         if is_last && !state.telemetry.phase.is_busy() {
             footer = footer.child(
-                el()
-                    .key(format!("regen-{msg_id}"))
+                el().key(format!("regen-{msg_id}"))
                     .px(8.0)
                     .py(3.0)
                     .radius(6.0)
@@ -479,7 +482,11 @@ fn retrieve_card_view(
         .hover_fill(p.surface_hover)
         .cursor(Cursor::Pointer)
         .child(text("retrieve").font(FONT_MONO_MICRO).color(p.ink_dim))
-        .child(text(format!("\"{short_q}\"{doc_label}")).font(FONT_MICRO).color(p.ink_mid))
+        .child(
+            text(format!("\"{short_q}\"{doc_label}"))
+                .font(FONT_MICRO)
+                .color(p.ink_mid),
+        )
         .child(text(chevron).font(FONT_MICRO).color(p.ink_dim))
         .on_press(move |s: &mut AppState| s.toggle_retrieve(msg_id, ret_idx));
 
@@ -555,25 +562,25 @@ fn code_card_view(
         ),
     };
 
-    let mut head_left = row()
-        .gap(8.0)
-        .items_center()
-        .child(text(lang.to_string()).font(FONT_MONO_MICRO).color(p.ink_dim));
+    let mut head_left = row().gap(8.0).items_center().child(
+        text(lang.to_string())
+            .font(FONT_MONO_MICRO)
+            .color(p.ink_dim),
+    );
 
     if let Some(badge) = status_badge {
         let bright = matches!(status, CodeVerifyStatus::Passed { .. });
         head_left = head_left.child(
-            el()
-                .px(7.0)
+            el().px(7.0)
                 .py(2.0)
                 .radius(999.0)
                 .fill(if bright { p.pill_on } else { p.surface })
                 .border(1.0, if bright { p.border_strong } else { p.hairline })
-                .child(
-                    text(badge)
-                        .font(FONT_MONO_MICRO)
-                        .color(if bright { p.ink } else { p.ink_mid }),
-                ),
+                .child(text(badge).font(FONT_MONO_MICRO).color(if bright {
+                    p.ink
+                } else {
+                    p.ink_mid
+                })),
         );
     }
 
@@ -583,8 +590,7 @@ fn code_card_view(
         && !state.telemetry.phase.is_busy()
     {
         head_right = head_right.child(
-            el()
-                .key(format!("repair-{msg_id}-{code_idx}"))
+            el().key(format!("repair-{msg_id}-{code_idx}"))
                 .px(8.0)
                 .py(3.0)
                 .radius(6.0)
@@ -599,8 +605,7 @@ fn code_card_view(
 
     if lang == "rust" && !matches!(status, CodeVerifyStatus::Checking) {
         head_right = head_right.child(
-            el()
-                .key(format!("verify-{msg_id}-{code_idx}"))
+            el().key(format!("verify-{msg_id}-{code_idx}"))
                 .px(8.0)
                 .py(3.0)
                 .radius(6.0)
@@ -614,8 +619,7 @@ fn code_card_view(
     }
 
     head_right = head_right.child(
-        el()
-            .key(copy_key)
+        el().key(copy_key)
             .px(8.0)
             .py(3.0)
             .radius(6.0)
@@ -652,18 +656,14 @@ fn code_card_view(
         .border(1.0, p.border)
         .child(header)
         .child(
-            col()
-                .w_full()
-                .px(14.0)
-                .py(12.0)
-                .child(
-                    text(source.to_string())
-                        .font(FONT_CODE)
-                        .color(p.ink)
-                        .w_full()
-                        .wrap()
-                        .selectable(true),
-                ),
+            col().w_full().px(14.0).py(12.0).child(
+                text(source.to_string())
+                    .font(FONT_CODE)
+                    .color(p.ink)
+                    .w_full()
+                    .wrap()
+                    .selectable(true),
+            ),
         );
 
     if let Some(diag) = diag_note {
@@ -709,8 +709,7 @@ fn error_strip(msg: &str, p: &Palette) -> El {
                 .wrap(),
         )
         .child(
-            el()
-                .key("banner-dismiss")
+            el().key("banner-dismiss")
                 .px(6.0)
                 .py(2.0)
                 .radius(5.0)

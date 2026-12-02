@@ -38,8 +38,7 @@ fn top_bar(state: &AppState, p: &Palette) -> El {
     if !state.sidebar_open {
         left = left
             .child(
-                el()
-                    .key("topbar-sidebar-open")
+                el().key("topbar-sidebar-open")
                     .label("Open sidebar")
                     .h(28.0)
                     .px(9.0)
@@ -58,8 +57,7 @@ fn top_bar(state: &AppState, p: &Palette) -> El {
                     .on_press(|s: &mut AppState| s.sidebar_open = true),
             )
             .child(
-                el()
-                    .key("topbar-new-chat")
+                el().key("topbar-new-chat")
                     .label("New chat")
                     .h(28.0)
                     .px(9.0)
@@ -76,11 +74,7 @@ fn top_bar(state: &AppState, p: &Palette) -> El {
     }
 
     let model_tag = if t.moe_active && state.expert_policy != ExpertPolicy::HaecPure {
-        format!(
-            "haec-moe · {} · {}",
-            t.moe_status,
-            t.active_short,
-        )
+        format!("haec-moe · {} · {}", t.moe_status, t.active_short,)
     } else {
         format!(
             "haec-s2 · {}{}",

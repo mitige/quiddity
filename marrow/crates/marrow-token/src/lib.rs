@@ -147,9 +147,9 @@ const MAX_CHUNK_CACHE_ENTRIES: usize = 32_768;
 
 /// Multi-char Rust operators (longest match first).
 const RUST_MULTI_OPS: &[&[u8]] = &[
-    b"..=", b"<<=", b">>=", b"///", b"//!", b"->", b"::", b"=>", b"..", b"!=", b"<=", b">=",
-    b"&&", b"||", b"+=", b"-=", b"*=", b"/=", b"%=", b"&=", b"|=", b"^=", b"<<", b">>", b"==",
-    b"//", b"/*", b"*/",
+    b"..=", b"<<=", b">>=", b"///", b"//!", b"->", b"::", b"=>", b"..", b"!=", b"<=", b">=", b"&&",
+    b"||", b"+=", b"-=", b"*=", b"/=", b"%=", b"&=", b"|=", b"^=", b"<<", b">>", b"==", b"//",
+    b"/*", b"*/",
 ];
 
 #[inline]
@@ -624,10 +624,7 @@ fn train_bpe_merges_indexed(
             if new_c <= 0 {
                 pair_counts.remove(&pair);
             } else if new_c >= min_freq_i64 {
-                heap.push(PairHeapEntry {
-                    count: new_c,
-                    pair,
-                });
+                heap.push(PairHeapEntry { count: new_c, pair });
             }
         }
     }
@@ -830,7 +827,9 @@ impl ByteBpeTokenizer {
 
     /// Raw bytes represented by `token_id`, or `None` if out of range (empty slice for specials).
     pub fn token_bytes(&self, token_id: u32) -> Option<&[u8]> {
-        self.token_bytes.get(token_id as usize).map(|v| v.as_slice())
+        self.token_bytes
+            .get(token_id as usize)
+            .map(|v| v.as_slice())
     }
 
     /// Compute BPE tokens for a single pre-tokenized chunk without touching any cache.
@@ -1310,7 +1309,8 @@ mod tests {
             "the quick brown fox jumps over the lazy dog; the quick brown fox!\n",
         ];
         let tok = ByteBpeTokenizer::train_v2(&corpus, 420, 2);
-        let ref_merges = train_merges_naive_ref(&corpus, BYTE_OFFSET_V2, 420 - BASE_VOCAB_SIZE_V2, 2);
+        let ref_merges =
+            train_merges_naive_ref(&corpus, BYTE_OFFSET_V2, 420 - BASE_VOCAB_SIZE_V2, 2);
         assert_eq!(
             tok.merges, ref_merges,
             "indexed max-heap trainer must produce BIT-EXACT identical merges to naive reference"
@@ -1325,8 +1325,14 @@ mod tests {
             .map(|b| std::str::from_utf8(b).unwrap())
             .collect();
         assert_eq!(chunks[0], "    ", "4-space indent must remain atomic chunk");
-        assert!(chunks.contains(&"        "), "8-space indent must remain atomic chunk");
-        assert!(chunks.contains(&" fn"), "leading single space attaches to identifier");
+        assert!(
+            chunks.contains(&"        "),
+            "8-space indent must remain atomic chunk"
+        );
+        assert!(
+            chunks.contains(&" fn"),
+            "leading single space attaches to identifier"
+        );
         assert!(chunks.contains(&" ->"), "Rust arrow operator preserved");
         assert!(chunks.contains(&" +="), "Rust += operator preserved");
         assert!(chunks.contains(&" //"), "Rust // comment prefix preserved");
@@ -1352,7 +1358,9 @@ mod tests {
             .into_iter()
             .map(|b| std::str::from_utf8(b).unwrap())
             .collect();
-        for exp in ["'t", "'re", "'ve", "'m", "'ll", "'d", "123", "456", "7", "static", "de"] {
+        for exp in [
+            "'t", "'re", "'ve", "'m", "'ll", "'d", "123", "456", "7", "static", "de",
+        ] {
             assert!(
                 m_chunks.contains(&exp),
                 "expected chunk {exp:?} in {m_chunks:?}"
@@ -1369,7 +1377,10 @@ mod tests {
         let tok = ByteBpeTokenizer::train_v2(&train_corpus, 512, 2);
 
         let pairs = [
-            ("S: box red | U: push red =>", " PUSH red | I pushed the red ball."),
+            (
+                "S: box red | U: push red =>",
+                " PUSH red | I pushed the red ball.",
+            ),
             ("pub fn f(x: i32)", " -> i32 { x + 1 }"),
             ("if a == b", " && c != d { return 42; }"),
             ("Question: why?", " Because ownership moved."),
@@ -1503,7 +1514,8 @@ mod tests {
             "\n\n".into(),
             "\r\n\r\n".into(),
             "fn main() {}".into(),
-            "pub fn f<'a, T: Clone + Send + Sync>(x: &'a [T]) -> Option<&'a T> { x.first() }".into(),
+            "pub fn f<'a, T: Clone + Send + Sync>(x: &'a [T]) -> Option<&'a T> { x.first() }"
+                .into(),
             "#![no_std]\nextern crate alloc;\nuse alloc::vec::Vec;".into(),
             "match x { 0..=10 => a << 2, 11..20 => b >> 1, _ => c != d && e || f }".into(),
             "x += 1; y -= 2; z *= 3; w /= 4; r %= 5; m &= 6; n |= 7; k ^= 8;".into(),
@@ -1515,7 +1527,8 @@ mod tests {
             "let emoji = \"🦀🚀🧠✨🔥\";".into(),
             "let cjk = \"日本語テスト 中文测试 한국어\";".into(),
             "let mixed_utf8 = \"café naïve résumé über façade\";".into(),
-            "I don't know if they're sure it's what we've said; I'm sure you'll see she'd agree.".into(),
+            "I don't know if they're sure it's what we've said; I'm sure you'll see she'd agree."
+                .into(),
             "DON'T WON'T THEY'RE WE'VE I'M YOU'LL SHE'D".into(),
             "0 1 12 123 1234 12345 123456 1234567 1234567890 0xDEADBEEF 0b1010_0101".into(),
             "Vec<HashMap<String, Option<Result<(u64, f32), &'static str>>>>".into(),
@@ -1679,7 +1692,13 @@ mod tests {
         );
         assert_eq!(indent4_toks, 1, "4-space indent must compress to 1 token");
         assert_eq!(indent8_toks, 1, "8-space indent must compress to 1 token");
-        assert!(rust_cpt >= 2.8, "Unseen Rust compression ratio too low: {rust_cpt:.2}");
-        assert!(eng_cpt >= 2.8, "Unseen English compression ratio too low: {eng_cpt:.2}");
+        assert!(
+            rust_cpt >= 2.8,
+            "Unseen Rust compression ratio too low: {rust_cpt:.2}"
+        );
+        assert!(
+            eng_cpt >= 2.8,
+            "Unseen English compression ratio too low: {eng_cpt:.2}"
+        );
     }
 }

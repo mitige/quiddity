@@ -125,7 +125,10 @@ pub fn prune_and_reflect(
                 let iid = semantic.commit_intention(ImplementationIntention {
                     id: 0,
                     trigger: trace.trigger_context.clone(),
-                    action_rule: format!("I stop {} and verify canonical value", trace.behavior_label),
+                    action_rule: format!(
+                        "I stop {} and verify canonical value",
+                        trace.behavior_label
+                    ),
                     statement: statement.clone(),
                     trigger_embedding: text_hash_256(&trace.trigger_context),
                     committed_at: now_ts,

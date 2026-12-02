@@ -1,7 +1,6 @@
 /// Exhaustive finite-difference gradient checker comparing every GPU kernel backward pass
 /// against central differences on an independent CPU f64 forward reference.
 /// Gate R01: CI fails if ANY kernel or parameter tensor has relative error > 1e-2.
-
 use anyhow::Result;
 use marrow_cuda::CudaEnv;
 use serde::{Deserialize, Serialize};
@@ -35,7 +34,9 @@ fn det_vec(len: usize, seed: u64, scale: f64) -> Vec<f64> {
     let mut s = seed.wrapping_add(0x9E3779B97F4A7C15);
     (0..len)
         .map(|_| {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let u = ((s >> 11) as f64) / ((1u64 << 53) as f64);
             (u * 2.0 - 1.0) * scale
         })
@@ -139,8 +140,12 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let fwd_err = max_abs_err(&env.stream.clone_dtoh(&y_d)?, &y_cpu);
         let dx_gpu = env.stream.clone_dtoh(&dx_d)?;
         let dw_gpu = env.stream.clone_dtoh(&dw_d)?;
-        let dx_fd = numeric_grad(&x, |xp| dot_f64(&cpu_ref::rmsnorm_fwd_cpu(xp, &w, n, d, eps), &dy));
-        let dw_fd = numeric_grad(&w, |wp| dot_f64(&cpu_ref::rmsnorm_fwd_cpu(&x, wp, n, d, eps), &dy));
+        let dx_fd = numeric_grad(&x, |xp| {
+            dot_f64(&cpu_ref::rmsnorm_fwd_cpu(xp, &w, n, d, eps), &dy)
+        });
+        let dw_fd = numeric_grad(&w, |wp| {
+            dot_f64(&cpu_ref::rmsnorm_fwd_cpu(&x, wp, n, d, eps), &dy)
+        });
         push_check(&mut results, "rmsnorm", "dx", fwd_err, &dx_gpu, &dx_fd);
         push_check(&mut results, "rmsnorm", "dw", fwd_err, &dw_gpu, &dw_fd);
     }
@@ -167,7 +172,17 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let mut dw_d = env.alloc_f32(d)?;
 
         bank.sandwich_res_rmsnorm_fwd(
-            env, &res_d, &br_d, &w_d, &mut z_d, &mut y_d, &mut r_d, n, d, scale as f32, eps as f32,
+            env,
+            &res_d,
+            &br_d,
+            &w_d,
+            &mut z_d,
+            &mut y_d,
+            &mut r_d,
+            n,
+            d,
+            scale as f32,
+            eps as f32,
         )?;
         bank.rmsnorm_bwd(env, &dy_d, &z_d, &w_d, &r_d, &mut dz_d, &mut dw_d, n, d)?;
         let mut dbr_d = env.alloc_f32(n * d)?;
@@ -180,17 +195,47 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let dbr_gpu = env.stream.clone_dtoh(&dbr_d)?;
         let dw_gpu = env.stream.clone_dtoh(&dw_d)?;
         let dres_fd = numeric_grad(&res, |rp| {
-            dot_f64(&cpu_ref::sandwich_res_rmsnorm_fwd_cpu(rp, &br, &w, n, d, scale, eps), &dy)
+            dot_f64(
+                &cpu_ref::sandwich_res_rmsnorm_fwd_cpu(rp, &br, &w, n, d, scale, eps),
+                &dy,
+            )
         });
         let dbr_fd = numeric_grad(&br, |bp| {
-            dot_f64(&cpu_ref::sandwich_res_rmsnorm_fwd_cpu(&res, bp, &w, n, d, scale, eps), &dy)
+            dot_f64(
+                &cpu_ref::sandwich_res_rmsnorm_fwd_cpu(&res, bp, &w, n, d, scale, eps),
+                &dy,
+            )
         });
         let dw_fd = numeric_grad(&w, |wp| {
-            dot_f64(&cpu_ref::sandwich_res_rmsnorm_fwd_cpu(&res, &br, wp, n, d, scale, eps), &dy)
+            dot_f64(
+                &cpu_ref::sandwich_res_rmsnorm_fwd_cpu(&res, &br, wp, n, d, scale, eps),
+                &dy,
+            )
         });
-        push_check(&mut results, "sandwich_rmsnorm", "d_residual", fwd_err, &dres_gpu, &dres_fd);
-        push_check(&mut results, "sandwich_rmsnorm", "d_branch", fwd_err, &dbr_gpu, &dbr_fd);
-        push_check(&mut results, "sandwich_rmsnorm", "dw", fwd_err, &dw_gpu, &dw_fd);
+        push_check(
+            &mut results,
+            "sandwich_rmsnorm",
+            "d_residual",
+            fwd_err,
+            &dres_gpu,
+            &dres_fd,
+        );
+        push_check(
+            &mut results,
+            "sandwich_rmsnorm",
+            "d_branch",
+            fwd_err,
+            &dbr_gpu,
+            &dbr_fd,
+        );
+        push_check(
+            &mut results,
+            "sandwich_rmsnorm",
+            "dw",
+            fwd_err,
+            &dw_gpu,
+            &dw_fd,
+        );
     }
 
     // 3. RoPE (GQA-aware)
@@ -212,7 +257,9 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
 
         let fwd_err = max_abs_err(&env.stream.clone_dtoh(&y_d)?, &y_cpu);
         let dx_gpu = env.stream.clone_dtoh(&dx_d)?;
-        let dx_fd = numeric_grad(&x, |xp| dot_f64(&cpu_ref::rope_fwd_cpu(xp, b, t, h, dh, theta), &dy));
+        let dx_fd = numeric_grad(&x, |xp| {
+            dot_f64(&cpu_ref::rope_fwd_cpu(xp, b, t, h, dh, theta), &dy)
+        });
         push_check(&mut results, "rope", "dx", fwd_err, &dx_gpu, &dx_fd);
     }
 
@@ -269,14 +316,54 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         )?;
         env.sync()?;
 
-        let label = if beta_dim == 1 { "write_gate_scalar" } else { "write_gate_vec" };
+        let label = if beta_dim == 1 {
+            "write_gate_scalar"
+        } else {
+            "write_gate_vec"
+        };
         let fwd_err = max_abs_err(&env.stream.clone_dtoh(&y_d)?, &y_cpu);
-        let dx0_fd = numeric_grad(&x0, |p| dot_f64(&cpu_ref::write_gate_fwd_cpu(p, &h1, &z, n, d, beta_dim), &dy));
-        let dh1_fd = numeric_grad(&h1, |p| dot_f64(&cpu_ref::write_gate_fwd_cpu(&x0, p, &z, n, d, beta_dim), &dy));
-        let dz_fd = numeric_grad(&z, |p| dot_f64(&cpu_ref::write_gate_fwd_cpu(&x0, &h1, p, n, d, beta_dim), &dy));
-        push_check(&mut results, label, "dx0", fwd_err, &env.stream.clone_dtoh(&dx0_d)?, &dx0_fd);
-        push_check(&mut results, label, "dh1", fwd_err, &env.stream.clone_dtoh(&dh1_d)?, &dh1_fd);
-        push_check(&mut results, label, "dz", fwd_err, &env.stream.clone_dtoh(&dz_d)?, &dz_fd);
+        let dx0_fd = numeric_grad(&x0, |p| {
+            dot_f64(
+                &cpu_ref::write_gate_fwd_cpu(p, &h1, &z, n, d, beta_dim),
+                &dy,
+            )
+        });
+        let dh1_fd = numeric_grad(&h1, |p| {
+            dot_f64(
+                &cpu_ref::write_gate_fwd_cpu(&x0, p, &z, n, d, beta_dim),
+                &dy,
+            )
+        });
+        let dz_fd = numeric_grad(&z, |p| {
+            dot_f64(
+                &cpu_ref::write_gate_fwd_cpu(&x0, &h1, p, n, d, beta_dim),
+                &dy,
+            )
+        });
+        push_check(
+            &mut results,
+            label,
+            "dx0",
+            fwd_err,
+            &env.stream.clone_dtoh(&dx0_d)?,
+            &dx0_fd,
+        );
+        push_check(
+            &mut results,
+            label,
+            "dh1",
+            fwd_err,
+            &env.stream.clone_dtoh(&dh1_d)?,
+            &dh1_fd,
+        );
+        push_check(
+            &mut results,
+            label,
+            "dz",
+            fwd_err,
+            &env.stream.clone_dtoh(&dz_d)?,
+            &dz_fd,
+        );
     }
 
     // 6. Read-Gate Blend (Inkling 2 Mini)
@@ -306,27 +393,113 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let mut dwa_d = env.alloc_f32(d)?;
         let mut dwb_d = env.alloc_f32(d)?;
 
-        bank.read_gate_blend_fwd(env, &x_d, &ma_d, &mb_d, &gate_d, &wa_d, &wb_d, &mut y_d, n, d)?;
+        bank.read_gate_blend_fwd(
+            env, &x_d, &ma_d, &mb_d, &gate_d, &wa_d, &wb_d, &mut y_d, n, d,
+        )?;
         bank.read_gate_blend_bwd(
-            env, &dy_d, &ma_d, &mb_d, &gate_d, &wa_d, &wb_d,
-            &mut dx_d, &mut dma_d, &mut dmb_d, &mut dgate_d, &mut dwa_d, &mut dwb_d,
-            n, d,
+            env,
+            &dy_d,
+            &ma_d,
+            &mb_d,
+            &gate_d,
+            &wa_d,
+            &wb_d,
+            &mut dx_d,
+            &mut dma_d,
+            &mut dmb_d,
+            &mut dgate_d,
+            &mut dwa_d,
+            &mut dwb_d,
+            n,
+            d,
         )?;
         env.sync()?;
 
         let fwd_err = max_abs_err(&env.stream.clone_dtoh(&y_d)?, &y_cpu);
-        let dx_fd = numeric_grad(&x, |p| dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(p, &ma, &mb, &gate, &wa, &wb, n, d), &dy));
-        let dma_fd = numeric_grad(&ma, |p| dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x, p, &mb, &gate, &wa, &wb, n, d), &dy));
-        let dmb_fd = numeric_grad(&mb, |p| dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x, &ma, p, &gate, &wa, &wb, n, d), &dy));
-        let dgate_fd = numeric_grad(&gate, |p| dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x, &ma, &mb, p, &wa, &wb, n, d), &dy));
-        let dwa_fd = numeric_grad(&wa, |p| dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x, &ma, &mb, &gate, p, &wb, n, d), &dy));
-        let dwb_fd = numeric_grad(&wb, |p| dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x, &ma, &mb, &gate, &wa, p, n, d), &dy));
-        push_check(&mut results, "read_gate_blend", "dx", fwd_err, &env.stream.clone_dtoh(&dx_d)?, &dx_fd);
-        push_check(&mut results, "read_gate_blend", "dma", fwd_err, &env.stream.clone_dtoh(&dma_d)?, &dma_fd);
-        push_check(&mut results, "read_gate_blend", "dmb", fwd_err, &env.stream.clone_dtoh(&dmb_d)?, &dmb_fd);
-        push_check(&mut results, "read_gate_blend", "dgate", fwd_err, &env.stream.clone_dtoh(&dgate_d)?, &dgate_fd);
-        push_check(&mut results, "read_gate_blend", "dwa", fwd_err, &env.stream.clone_dtoh(&dwa_d)?, &dwa_fd);
-        push_check(&mut results, "read_gate_blend", "dwb", fwd_err, &env.stream.clone_dtoh(&dwb_d)?, &dwb_fd);
+        let dx_fd = numeric_grad(&x, |p| {
+            dot_f64(
+                &cpu_ref::read_gate_blend_fwd_cpu(p, &ma, &mb, &gate, &wa, &wb, n, d),
+                &dy,
+            )
+        });
+        let dma_fd = numeric_grad(&ma, |p| {
+            dot_f64(
+                &cpu_ref::read_gate_blend_fwd_cpu(&x, p, &mb, &gate, &wa, &wb, n, d),
+                &dy,
+            )
+        });
+        let dmb_fd = numeric_grad(&mb, |p| {
+            dot_f64(
+                &cpu_ref::read_gate_blend_fwd_cpu(&x, &ma, p, &gate, &wa, &wb, n, d),
+                &dy,
+            )
+        });
+        let dgate_fd = numeric_grad(&gate, |p| {
+            dot_f64(
+                &cpu_ref::read_gate_blend_fwd_cpu(&x, &ma, &mb, p, &wa, &wb, n, d),
+                &dy,
+            )
+        });
+        let dwa_fd = numeric_grad(&wa, |p| {
+            dot_f64(
+                &cpu_ref::read_gate_blend_fwd_cpu(&x, &ma, &mb, &gate, p, &wb, n, d),
+                &dy,
+            )
+        });
+        let dwb_fd = numeric_grad(&wb, |p| {
+            dot_f64(
+                &cpu_ref::read_gate_blend_fwd_cpu(&x, &ma, &mb, &gate, &wa, p, n, d),
+                &dy,
+            )
+        });
+        push_check(
+            &mut results,
+            "read_gate_blend",
+            "dx",
+            fwd_err,
+            &env.stream.clone_dtoh(&dx_d)?,
+            &dx_fd,
+        );
+        push_check(
+            &mut results,
+            "read_gate_blend",
+            "dma",
+            fwd_err,
+            &env.stream.clone_dtoh(&dma_d)?,
+            &dma_fd,
+        );
+        push_check(
+            &mut results,
+            "read_gate_blend",
+            "dmb",
+            fwd_err,
+            &env.stream.clone_dtoh(&dmb_d)?,
+            &dmb_fd,
+        );
+        push_check(
+            &mut results,
+            "read_gate_blend",
+            "dgate",
+            fwd_err,
+            &env.stream.clone_dtoh(&dgate_d)?,
+            &dgate_fd,
+        );
+        push_check(
+            &mut results,
+            "read_gate_blend",
+            "dwa",
+            fwd_err,
+            &env.stream.clone_dtoh(&dwa_d)?,
+            &dwa_fd,
+        );
+        push_check(
+            &mut results,
+            "read_gate_blend",
+            "dwb",
+            fwd_err,
+            &env.stream.clone_dtoh(&dwb_d)?,
+            &dwb_fd,
+        );
     }
 
     // 7. Flash-Style Tiled Causal GQA Attention (tests T > TILE_N=32 so multi-tile streaming is exercised!)
@@ -352,11 +525,41 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let mut dv_d = env.alloc_f32(v.len())?;
 
         bank.flash_attn_fwd(
-            env, &q_d, &k_d, &v_d, &mut o_d, &mut lse_d, None, b, t, hq, hkv, dh, scale as f32, causal, 0,
+            env,
+            &q_d,
+            &k_d,
+            &v_d,
+            &mut o_d,
+            &mut lse_d,
+            None,
+            b,
+            t,
+            hq,
+            hkv,
+            dh,
+            scale as f32,
+            causal,
+            0,
         )?;
         bank.flash_attn_bwd(
-            env, &q_d, &k_d, &v_d, &o_d, &do_d, &lse_d, &mut d_scratch,
-            &mut dq_d, &mut dk_d, &mut dv_d, b, t, hq, hkv, dh, scale as f32, causal,
+            env,
+            &q_d,
+            &k_d,
+            &v_d,
+            &o_d,
+            &do_d,
+            &lse_d,
+            &mut d_scratch,
+            &mut dq_d,
+            &mut dk_d,
+            &mut dv_d,
+            b,
+            t,
+            hq,
+            hkv,
+            dh,
+            scale as f32,
+            causal,
         )?;
         env.sync()?;
 
@@ -373,9 +576,15 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         for idx in (0..q.len()).step_by(37) {
             let orig = qp[idx];
             qp[idx] = orig + FD_EPS;
-            let fp = dot_f64(&cpu_ref::attn_fwd_cpu(&qp, &k, &v, b, t, hq, hkv, dh, scale, causal), &do_);
+            let fp = dot_f64(
+                &cpu_ref::attn_fwd_cpu(&qp, &k, &v, b, t, hq, hkv, dh, scale, causal),
+                &do_,
+            );
             qp[idx] = orig - FD_EPS;
-            let fm = dot_f64(&cpu_ref::attn_fwd_cpu(&qp, &k, &v, b, t, hq, hkv, dh, scale, causal), &do_);
+            let fm = dot_f64(
+                &cpu_ref::attn_fwd_cpu(&qp, &k, &v, b, t, hq, hkv, dh, scale, causal),
+                &do_,
+            );
             qp[idx] = orig;
             dq_sub_gpu.push(dq_gpu[idx]);
             dq_sub_fd.push((fp - fm) / (2.0 * FD_EPS));
@@ -387,9 +596,15 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         for idx in (0..k.len()).step_by(19) {
             let orig = kp[idx];
             kp[idx] = orig + FD_EPS;
-            let fp = dot_f64(&cpu_ref::attn_fwd_cpu(&q, &kp, &v, b, t, hq, hkv, dh, scale, causal), &do_);
+            let fp = dot_f64(
+                &cpu_ref::attn_fwd_cpu(&q, &kp, &v, b, t, hq, hkv, dh, scale, causal),
+                &do_,
+            );
             kp[idx] = orig - FD_EPS;
-            let fm = dot_f64(&cpu_ref::attn_fwd_cpu(&q, &kp, &v, b, t, hq, hkv, dh, scale, causal), &do_);
+            let fm = dot_f64(
+                &cpu_ref::attn_fwd_cpu(&q, &kp, &v, b, t, hq, hkv, dh, scale, causal),
+                &do_,
+            );
             kp[idx] = orig;
             dk_sub_gpu.push(dk_gpu[idx]);
             dk_sub_fd.push((fp - fm) / (2.0 * FD_EPS));
@@ -401,25 +616,85 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         for idx in (0..v.len()).step_by(19) {
             let orig = vp[idx];
             vp[idx] = orig + FD_EPS;
-            let fp = dot_f64(&cpu_ref::attn_fwd_cpu(&q, &k, &vp, b, t, hq, hkv, dh, scale, causal), &do_);
+            let fp = dot_f64(
+                &cpu_ref::attn_fwd_cpu(&q, &k, &vp, b, t, hq, hkv, dh, scale, causal),
+                &do_,
+            );
             vp[idx] = orig - FD_EPS;
-            let fm = dot_f64(&cpu_ref::attn_fwd_cpu(&q, &k, &vp, b, t, hq, hkv, dh, scale, causal), &do_);
+            let fm = dot_f64(
+                &cpu_ref::attn_fwd_cpu(&q, &k, &vp, b, t, hq, hkv, dh, scale, causal),
+                &do_,
+            );
             vp[idx] = orig;
             dv_sub_gpu.push(dv_gpu[idx]);
             dv_sub_fd.push((fp - fm) / (2.0 * FD_EPS));
         }
 
-        push_check(&mut results, "flash_attn_gqa_causal", "dQ", fwd_err, &dq_sub_gpu, &dq_sub_fd);
-        push_check(&mut results, "flash_attn_gqa_causal", "dK", fwd_err, &dk_sub_gpu, &dk_sub_fd);
-        push_check(&mut results, "flash_attn_gqa_causal", "dV", fwd_err, &dv_sub_gpu, &dv_sub_fd);
+        push_check(
+            &mut results,
+            "flash_attn_gqa_causal",
+            "dQ",
+            fwd_err,
+            &dq_sub_gpu,
+            &dq_sub_fd,
+        );
+        push_check(
+            &mut results,
+            "flash_attn_gqa_causal",
+            "dK",
+            fwd_err,
+            &dk_sub_gpu,
+            &dk_sub_fd,
+        );
+        push_check(
+            &mut results,
+            "flash_attn_gqa_causal",
+            "dV",
+            fwd_err,
+            &dv_sub_gpu,
+            &dv_sub_fd,
+        );
 
         // 7b. Tensor-Core chunked-batch Causal GQA Attention (strict FP32 check)
         let mut o_tc = env.alloc_f32(q.len())?;
         let mut dq_tc = env.alloc_f32(q.len())?;
         let mut dk_tc = env.alloc_f32(k.len())?;
         let mut dv_tc = env.alloc_f32(v.len())?;
-        bank.tc_attn_fwd(env, &q_d, &k_d, &v_d, &mut o_tc, None, b, t, hq, hkv, dh, scale as f32, causal, 0, true)?;
-        bank.tc_attn_bwd(env, &q_d, &k_d, &v_d, &do_d, &mut dq_tc, &mut dk_tc, &mut dv_tc, b, t, hq, hkv, dh, scale as f32, causal, true)?;
+        bank.tc_attn_fwd(
+            env,
+            &q_d,
+            &k_d,
+            &v_d,
+            &mut o_tc,
+            None,
+            b,
+            t,
+            hq,
+            hkv,
+            dh,
+            scale as f32,
+            causal,
+            0,
+            true,
+        )?;
+        bank.tc_attn_bwd(
+            env,
+            &q_d,
+            &k_d,
+            &v_d,
+            &do_d,
+            &mut dq_tc,
+            &mut dk_tc,
+            &mut dv_tc,
+            b,
+            t,
+            hq,
+            hkv,
+            dh,
+            scale as f32,
+            causal,
+            true,
+        )?;
         env.sync()?;
         let tc_fwd_err = max_abs_err(&env.stream.clone_dtoh(&o_tc)?, &o_cpu);
         let dq_tc_h = env.stream.clone_dtoh(&dq_tc)?;
@@ -428,9 +703,30 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let dq_tc_sub: Vec<f32> = (0..q.len()).step_by(37).map(|i| dq_tc_h[i]).collect();
         let dk_tc_sub: Vec<f32> = (0..k.len()).step_by(19).map(|i| dk_tc_h[i]).collect();
         let dv_tc_sub: Vec<f32> = (0..v.len()).step_by(19).map(|i| dv_tc_h[i]).collect();
-        push_check(&mut results, "tc_attn_gqa_causal", "dQ", tc_fwd_err, &dq_tc_sub, &dq_sub_fd);
-        push_check(&mut results, "tc_attn_gqa_causal", "dK", tc_fwd_err, &dk_tc_sub, &dk_sub_fd);
-        push_check(&mut results, "tc_attn_gqa_causal", "dV", tc_fwd_err, &dv_tc_sub, &dv_sub_fd);
+        push_check(
+            &mut results,
+            "tc_attn_gqa_causal",
+            "dQ",
+            tc_fwd_err,
+            &dq_tc_sub,
+            &dq_sub_fd,
+        );
+        push_check(
+            &mut results,
+            "tc_attn_gqa_causal",
+            "dK",
+            tc_fwd_err,
+            &dk_tc_sub,
+            &dk_sub_fd,
+        );
+        push_check(
+            &mut results,
+            "tc_attn_gqa_causal",
+            "dV",
+            tc_fwd_err,
+            &dv_tc_sub,
+            &dv_sub_fd,
+        );
     }
 
     // 8. Chunked Cross-Entropy (including masked ignore_index = -1 row)
@@ -446,15 +742,33 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let mut losses_d = env.alloc_f32(c)?;
         let mut dlogits_d = env.alloc_f32(c * v)?;
 
-        bank.ce_chunk_fwd_bwd(env, &logits_d, &targets_d, &mut losses_d, &mut dlogits_d, c, v, grad_scale as f32)?;
+        bank.ce_chunk_fwd_bwd(
+            env,
+            &logits_d,
+            &targets_d,
+            &mut losses_d,
+            &mut dlogits_d,
+            c,
+            v,
+            grad_scale as f32,
+        )?;
         env.sync()?;
 
         let losses_gpu = env.stream.clone_dtoh(&losses_d)?;
         let loss_gpu: f64 = losses_gpu.iter().map(|&x| x as f64).sum::<f64>() * grad_scale;
         let fwd_err = (loss_gpu - loss_cpu).abs();
         let dlogits_gpu = env.stream.clone_dtoh(&dlogits_d)?;
-        let dlogits_fd = numeric_grad(&logits, |lp| cpu_ref::ce_loss_cpu(lp, &targets, c, v) * grad_scale);
-        push_check(&mut results, "ce_chunked", "dlogits", fwd_err, &dlogits_gpu, &dlogits_fd);
+        let dlogits_fd = numeric_grad(&logits, |lp| {
+            cpu_ref::ce_loss_cpu(lp, &targets, c, v) * grad_scale
+        });
+        push_check(
+            &mut results,
+            "ce_chunked",
+            "dlogits",
+            fwd_err,
+            &dlogits_gpu,
+            &dlogits_fd,
+        );
     }
 
     // 9. Per-Pass LoRA (r=16)
@@ -479,21 +793,83 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let mut db_d = env.alloc_f32(r * d_out)?;
 
         bank.lora_fwd_f32(
-            env, &x_d, &a_d, &b_d, &mut tmp_r, &mut y_d, n, d_in, r, d_out, scale as f32, false, true,
+            env,
+            &x_d,
+            &a_d,
+            &b_d,
+            &mut tmp_r,
+            &mut y_d,
+            n,
+            d_in,
+            r,
+            d_out,
+            scale as f32,
+            false,
+            true,
         )?;
         bank.lora_bwd_f32(
-            env, &dy_d, &x_d, &a_d, &b_d, &tmp_r, &mut dtmp_r,
-            &mut dx_d, &mut da_d, &mut db_d, n, d_in, r, d_out, scale as f32, true,
+            env,
+            &dy_d,
+            &x_d,
+            &a_d,
+            &b_d,
+            &tmp_r,
+            &mut dtmp_r,
+            &mut dx_d,
+            &mut da_d,
+            &mut db_d,
+            n,
+            d_in,
+            r,
+            d_out,
+            scale as f32,
+            true,
         )?;
         env.sync()?;
 
         let fwd_err = max_abs_err(&env.stream.clone_dtoh(&y_d)?, &y_cpu);
-        let dx_fd = numeric_grad(&x, |p| dot_f64(&cpu_ref::lora_fwd_cpu(p, &a, &b, n, d_in, r, d_out, scale), &dy));
-        let da_fd = numeric_grad(&a, |p| dot_f64(&cpu_ref::lora_fwd_cpu(&x, p, &b, n, d_in, r, d_out, scale), &dy));
-        let db_fd = numeric_grad(&b, |p| dot_f64(&cpu_ref::lora_fwd_cpu(&x, &a, p, n, d_in, r, d_out, scale), &dy));
-        push_check(&mut results, "lora_r16", "dx", fwd_err, &env.stream.clone_dtoh(&dx_d)?, &dx_fd);
-        push_check(&mut results, "lora_r16", "dA", fwd_err, &env.stream.clone_dtoh(&da_d)?, &da_fd);
-        push_check(&mut results, "lora_r16", "dB", fwd_err, &env.stream.clone_dtoh(&db_d)?, &db_fd);
+        let dx_fd = numeric_grad(&x, |p| {
+            dot_f64(
+                &cpu_ref::lora_fwd_cpu(p, &a, &b, n, d_in, r, d_out, scale),
+                &dy,
+            )
+        });
+        let da_fd = numeric_grad(&a, |p| {
+            dot_f64(
+                &cpu_ref::lora_fwd_cpu(&x, p, &b, n, d_in, r, d_out, scale),
+                &dy,
+            )
+        });
+        let db_fd = numeric_grad(&b, |p| {
+            dot_f64(
+                &cpu_ref::lora_fwd_cpu(&x, &a, p, n, d_in, r, d_out, scale),
+                &dy,
+            )
+        });
+        push_check(
+            &mut results,
+            "lora_r16",
+            "dx",
+            fwd_err,
+            &env.stream.clone_dtoh(&dx_d)?,
+            &dx_fd,
+        );
+        push_check(
+            &mut results,
+            "lora_r16",
+            "dA",
+            fwd_err,
+            &env.stream.clone_dtoh(&da_d)?,
+            &da_fd,
+        );
+        push_check(
+            &mut results,
+            "lora_r16",
+            "dB",
+            fwd_err,
+            &env.stream.clone_dtoh(&db_d)?,
+            &db_fd,
+        );
     }
 
     // 10. Embedding CSR deterministic fwd/bwd
@@ -517,8 +893,17 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         env.sync()?;
 
         let fwd_err = max_abs_err(&env.stream.clone_dtoh(&y_d)?, &y_cpu);
-        let dtable_fd = numeric_grad(&table, |p| dot_f64(&cpu_ref::embedding_fwd_cpu(p, &tokens, d, v), &dy));
-        push_check(&mut results, "embedding_csr", "dtable", fwd_err, &env.stream.clone_dtoh(&dtable_d)?, &dtable_fd);
+        let dtable_fd = numeric_grad(&table, |p| {
+            dot_f64(&cpu_ref::embedding_fwd_cpu(p, &tokens, d, v), &dy)
+        });
+        push_check(
+            &mut results,
+            "embedding_csr",
+            "dtable",
+            fwd_err,
+            &env.stream.clone_dtoh(&dtable_d)?,
+            &dtable_fd,
+        );
     }
 
     // 11. Fused AdamW vs CPU f64 reference
@@ -527,7 +912,10 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
         let mut p_cpu = det_vec(n, 1101, 1.0);
         let g_cpu = det_vec(n, 1102, 0.2);
         let mut m_cpu = det_vec(n, 1103, 0.05);
-        let mut v_cpu: Vec<f64> = det_vec(n, 1104, 0.05).into_iter().map(|x| x.abs() + 1e-4).collect();
+        let mut v_cpu: Vec<f64> = det_vec(n, 1104, 0.05)
+            .into_iter()
+            .map(|x| x.abs() + 1e-4)
+            .collect();
 
         let mut p_d = env.stream.clone_htod(&to_f32(&p_cpu))?;
         let g_d = env.stream.clone_htod(&to_f32(&g_cpu))?;
@@ -536,12 +924,10 @@ pub fn run_all_gradchecks(env: &CudaEnv, bank: &KernelBank) -> Result<GradCheckR
 
         for step in 1..=3 {
             cpu_ref::adamw_step_cpu(
-                &mut p_cpu, &g_cpu, &mut m_cpu, &mut v_cpu,
-                3e-4, 0.9, 0.95, 1e-8, 0.1, step, 0.85,
+                &mut p_cpu, &g_cpu, &mut m_cpu, &mut v_cpu, 3e-4, 0.9, 0.95, 1e-8, 0.1, step, 0.85,
             );
             bank.adamw_step(
-                env, &mut p_d, &g_d, &mut m_d, &mut v_d, n,
-                3e-4, 0.9, 0.95, 1e-8, 0.1, step, 0.85,
+                env, &mut p_d, &g_d, &mut m_d, &mut v_d, n, 3e-4, 0.9, 0.95, 1e-8, 0.1, step, 0.85,
             )?;
         }
         env.sync()?;
@@ -685,12 +1071,30 @@ mod tests {
             let mut dw_d = env.alloc_f32(d).unwrap();
 
             bank.sandwich_res_rmsnorm_fwd_bf16(
-                &env, &res_d, &br_d, &w_d, &mut z_d, &mut y_d, &mut r_d, n, d, scale as f32,
+                &env,
+                &res_d,
+                &br_d,
+                &w_d,
+                &mut z_d,
+                &mut y_d,
+                &mut r_d,
+                n,
+                d,
+                scale as f32,
                 eps as f32,
             )
             .unwrap();
             bank.sandwich_res_rmsnorm_bwd_bf16(
-                &env, &dy_d, &z_d, &w_d, &r_d, &mut dres_d, &mut dbr_d, &mut dw_d, n, d,
+                &env,
+                &dy_d,
+                &z_d,
+                &w_d,
+                &r_d,
+                &mut dres_d,
+                &mut dbr_d,
+                &mut dw_d,
+                n,
+                d,
                 scale as f32,
             )
             .unwrap();
@@ -701,13 +1105,22 @@ mod tests {
             let dbr_gpu = bf16_to_f32(&env.stream.clone_dtoh(&dbr_d).unwrap());
             let dw_gpu = env.stream.clone_dtoh(&dw_d).unwrap();
             let dres_fd = numeric_grad(&res_q, |rp| {
-                dot_f64(&cpu_ref::sandwich_res_rmsnorm_fwd_cpu(rp, &br_q, &w, n, d, scale, eps), &dy_q)
+                dot_f64(
+                    &cpu_ref::sandwich_res_rmsnorm_fwd_cpu(rp, &br_q, &w, n, d, scale, eps),
+                    &dy_q,
+                )
             });
             let dbr_fd = numeric_grad(&br_q, |bp| {
-                dot_f64(&cpu_ref::sandwich_res_rmsnorm_fwd_cpu(&res_q, bp, &w, n, d, scale, eps), &dy_q)
+                dot_f64(
+                    &cpu_ref::sandwich_res_rmsnorm_fwd_cpu(&res_q, bp, &w, n, d, scale, eps),
+                    &dy_q,
+                )
             });
             let dw_fd = numeric_grad(&w, |wp| {
-                dot_f64(&cpu_ref::sandwich_res_rmsnorm_fwd_cpu(&res_q, &br_q, wp, n, d, scale, eps), &dy_q)
+                dot_f64(
+                    &cpu_ref::sandwich_res_rmsnorm_fwd_cpu(&res_q, &br_q, wp, n, d, scale, eps),
+                    &dy_q,
+                )
             });
             let (_, dres_l2) = compare_grad(&dres_gpu, &dres_fd);
             let (_, dbr_l2) = compare_grad(&dbr_gpu, &dbr_fd);
@@ -727,7 +1140,10 @@ mod tests {
             let dy = det_vec(b * t * h * dh, 2302, 1.0);
             let y_cpu = cpu_ref::rope_fwd_offset_cpu(&x, b, t, h, dh, theta, pos_offset);
             let dx_fd = numeric_grad(&x, |xp| {
-                dot_f64(&cpu_ref::rope_fwd_offset_cpu(xp, b, t, h, dh, theta, pos_offset), &dy)
+                dot_f64(
+                    &cpu_ref::rope_fwd_offset_cpu(xp, b, t, h, dh, theta, pos_offset),
+                    &dy,
+                )
             });
 
             // FP32 offset
@@ -735,10 +1151,32 @@ mod tests {
             let dy_d = env.stream.clone_htod(&to_f32(&dy)).unwrap();
             let mut y_d = env.alloc_f32(x.len()).unwrap();
             let mut dx_d = env.alloc_f32(x.len()).unwrap();
-            bank.rope_f32_offset(&env, &x_d, &mut y_d, b, t, h, dh, theta as f32, pos_offset, false)
-                .unwrap();
-            bank.rope_f32_offset(&env, &dy_d, &mut dx_d, b, t, h, dh, theta as f32, pos_offset, true)
-                .unwrap();
+            bank.rope_f32_offset(
+                &env,
+                &x_d,
+                &mut y_d,
+                b,
+                t,
+                h,
+                dh,
+                theta as f32,
+                pos_offset,
+                false,
+            )
+            .unwrap();
+            bank.rope_f32_offset(
+                &env,
+                &dy_d,
+                &mut dx_d,
+                b,
+                t,
+                h,
+                dh,
+                theta as f32,
+                pos_offset,
+                true,
+            )
+            .unwrap();
             env.sync().unwrap();
             let f32_fwd_err = max_abs_err(&env.stream.clone_dtoh(&y_d).unwrap(), &y_cpu);
             let (_, f32_dx_l2) = compare_grad(&env.stream.clone_dtoh(&dx_d).unwrap(), &dx_fd);
@@ -751,20 +1189,47 @@ mod tests {
             let dy_q = bf16_to_f64(&dy_bf);
             let y_cpu_q = cpu_ref::rope_fwd_offset_cpu(&x_q, b, t, h, dh, theta, pos_offset);
             let dx_fd_q = numeric_grad(&x_q, |xp| {
-                dot_f64(&cpu_ref::rope_fwd_offset_cpu(xp, b, t, h, dh, theta, pos_offset), &dy_q)
+                dot_f64(
+                    &cpu_ref::rope_fwd_offset_cpu(xp, b, t, h, dh, theta, pos_offset),
+                    &dy_q,
+                )
             });
             let xb_d = env.stream.clone_htod(&x_bf).unwrap();
             let dyb_d = env.stream.clone_htod(&dy_bf).unwrap();
             let mut yb_d = env.alloc_bf16(x.len()).unwrap();
             let mut dxb_d = env.alloc_bf16(x.len()).unwrap();
-            bank.rope_bf16_offset(&env, &xb_d, &mut yb_d, b, t, h, dh, theta as f32, pos_offset, false)
-                .unwrap();
-            bank.rope_bf16_offset(&env, &dyb_d, &mut dxb_d, b, t, h, dh, theta as f32, pos_offset, true)
-                .unwrap();
+            bank.rope_bf16_offset(
+                &env,
+                &xb_d,
+                &mut yb_d,
+                b,
+                t,
+                h,
+                dh,
+                theta as f32,
+                pos_offset,
+                false,
+            )
+            .unwrap();
+            bank.rope_bf16_offset(
+                &env,
+                &dyb_d,
+                &mut dxb_d,
+                b,
+                t,
+                h,
+                dh,
+                theta as f32,
+                pos_offset,
+                true,
+            )
+            .unwrap();
             env.sync().unwrap();
             let bf_fwd_err = max_abs_err_bf16(&env.stream.clone_dtoh(&yb_d).unwrap(), &y_cpu_q);
-            let (_, bf_dx_l2) =
-                compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dxb_d).unwrap()), &dx_fd_q);
+            let (_, bf_dx_l2) = compare_grad(
+                &bf16_to_f32(&env.stream.clone_dtoh(&dxb_d).unwrap()),
+                &dx_fd_q,
+            );
             println!(
                 "[BF16 gradcheck] rope_offset (pos={pos_offset}): f32_err={f32_fwd_err:.3e} bf16_fwd={bf_fwd_err:.3e} bf16_dx_l2={bf_dx_l2:.3e}"
             );
@@ -792,10 +1257,16 @@ mod tests {
             env.sync().unwrap();
 
             let fwd_err = max_abs_err_bf16(&env.stream.clone_dtoh(&y_d).unwrap(), &y_cpu);
-            let du_fd = numeric_grad(&u_q, |up| dot_f64(&cpu_ref::swiglu_fwd_cpu(up, &v_q), &dy_q));
-            let dv_fd = numeric_grad(&v_q, |vp| dot_f64(&cpu_ref::swiglu_fwd_cpu(&u_q, vp), &dy_q));
-            let (_, du_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&du_d).unwrap()), &du_fd);
-            let (_, dv_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dv_d).unwrap()), &dv_fd);
+            let du_fd = numeric_grad(&u_q, |up| {
+                dot_f64(&cpu_ref::swiglu_fwd_cpu(up, &v_q), &dy_q)
+            });
+            let dv_fd = numeric_grad(&v_q, |vp| {
+                dot_f64(&cpu_ref::swiglu_fwd_cpu(&u_q, vp), &dy_q)
+            });
+            let (_, du_l2) =
+                compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&du_d).unwrap()), &du_fd);
+            let (_, dv_l2) =
+                compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dv_d).unwrap()), &dv_fd);
             println!(
                 "[BF16 gradcheck] swiglu_bf16: fwd_max_abs={fwd_err:.3e} du_l2={du_l2:.3e} dv_l2={dv_l2:.3e}"
             );
@@ -835,17 +1306,33 @@ mod tests {
 
             let fwd_err = max_abs_err_bf16(&env.stream.clone_dtoh(&y_d).unwrap(), &y_cpu);
             let dx0_fd = numeric_grad(&x0_q, |p| {
-                dot_f64(&cpu_ref::write_gate_fwd_cpu(p, &h1_q, &z_q, n, d, beta_dim), &dy_q)
+                dot_f64(
+                    &cpu_ref::write_gate_fwd_cpu(p, &h1_q, &z_q, n, d, beta_dim),
+                    &dy_q,
+                )
             });
             let dh1_fd = numeric_grad(&h1_q, |p| {
-                dot_f64(&cpu_ref::write_gate_fwd_cpu(&x0_q, p, &z_q, n, d, beta_dim), &dy_q)
+                dot_f64(
+                    &cpu_ref::write_gate_fwd_cpu(&x0_q, p, &z_q, n, d, beta_dim),
+                    &dy_q,
+                )
             });
             let dz_fd = numeric_grad(&z_q, |p| {
-                dot_f64(&cpu_ref::write_gate_fwd_cpu(&x0_q, &h1_q, p, n, d, beta_dim), &dy_q)
+                dot_f64(
+                    &cpu_ref::write_gate_fwd_cpu(&x0_q, &h1_q, p, n, d, beta_dim),
+                    &dy_q,
+                )
             });
-            let (_, dx0_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dx0_d).unwrap()), &dx0_fd);
-            let (_, dh1_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dh1_d).unwrap()), &dh1_fd);
-            let (_, dz_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dz_d).unwrap()), &dz_fd);
+            let (_, dx0_l2) = compare_grad(
+                &bf16_to_f32(&env.stream.clone_dtoh(&dx0_d).unwrap()),
+                &dx0_fd,
+            );
+            let (_, dh1_l2) = compare_grad(
+                &bf16_to_f32(&env.stream.clone_dtoh(&dh1_d).unwrap()),
+                &dh1_fd,
+            );
+            let (_, dz_l2) =
+                compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dz_d).unwrap()), &dz_fd);
             println!(
                 "[BF16 gradcheck] write_gate_bf16(bd={beta_dim}): fwd={fwd_err:.3e} dx0_l2={dx0_l2:.3e} dh1_l2={dh1_l2:.3e} dz_l2={dz_l2:.3e}"
             );
@@ -886,34 +1373,72 @@ mod tests {
             )
             .unwrap();
             bank.read_gate_blend_bwd_bf16(
-                &env, &dy_d, &ma_d, &mb_d, &gate_d, &wa_d, &wb_d, &mut dx_d, &mut dma_d, &mut dmb_d,
-                &mut dgate_d, &mut dwa_d, &mut dwb_d, n, d,
+                &env,
+                &dy_d,
+                &ma_d,
+                &mb_d,
+                &gate_d,
+                &wa_d,
+                &wb_d,
+                &mut dx_d,
+                &mut dma_d,
+                &mut dmb_d,
+                &mut dgate_d,
+                &mut dwa_d,
+                &mut dwb_d,
+                n,
+                d,
             )
             .unwrap();
             env.sync().unwrap();
 
             let fwd_err = max_abs_err_bf16(&env.stream.clone_dtoh(&y_d).unwrap(), &y_cpu);
             let dx_fd = numeric_grad(&x_q, |p| {
-                dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(p, &ma_q, &mb_q, &gate, &wa, &wb, n, d), &dy_q)
+                dot_f64(
+                    &cpu_ref::read_gate_blend_fwd_cpu(p, &ma_q, &mb_q, &gate, &wa, &wb, n, d),
+                    &dy_q,
+                )
             });
             let dma_fd = numeric_grad(&ma_q, |p| {
-                dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x_q, p, &mb_q, &gate, &wa, &wb, n, d), &dy_q)
+                dot_f64(
+                    &cpu_ref::read_gate_blend_fwd_cpu(&x_q, p, &mb_q, &gate, &wa, &wb, n, d),
+                    &dy_q,
+                )
             });
             let dmb_fd = numeric_grad(&mb_q, |p| {
-                dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x_q, &ma_q, p, &gate, &wa, &wb, n, d), &dy_q)
+                dot_f64(
+                    &cpu_ref::read_gate_blend_fwd_cpu(&x_q, &ma_q, p, &gate, &wa, &wb, n, d),
+                    &dy_q,
+                )
             });
             let dgate_fd = numeric_grad(&gate, |p| {
-                dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x_q, &ma_q, &mb_q, p, &wa, &wb, n, d), &dy_q)
+                dot_f64(
+                    &cpu_ref::read_gate_blend_fwd_cpu(&x_q, &ma_q, &mb_q, p, &wa, &wb, n, d),
+                    &dy_q,
+                )
             });
             let dwa_fd = numeric_grad(&wa, |p| {
-                dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x_q, &ma_q, &mb_q, &gate, p, &wb, n, d), &dy_q)
+                dot_f64(
+                    &cpu_ref::read_gate_blend_fwd_cpu(&x_q, &ma_q, &mb_q, &gate, p, &wb, n, d),
+                    &dy_q,
+                )
             });
             let dwb_fd = numeric_grad(&wb, |p| {
-                dot_f64(&cpu_ref::read_gate_blend_fwd_cpu(&x_q, &ma_q, &mb_q, &gate, &wa, p, n, d), &dy_q)
+                dot_f64(
+                    &cpu_ref::read_gate_blend_fwd_cpu(&x_q, &ma_q, &mb_q, &gate, &wa, p, n, d),
+                    &dy_q,
+                )
             });
-            let (_, dx_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dx_d).unwrap()), &dx_fd);
-            let (_, dma_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dma_d).unwrap()), &dma_fd);
-            let (_, dmb_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dmb_d).unwrap()), &dmb_fd);
+            let (_, dx_l2) =
+                compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dx_d).unwrap()), &dx_fd);
+            let (_, dma_l2) = compare_grad(
+                &bf16_to_f32(&env.stream.clone_dtoh(&dma_d).unwrap()),
+                &dma_fd,
+            );
+            let (_, dmb_l2) = compare_grad(
+                &bf16_to_f32(&env.stream.clone_dtoh(&dmb_d).unwrap()),
+                &dmb_fd,
+            );
             let (_, dg_l2) = compare_grad(&env.stream.clone_dtoh(&dgate_d).unwrap(), &dgate_fd);
             let (_, dwa_l2) = compare_grad(&env.stream.clone_dtoh(&dwa_d).unwrap(), &dwa_fd);
             let (_, dwb_l2) = compare_grad(&env.stream.clone_dtoh(&dwb_d).unwrap(), &dwb_fd);
@@ -960,9 +1485,7 @@ mod tests {
                 dot_f64(&cpu_ref::embedding_fwd_cpu(p, &tokens, d, v), &dy_q)
             });
             let (_, dt_l2) = compare_grad(&env.stream.clone_dtoh(&dtable_d).unwrap(), &dt_fd);
-            println!(
-                "[BF16 gradcheck] embedding_bf16: fwd={fwd_err:.3e} dtable_l2={dt_l2:.3e}"
-            );
+            println!("[BF16 gradcheck] embedding_bf16: fwd={fwd_err:.3e} dtable_l2={dt_l2:.3e}");
             assert!(fwd_err == 0.0 && dt_l2 < 1e-5);
         }
 
@@ -1039,8 +1562,20 @@ mod tests {
                     0.85,
                 );
                 bank.adamw_fused_bf16_shadow(
-                    &env, &mut p_d, &mut p_bf_d, &g_d, &mut m_d, &mut v_d, n, 3e-4, 0.9, 0.95,
-                    1e-8, 0.1, step, 0.85,
+                    &env,
+                    &mut p_d,
+                    &mut p_bf_d,
+                    &g_d,
+                    &mut m_d,
+                    &mut v_d,
+                    n,
+                    3e-4,
+                    0.9,
+                    0.95,
+                    1e-8,
+                    0.1,
+                    step,
+                    0.85,
                 )
                 .unwrap();
             }
@@ -1056,7 +1591,9 @@ mod tests {
                     "adamw shadow mismatch at {i}"
                 );
             }
-            println!("[BF16 gradcheck] adamw_fused_bf16_shadow: f32_err={err:.3e}, bf16_shadow=BIT-EXACT");
+            println!(
+                "[BF16 gradcheck] adamw_fused_bf16_shadow: f32_err={err:.3e}, bf16_shadow=BIT-EXACT"
+            );
             assert!(err < 1e-5);
         }
 
@@ -1087,20 +1624,62 @@ mod tests {
             let mut da_d = env.alloc_f32(d_in * r).unwrap();
             let mut db_d = env.alloc_f32(r * d_out).unwrap();
 
-            bank.lora_fwd_bf16(&env, &x_d, &a_d, &b_d, &mut tmp_r, &mut y_d, n, d_in, r, d_out, scale as f32, false)
-                .unwrap();
+            bank.lora_fwd_bf16(
+                &env,
+                &x_d,
+                &a_d,
+                &b_d,
+                &mut tmp_r,
+                &mut y_d,
+                n,
+                d_in,
+                r,
+                d_out,
+                scale as f32,
+                false,
+            )
+            .unwrap();
             bank.lora_bwd_bf16(
-                &env, &dy_d, &x_d, &a_d, &b_d, &tmp_r, &mut dtmp_r, &mut dx_d, &mut da_d, &mut db_d,
-                n, d_in, r, d_out, scale as f32,
+                &env,
+                &dy_d,
+                &x_d,
+                &a_d,
+                &b_d,
+                &tmp_r,
+                &mut dtmp_r,
+                &mut dx_d,
+                &mut da_d,
+                &mut db_d,
+                n,
+                d_in,
+                r,
+                d_out,
+                scale as f32,
             )
             .unwrap();
             env.sync().unwrap();
 
             let fwd_err = max_abs_err_bf16(&env.stream.clone_dtoh(&y_d).unwrap(), &y_cpu);
-            let dx_fd = numeric_grad(&x_q, |p| dot_f64(&cpu_ref::lora_fwd_cpu(p, &a_q, &b_q, n, d_in, r, d_out, scale), &dy_q));
-            let da_fd = numeric_grad(&a_q, |p| dot_f64(&cpu_ref::lora_fwd_cpu(&x_q, p, &b_q, n, d_in, r, d_out, scale), &dy_q));
-            let db_fd = numeric_grad(&b_q, |p| dot_f64(&cpu_ref::lora_fwd_cpu(&x_q, &a_q, p, n, d_in, r, d_out, scale), &dy_q));
-            let (_, dx_l2) = compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dx_d).unwrap()), &dx_fd);
+            let dx_fd = numeric_grad(&x_q, |p| {
+                dot_f64(
+                    &cpu_ref::lora_fwd_cpu(p, &a_q, &b_q, n, d_in, r, d_out, scale),
+                    &dy_q,
+                )
+            });
+            let da_fd = numeric_grad(&a_q, |p| {
+                dot_f64(
+                    &cpu_ref::lora_fwd_cpu(&x_q, p, &b_q, n, d_in, r, d_out, scale),
+                    &dy_q,
+                )
+            });
+            let db_fd = numeric_grad(&b_q, |p| {
+                dot_f64(
+                    &cpu_ref::lora_fwd_cpu(&x_q, &a_q, p, n, d_in, r, d_out, scale),
+                    &dy_q,
+                )
+            });
+            let (_, dx_l2) =
+                compare_grad(&bf16_to_f32(&env.stream.clone_dtoh(&dx_d).unwrap()), &dx_fd);
             let (_, da_l2) = compare_grad(&env.stream.clone_dtoh(&da_d).unwrap(), &da_fd);
             let (_, db_l2) = compare_grad(&env.stream.clone_dtoh(&db_d).unwrap(), &db_fd);
             println!(
@@ -1119,28 +1698,46 @@ mod tests {
             let src_bf_d = env.stream.clone_htod(&src_bf).unwrap();
             let mut last_f32_d = env.alloc_f32(b * d).unwrap();
             let mut last_bf_d = env.alloc_bf16(b * d).unwrap();
-            bank.slice_last_token_f32(&env, &src_f32_d, &mut last_f32_d, b, t, d).unwrap();
-            bank.slice_last_token_bf16(&env, &src_bf_d, &mut last_bf_d, b, t, d).unwrap();
+            bank.slice_last_token_f32(&env, &src_f32_d, &mut last_f32_d, b, t, d)
+                .unwrap();
+            bank.slice_last_token_bf16(&env, &src_bf_d, &mut last_bf_d, b, t, d)
+                .unwrap();
 
             let mut conv_bf = env.alloc_bf16(b * t * d).unwrap();
             let mut conv_f32 = env.alloc_f32(b * t * d).unwrap();
-            bank.f32_to_bf16_buf(&env, &src_f32_d, &mut conv_bf, b * t * d).unwrap();
-            bank.bf16_to_f32_buf(&env, &conv_bf, &mut conv_f32, b * t * d).unwrap();
-            bank.bf16_to_f32_accum(&env, &conv_bf, &mut conv_f32, b * t * d).unwrap();
+            bank.f32_to_bf16_buf(&env, &src_f32_d, &mut conv_bf, b * t * d)
+                .unwrap();
+            bank.bf16_to_f32_buf(&env, &conv_bf, &mut conv_f32, b * t * d)
+                .unwrap();
+            bank.bf16_to_f32_accum(&env, &conv_bf, &mut conv_f32, b * t * d)
+                .unwrap();
 
             let mut sum_bf = env.alloc_bf16(b * t * d).unwrap();
             let mut axpby_out = env.alloc_bf16(b * t * d).unwrap();
-            bank.add_bf16(&env, &src_bf_d, &conv_bf, &mut sum_bf, b * t * d).unwrap();
-            bank.axpby_bf16(&env, &src_bf_d, &conv_bf, &mut axpby_out, 0.5, 1.5, b * t * d).unwrap();
+            bank.add_bf16(&env, &src_bf_d, &conv_bf, &mut sum_bf, b * t * d)
+                .unwrap();
+            bank.axpby_bf16(
+                &env,
+                &src_bf_d,
+                &conv_bf,
+                &mut axpby_out,
+                0.5,
+                1.5,
+                b * t * d,
+            )
+            .unwrap();
 
             let mut row_dst = env.alloc_bf16(4 * d).unwrap();
-            bank.copy_f32_to_bf16_row(&env, &src_f32_d, &mut row_dst, 2, 1, d).unwrap();
+            bank.copy_f32_to_bf16_row(&env, &src_f32_d, &mut row_dst, 2, 1, d)
+                .unwrap();
 
             let bias_d = env.stream.clone_htod(&vec![0.75f32]).unwrap();
             let mut biased = env.stream.clone_htod(&src_bf[0..d]).unwrap();
-            bank.add_scalar_bias_bf16(&env, &mut biased, &bias_d, d).unwrap();
+            bank.add_scalar_bias_bf16(&env, &mut biased, &bias_d, d)
+                .unwrap();
             let mut scalar_sum = env.alloc_f32(1).unwrap();
-            bank.sum_add_scalar_bf16(&env, &biased, &mut scalar_sum, d).unwrap();
+            bank.sum_add_scalar_bf16(&env, &biased, &mut scalar_sum, d)
+                .unwrap();
 
             // KL div BF16 vs FP32
             let lp_bf = to_bf16(&det_vec(4 * 32, 3001, 1.0));
@@ -1153,8 +1750,10 @@ mod tests {
             let lq_f32_d = env.stream.clone_htod(&lq_f32).unwrap();
             let mut kl_bf_d = env.alloc_f32(4).unwrap();
             let mut kl_f32_d = env.alloc_f32(4).unwrap();
-            bank.kl_div_rows_bf16(&env, &lp_bf_d, &lq_bf_d, &mut kl_bf_d, 4, 32).unwrap();
-            bank.kl_div_rows(&env, &lp_f32_d, &lq_f32_d, &mut kl_f32_d, 4, 32).unwrap();
+            bank.kl_div_rows_bf16(&env, &lp_bf_d, &lq_bf_d, &mut kl_bf_d, 4, 32)
+                .unwrap();
+            bank.kl_div_rows(&env, &lp_f32_d, &lq_f32_d, &mut kl_f32_d, 4, 32)
+                .unwrap();
 
             env.sync().unwrap();
 
@@ -1164,7 +1763,10 @@ mod tests {
                 for di in 0..d {
                     let expected_idx = (bi * t + (t - 1)) * d + di;
                     assert_eq!(last_f32_h[bi * d + di], src_f32[expected_idx]);
-                    assert_eq!(last_bf_h[bi * d + di].to_bits(), src_bf[expected_idx].to_bits());
+                    assert_eq!(
+                        last_bf_h[bi * d + di].to_bits(),
+                        src_bf[expected_idx].to_bits()
+                    );
                 }
             }
             let conv_f32_h = env.stream.clone_dtoh(&conv_f32).unwrap();
@@ -1178,7 +1780,10 @@ mod tests {
             }
             let row_dst_h = env.stream.clone_dtoh(&row_dst).unwrap();
             for di in 0..d {
-                assert_eq!(row_dst_h[d + di].to_bits(), bf16::from_f32(src_f32[2 * d + di]).to_bits());
+                assert_eq!(
+                    row_dst_h[d + di].to_bits(),
+                    bf16::from_f32(src_f32[2 * d + di]).to_bits()
+                );
             }
             let biased_h = env.stream.clone_dtoh(&biased).unwrap();
             let expected_sum: f32 = biased_h.iter().map(|v| v.to_f32()).sum();
@@ -1231,13 +1836,44 @@ mod tests {
             let mut dv_d = env.alloc_bf16(v_bf.len()).unwrap();
 
             bank.flash_attn_bf16_fwd(
-                &env, &q_d, &k_d, &v_d, &mut o_d, &mut lse_d, None, b, t, hq, hkv, dh,
-                scale as f32, causal, pos_offset, 0,
+                &env,
+                &q_d,
+                &k_d,
+                &v_d,
+                &mut o_d,
+                &mut lse_d,
+                None,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale as f32,
+                causal,
+                pos_offset,
+                0,
             )
             .unwrap();
             bank.flash_attn_bf16_bwd(
-                &env, &q_d, &k_d, &v_d, &o_d, &do_d, &lse_d, &mut d_scratch, &mut dq_d, &mut dk_d,
-                &mut dv_d, b, t, hq, hkv, dh, scale as f32, causal, pos_offset,
+                &env,
+                &q_d,
+                &k_d,
+                &v_d,
+                &o_d,
+                &do_d,
+                &lse_d,
+                &mut d_scratch,
+                &mut dq_d,
+                &mut dk_d,
+                &mut dv_d,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale as f32,
+                causal,
+                pos_offset,
             )
             .unwrap();
             env.sync().unwrap();
@@ -1273,13 +1909,44 @@ mod tests {
                 let mut dv2 = env.alloc_bf16(v_bf.len()).unwrap();
                 let prefix_len = 16usize;
                 bank.flash_attn_bf16_fwd(
-                    &env, &q_d, &k_d, &v_d, &mut o2, &mut lse2, Some(&mut pm_bf), b, t, hq, hkv, dh,
-                    scale as f32, causal, pos_offset, prefix_len,
+                    &env,
+                    &q_d,
+                    &k_d,
+                    &v_d,
+                    &mut o2,
+                    &mut lse2,
+                    Some(&mut pm_bf),
+                    b,
+                    t,
+                    hq,
+                    hkv,
+                    dh,
+                    scale as f32,
+                    causal,
+                    pos_offset,
+                    prefix_len,
                 )
                 .unwrap();
                 bank.flash_attn_bf16_bwd(
-                    &env, &q_d, &k_d, &v_d, &o2, &do_d, &lse2, &mut d_scratch, &mut dq2, &mut dk2,
-                    &mut dv2, b, t, hq, hkv, dh, scale as f32, causal, pos_offset,
+                    &env,
+                    &q_d,
+                    &k_d,
+                    &v_d,
+                    &o2,
+                    &do_d,
+                    &lse2,
+                    &mut d_scratch,
+                    &mut dq2,
+                    &mut dk2,
+                    &mut dv2,
+                    b,
+                    t,
+                    hq,
+                    hkv,
+                    dh,
+                    scale as f32,
+                    causal,
+                    pos_offset,
                 )
                 .unwrap();
                 env.sync().unwrap();
@@ -1296,15 +1963,35 @@ mod tests {
                 let mut lse_f32_d = env.alloc_f32(b * hq * t).unwrap();
                 let mut pm_f32 = env.alloc_f32(b * hq * t).unwrap();
                 bank.flash_attn_fwd(
-                    &env, &q_f32_d, &k_f32_d, &v_f32_d, &mut o_f32_d, &mut lse_f32_d, Some(&mut pm_f32),
-                    b, t, hq, hkv, dh, scale as f32, causal, prefix_len,
-                ).unwrap();
+                    &env,
+                    &q_f32_d,
+                    &k_f32_d,
+                    &v_f32_d,
+                    &mut o_f32_d,
+                    &mut lse_f32_d,
+                    Some(&mut pm_f32),
+                    b,
+                    t,
+                    hq,
+                    hkv,
+                    dh,
+                    scale as f32,
+                    causal,
+                    prefix_len,
+                )
+                .unwrap();
                 env.sync().unwrap();
                 let pm_bf_h = env.stream.clone_dtoh(&pm_bf).unwrap();
                 let pm_f32_h = env.stream.clone_dtoh(&pm_f32).unwrap();
-                let pm_err = pm_bf_h.iter().zip(pm_f32_h.iter()).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+                let pm_err = pm_bf_h
+                    .iter()
+                    .zip(pm_f32_h.iter())
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0f32, f32::max);
                 assert!(pm_err < 1e-4, "prefix_attn_mass err={pm_err}");
-                println!("[FlashAttn2 BF16 TC Dh=64] Bit-exact determinism + prefix_attn_mass (err={pm_err:.3e}) VERIFIED");
+                println!(
+                    "[FlashAttn2 BF16 TC Dh=64] Bit-exact determinism + prefix_attn_mass (err={pm_err:.3e}) VERIFIED"
+                );
             }
         }
 
@@ -1321,7 +2008,14 @@ mod tests {
                 &bf16_to_f64(&k_bf),
                 &bf16_to_f64(&v_bf),
                 &bf16_to_f64(&do_bf),
-                b, t, hq, hkv, dh, scale, true, 0,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale,
+                true,
+                0,
             );
 
             let q_d = env.stream.clone_htod(&q_bf).unwrap();
@@ -1336,13 +2030,44 @@ mod tests {
             let mut dv_d = env.alloc_bf16(v_bf.len()).unwrap();
 
             bank.flash_attn_bf16_fwd(
-                &env, &q_d, &k_d, &v_d, &mut o_d, &mut lse_d, None, b, t, hq, hkv, dh,
-                scale as f32, true, 0, 0,
+                &env,
+                &q_d,
+                &k_d,
+                &v_d,
+                &mut o_d,
+                &mut lse_d,
+                None,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale as f32,
+                true,
+                0,
+                0,
             )
             .unwrap();
             bank.flash_attn_bf16_bwd(
-                &env, &q_d, &k_d, &v_d, &o_d, &do_d, &lse_d, &mut d_scratch, &mut dq_d, &mut dk_d,
-                &mut dv_d, b, t, hq, hkv, dh, scale as f32, true, 0,
+                &env,
+                &q_d,
+                &k_d,
+                &v_d,
+                &o_d,
+                &do_d,
+                &lse_d,
+                &mut d_scratch,
+                &mut dq_d,
+                &mut dk_d,
+                &mut dv_d,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale as f32,
+                true,
+                0,
             )
             .unwrap();
             env.sync().unwrap();
@@ -1374,7 +2099,15 @@ mod tests {
                 &bf16_to_f64(&q_bf),
                 &bf16_to_f64(&k_bf),
                 &bf16_to_f64(&v_bf),
-                b, t_total, t_total, hq, hkv, dh, scale as f64, true, 0,
+                b,
+                t_total,
+                t_total,
+                hq,
+                hkv,
+                dh,
+                scale as f64,
+                true,
+                0,
             );
 
             // Reference: full-sequence flash_attn_bf16_fwd
@@ -1384,8 +2117,22 @@ mod tests {
             let mut o_full_d = env.alloc_bf16(q_bf.len()).unwrap();
             let mut lse_d = env.alloc_f32(b * hq * t_total).unwrap();
             bank.flash_attn_bf16_fwd(
-                &env, &q_d, &k_d, &v_d, &mut o_full_d, &mut lse_d, None, b, t_total, hq, hkv, dh,
-                scale, true, 0, 0,
+                &env,
+                &q_d,
+                &k_d,
+                &v_d,
+                &mut o_full_d,
+                &mut lse_d,
+                None,
+                b,
+                t_total,
+                hq,
+                hkv,
+                dh,
+                scale,
+                true,
+                0,
+                0,
             )
             .unwrap();
             env.sync().unwrap();
@@ -1408,11 +2155,27 @@ mod tests {
             let mut v_cache = env.alloc_bf16(b * hkv * max_t * dh).unwrap();
             let mut o_stream = vec![bf16::from_f32(0.0); q_bf.len()];
 
-            let chunks = [(0usize, 64usize), (64, 28), (92, 1), (93, 1), (94, 1), (95, 1)];
+            let chunks = [
+                (0usize, 64usize),
+                (64, 28),
+                (92, 1),
+                (93, 1),
+                (94, 1),
+                (95, 1),
+            ];
             for &(pos_off, tc) in &chunks {
-                let q_c = env.stream.clone_htod(&slice_time(&q_bf, hq, pos_off, tc)).unwrap();
-                let k_c = env.stream.clone_htod(&slice_time(&k_bf, hkv, pos_off, tc)).unwrap();
-                let v_c = env.stream.clone_htod(&slice_time(&v_bf, hkv, pos_off, tc)).unwrap();
+                let q_c = env
+                    .stream
+                    .clone_htod(&slice_time(&q_bf, hq, pos_off, tc))
+                    .unwrap();
+                let k_c = env
+                    .stream
+                    .clone_htod(&slice_time(&k_bf, hkv, pos_off, tc))
+                    .unwrap();
+                let v_c = env
+                    .stream
+                    .clone_htod(&slice_time(&v_bf, hkv, pos_off, tc))
+                    .unwrap();
                 bank.kv_cache_append_bf16(&env, &k_c, &mut k_cache, b, tc, hkv, max_t, dh, pos_off)
                     .unwrap();
                 bank.kv_cache_append_bf16(&env, &v_c, &mut v_cache, b, tc, hkv, max_t, dh, pos_off)
@@ -1449,7 +2212,10 @@ mod tests {
 
             // Also verify single-token decode across small kv_len=1..12 (tests partial-warp merge!)
             for pos in 0..12 {
-                let q_c = env.stream.clone_htod(&slice_time(&q_bf, hq, pos, 1)).unwrap();
+                let q_c = env
+                    .stream
+                    .clone_htod(&slice_time(&q_bf, hq, pos, 1))
+                    .unwrap();
                 let mut o_c = env.alloc_bf16(b * hq * dh).unwrap();
                 bank.flash_decode_bf16_fwd(
                     &env, &q_c, &k_cache, &v_cache, &mut o_c, b, 1, hq, hkv, max_t, dh, pos, scale,
@@ -1505,8 +2271,25 @@ mod tests {
             )
             .unwrap();
             bank.flash_attn_bf16_bwd(
-                &env, &q_bf, &k_bf, &v_bf, &o_bf, &do_bf, &lse, &mut d_scratch, &mut dq_bf,
-                &mut dk_bf, &mut dv_bf, b, t, hq, hkv, dh, scale, true, 0,
+                &env,
+                &q_bf,
+                &k_bf,
+                &v_bf,
+                &o_bf,
+                &do_bf,
+                &lse,
+                &mut d_scratch,
+                &mut dq_bf,
+                &mut dk_bf,
+                &mut dv_bf,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale,
+                true,
+                0,
             )
             .unwrap();
         }
@@ -1528,8 +2311,25 @@ mod tests {
         let t1 = Instant::now();
         for _ in 0..iters {
             bank.flash_attn_bf16_bwd(
-                &env, &q_bf, &k_bf, &v_bf, &o_bf, &do_bf, &lse, &mut d_scratch, &mut dq_bf,
-                &mut dk_bf, &mut dv_bf, b, t, hq, hkv, dh, scale, true, 0,
+                &env,
+                &q_bf,
+                &k_bf,
+                &v_bf,
+                &o_bf,
+                &do_bf,
+                &lse,
+                &mut d_scratch,
+                &mut dq_bf,
+                &mut dk_bf,
+                &mut dv_bf,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale,
+                true,
+                0,
             )
             .unwrap();
         }
@@ -1547,22 +2347,66 @@ mod tests {
         let mut dv_f32 = env.alloc_f32(b * t * hkv * dh).unwrap();
 
         for _ in 0..2 {
-            bank.tc_attn_fwd(&env, &q_f32, &k_f32, &v_f32, &mut o_f32, None, b, t, hq, hkv, dh, scale, true, 0, false).unwrap();
-            bank.tc_attn_bwd(&env, &q_f32, &k_f32, &v_f32, &do_f32, &mut dq_f32, &mut dk_f32, &mut dv_f32, b, t, hq, hkv, dh, scale, true, false).unwrap();
+            bank.tc_attn_fwd(
+                &env, &q_f32, &k_f32, &v_f32, &mut o_f32, None, b, t, hq, hkv, dh, scale, true, 0,
+                false,
+            )
+            .unwrap();
+            bank.tc_attn_bwd(
+                &env,
+                &q_f32,
+                &k_f32,
+                &v_f32,
+                &do_f32,
+                &mut dq_f32,
+                &mut dk_f32,
+                &mut dv_f32,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale,
+                true,
+                false,
+            )
+            .unwrap();
         }
         env.sync().unwrap();
 
         let tc_iters = 10usize;
         let t2 = Instant::now();
         for _ in 0..tc_iters {
-            bank.tc_attn_fwd(&env, &q_f32, &k_f32, &v_f32, &mut o_f32, None, b, t, hq, hkv, dh, scale, true, 0, false).unwrap();
+            bank.tc_attn_fwd(
+                &env, &q_f32, &k_f32, &v_f32, &mut o_f32, None, b, t, hq, hkv, dh, scale, true, 0,
+                false,
+            )
+            .unwrap();
         }
         env.sync().unwrap();
         let tc_fwd_ms = t2.elapsed().as_secs_f64() * 1e3 / tc_iters as f64;
 
         let t3 = Instant::now();
         for _ in 0..tc_iters {
-            bank.tc_attn_bwd(&env, &q_f32, &k_f32, &v_f32, &do_f32, &mut dq_f32, &mut dk_f32, &mut dv_f32, b, t, hq, hkv, dh, scale, true, false).unwrap();
+            bank.tc_attn_bwd(
+                &env,
+                &q_f32,
+                &k_f32,
+                &v_f32,
+                &do_f32,
+                &mut dq_f32,
+                &mut dk_f32,
+                &mut dv_f32,
+                b,
+                t,
+                hq,
+                hkv,
+                dh,
+                scale,
+                true,
+                false,
+            )
+            .unwrap();
         }
         env.sync().unwrap();
         let tc_bwd_ms = t3.elapsed().as_secs_f64() * 1e3 / tc_iters as f64;
@@ -1573,13 +2417,45 @@ mod tests {
         let q_dec = env.alloc_bf16(b * 1 * hq * dh).unwrap();
         let mut o_dec = env.alloc_bf16(b * 1 * hq * dh).unwrap();
         for _ in 0..10 {
-            bank.flash_decode_bf16_fwd(&env, &q_dec, &k_cache, &v_cache, &mut o_dec, b, 1, hq, hkv, t, dh, t - 1, scale, true).unwrap();
+            bank.flash_decode_bf16_fwd(
+                &env,
+                &q_dec,
+                &k_cache,
+                &v_cache,
+                &mut o_dec,
+                b,
+                1,
+                hq,
+                hkv,
+                t,
+                dh,
+                t - 1,
+                scale,
+                true,
+            )
+            .unwrap();
         }
         env.sync().unwrap();
         let dec_iters = 200usize;
         let t4 = Instant::now();
         for _ in 0..dec_iters {
-            bank.flash_decode_bf16_fwd(&env, &q_dec, &k_cache, &v_cache, &mut o_dec, b, 1, hq, hkv, t, dh, t - 1, scale, true).unwrap();
+            bank.flash_decode_bf16_fwd(
+                &env,
+                &q_dec,
+                &k_cache,
+                &v_cache,
+                &mut o_dec,
+                b,
+                1,
+                hq,
+                hkv,
+                t,
+                dh,
+                t - 1,
+                scale,
+                true,
+            )
+            .unwrap();
         }
         env.sync().unwrap();
         let dec_us = t4.elapsed().as_secs_f64() * 1e6 / dec_iters as f64;

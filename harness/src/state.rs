@@ -595,7 +595,9 @@ impl AppState {
     }
 
     pub fn active_session(&self) -> Option<&Session> {
-        self.sessions.iter().find(|s| s.id == self.active_session_id)
+        self.sessions
+            .iter()
+            .find(|s| s.id == self.active_session_id)
     }
 
     pub fn active_session_mut(&mut self) -> Option<&mut Session> {
@@ -808,7 +810,11 @@ impl AppState {
         if let Some(sess) = self.active_session_mut()
             && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
         {
-            let cur = msg.retrieve_expanded.get(&ret_idx).copied().unwrap_or(false);
+            let cur = msg
+                .retrieve_expanded
+                .get(&ret_idx)
+                .copied()
+                .unwrap_or(false);
             msg.retrieve_expanded.insert(ret_idx, !cur);
         }
     }
@@ -821,7 +827,11 @@ impl AppState {
             let Some(sess) = self.active_session_mut() else {
                 return;
             };
-            while sess.messages.last().is_some_and(|m| m.role == Role::Assistant) {
+            while sess
+                .messages
+                .last()
+                .is_some_and(|m| m.role == Role::Assistant)
+            {
                 sess.messages.pop();
             }
             sess.messages.pop().map(|m| m.raw)
@@ -1181,7 +1191,10 @@ Runs in `O(log n)` time and `O(1)` stack space with no heap allocation.";
     let older = Session {
         id: 2,
         title: "three mislabeled fruit boxes".to_string(),
-        messages: vec![Message::user(20, "Three boxes are labeled Apples, Oranges, and Mixed...".to_string())],
+        messages: vec![Message::user(
+            20,
+            "Three boxes are labeled Apples, Oranges, and Mixed...".to_string(),
+        )],
     };
     s.sessions = vec![session, older];
     s.active_session_id = 1;

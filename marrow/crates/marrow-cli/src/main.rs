@@ -29,7 +29,10 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 #[derive(Parser)]
-#[command(name = "marrow", about = "quiddity / marrow — Full-CUDA-Rust developmental intelligence")]
+#[command(
+    name = "marrow",
+    about = "quiddity / marrow — Full-CUDA-Rust developmental intelligence"
+)]
 struct Cli {
     #[command(subcommand)]
     cmd: Command,
@@ -326,25 +329,33 @@ fn run_smoke(size: usize, iters: usize) -> Result<()> {
     let mut c_f32 = env.alloc_f32(elems)?;
 
     for _ in 0..3 {
-        env.gemm_f32_strict(false, false, size, size, size, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32)?;
+        env.gemm_f32_strict(
+            false, false, size, size, size, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32,
+        )?;
     }
     env.sync()?;
     let t0 = Instant::now();
     for _ in 0..iters {
-        env.gemm_f32_strict(false, false, size, size, size, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32)?;
+        env.gemm_f32_strict(
+            false, false, size, size, size, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32,
+        )?;
     }
     env.sync()?;
     let fp32_s = t0.elapsed().as_secs_f64();
     let fp32_strict_tflops = (flops_per_gemm * iters as f64) / (fp32_s * 1e12);
 
     for _ in 0..3 {
-        env.gemm_lt_tf32(false, false, size, size, size, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32)?;
+        env.gemm_lt_tf32(
+            false, false, size, size, size, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32,
+        )?;
     }
     env.sync()?;
     let c_run1 = env.stream.clone_dtoh(&c_f32)?;
     let t1 = Instant::now();
     for _ in 0..iters {
-        env.gemm_lt_tf32(false, false, size, size, size, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32)?;
+        env.gemm_lt_tf32(
+            false, false, size, size, size, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32,
+        )?;
     }
     env.sync()?;
     let tf32_s = t1.elapsed().as_secs_f64();
@@ -366,12 +377,34 @@ fn run_smoke(size: usize, iters: usize) -> Result<()> {
     let b_bf16 = env.stream.clone_htod(&b_bf16_host)?;
     let mut c_bf16 = env.alloc_bf16(elems)?;
     for _ in 0..3 {
-        env.gemm_lt_bf16(false, false, size, size, size, 1.0, &a_bf16, &b_bf16, 0.0, &mut c_bf16)?;
+        env.gemm_lt_bf16(
+            false,
+            false,
+            size,
+            size,
+            size,
+            1.0,
+            &a_bf16,
+            &b_bf16,
+            0.0,
+            &mut c_bf16,
+        )?;
     }
     env.sync()?;
     let t2 = Instant::now();
     for _ in 0..iters {
-        env.gemm_lt_bf16(false, false, size, size, size, 1.0, &a_bf16, &b_bf16, 0.0, &mut c_bf16)?;
+        env.gemm_lt_bf16(
+            false,
+            false,
+            size,
+            size,
+            size,
+            1.0,
+            &a_bf16,
+            &b_bf16,
+            0.0,
+            &mut c_bf16,
+        )?;
     }
     env.sync()?;
     let bf16_s = t2.elapsed().as_secs_f64();
@@ -469,7 +502,13 @@ struct BenchReport {
     last_loss: f64,
 }
 
-fn run_bench(batch: usize, seq_len: usize, k_passes: usize, iters: usize, m_core: bool) -> Result<()> {
+fn run_bench(
+    batch: usize,
+    seq_len: usize,
+    k_passes: usize,
+    iters: usize,
+    m_core: bool,
+) -> Result<()> {
     let env = CudaEnv::new(0)?;
     let bank = KernelBank::new(&env)?;
     let vram_baseline_mib = env
@@ -491,7 +530,9 @@ fn run_bench(batch: usize, seq_len: usize, k_passes: usize, iters: usize, m_core
 
     let n = batch * seq_len;
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(1234);
-    let tokens: Vec<i32> = (0..n).map(|_| rng.gen_range(16..(cfg.vocab_size as i32))).collect();
+    let tokens: Vec<i32> = (0..n)
+        .map(|_| rng.gen_range(16..(cfg.vocab_size as i32)))
+        .collect();
     let targets: Vec<i32> = (0..n).map(|i| tokens[(i + 1) % n]).collect();
 
     // Micro-profile 1 layer's GEMMs vs FlashAttention vs Elementwise at (batch, seq_len)
@@ -515,21 +556,32 @@ fn run_bench(batch: usize, seq_len: usize, k_passes: usize, iters: usize, m_core
         let mut ff_buf = env.alloc_f32(n * d_ff)?;
         let attn_scale = 1.0f32 / (dh as f32).sqrt();
         // Warmup
-        bank.tc_attn_fwd(&env, &q, &k, &v, &mut o, None, batch, seq_len, hq, hkv, dh, attn_scale, true, 0, false)?;
-        bank.tc_attn_bwd(&env, &q, &k, &v, &q, &mut dq, &mut dk, &mut dv, batch, seq_len, hq, hkv, dh, attn_scale, true, false)?;
+        bank.tc_attn_fwd(
+            &env, &q, &k, &v, &mut o, None, batch, seq_len, hq, hkv, dh, attn_scale, true, 0, false,
+        )?;
+        bank.tc_attn_bwd(
+            &env, &q, &k, &v, &q, &mut dq, &mut dk, &mut dv, batch, seq_len, hq, hkv, dh,
+            attn_scale, true, false,
+        )?;
         env.gemm_f32_tf32(false, false, n, d_ff, d, 1.0, &q, &w_up, 0.0, &mut ff_buf)?;
         env.sync()?;
 
         let ta = Instant::now();
         for _ in 0..10 {
-            bank.tc_attn_fwd(&env, &q, &k, &v, &mut o, None, batch, seq_len, hq, hkv, dh, attn_scale, true, 0, false)?;
+            bank.tc_attn_fwd(
+                &env, &q, &k, &v, &mut o, None, batch, seq_len, hq, hkv, dh, attn_scale, true, 0,
+                false,
+            )?;
         }
         env.sync()?;
         let attn_fwd_ms = ta.elapsed().as_secs_f64() * 100.0;
 
         let tb = Instant::now();
         for _ in 0..10 {
-            bank.tc_attn_bwd(&env, &q, &k, &v, &q, &mut dq, &mut dk, &mut dv, batch, seq_len, hq, hkv, dh, attn_scale, true, false)?;
+            bank.tc_attn_bwd(
+                &env, &q, &k, &v, &q, &mut dq, &mut dk, &mut dv, batch, seq_len, hq, hkv, dh,
+                attn_scale, true, false,
+            )?;
         }
         env.sync()?;
         let attn_bwd_ms = tb.elapsed().as_secs_f64() * 100.0;
@@ -548,7 +600,9 @@ fn run_bench(batch: usize, seq_len: usize, k_passes: usize, iters: usize, m_core
 
     // Warmup 1 step
     model.zero_grads(&env)?;
-    let first = model.forward_backward_lm(&env, &bank, &tokens, &targets, batch, seq_len, k_passes, k_passes, 1.0, 0)?;
+    let first = model.forward_backward_lm(
+        &env, &bank, &tokens, &targets, batch, seq_len, k_passes, k_passes, 1.0, 0,
+    )?;
     model.adamw_step(&env, &bank, 3e-4, 0.1, 1.0)?;
     env.sync()?;
     span.sample_vram();
@@ -558,7 +612,9 @@ fn run_bench(batch: usize, seq_len: usize, k_passes: usize, iters: usize, m_core
     let t0 = Instant::now();
     for _ in 0..iters {
         model.zero_grads(&env)?;
-        let m = model.forward_backward_lm(&env, &bank, &tokens, &targets, batch, seq_len, k_passes, k_passes, 1.0, 0)?;
+        let m = model.forward_backward_lm(
+            &env, &bank, &tokens, &targets, batch, seq_len, k_passes, k_passes, 1.0, 0,
+        )?;
         model.adamw_step(&env, &bank, 3e-4, 0.1, 1.0)?;
         last_loss = m.loss;
         span.sample_vram();
@@ -578,7 +634,14 @@ fn run_bench(batch: usize, seq_len: usize, k_passes: usize, iters: usize, m_core
         elapsed_s,
         format!(
             "bench {} N={} B={} T={} K={} tok/s={:.1} eff_TFLOPS={:.2} MFU_TF32={:.1}%",
-            cfg.name, num_params, batch, seq_len, k_passes, tok_per_s, effective_tflops, mfu_vs_tf32_peak_pct
+            cfg.name,
+            num_params,
+            batch,
+            seq_len,
+            k_passes,
+            tok_per_s,
+            effective_tflops,
+            mfu_vs_tf32_peak_pct
         ),
     );
     ProvenanceLedger::new(ProvenanceLedger::default_path()).append(&entry)?;
@@ -617,13 +680,42 @@ fn run_bench(batch: usize, seq_len: usize, k_passes: usize, iters: usize, m_core
 /// Deterministic TinyStories-style grounded scene+story generator (zero web scrape) for R03 trainer sanity.
 fn generate_grounded_stories(count: usize, seed: u64) -> Vec<String> {
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
-    let names = ["Lily", "Tom", "Mia", "Ben", "Nora", "Sam", "Ava", "Leo", "Ella", "Max", "Zoe", "Owen"];
-    let friends = ["Mom", "Dad", "Grandma", "the puppy", "the kitten", "the little bird", "her brother", "his friend"];
-    let rooms = ["kitchen", "garden", "bedroom", "sunroom", "hallway", "workshop", "porch", "library"];
-    let colors = ["red", "blue", "green", "yellow", "wooden", "shiny", "soft", "painted", "striped", "tiny"];
-    let objects = ["ball", "cup", "box", "block", "drum", "book", "kite", "spoon", "lantern", "wagon", "bell", "marble"];
-    let containers = ["basket", "shelf", "table", "crate", "chest", "rug", "bench", "drawer"];
-    let actions = ["picked up", "rolled", "carried", "opened", "stacked", "cleaned", "painted", "fixed"];
+    let names = [
+        "Lily", "Tom", "Mia", "Ben", "Nora", "Sam", "Ava", "Leo", "Ella", "Max", "Zoe", "Owen",
+    ];
+    let friends = [
+        "Mom",
+        "Dad",
+        "Grandma",
+        "the puppy",
+        "the kitten",
+        "the little bird",
+        "her brother",
+        "his friend",
+    ];
+    let rooms = [
+        "kitchen", "garden", "bedroom", "sunroom", "hallway", "workshop", "porch", "library",
+    ];
+    let colors = [
+        "red", "blue", "green", "yellow", "wooden", "shiny", "soft", "painted", "striped", "tiny",
+    ];
+    let objects = [
+        "ball", "cup", "box", "block", "drum", "book", "kite", "spoon", "lantern", "wagon", "bell",
+        "marble",
+    ];
+    let containers = [
+        "basket", "shelf", "table", "crate", "chest", "rug", "bench", "drawer",
+    ];
+    let actions = [
+        "picked up",
+        "rolled",
+        "carried",
+        "opened",
+        "stacked",
+        "cleaned",
+        "painted",
+        "fixed",
+    ];
     let feelings = ["happy", "proud", "curious", "calm", "excited", "surprised"];
     let lessons = [
         "Sharing made the game much better.",
@@ -762,7 +854,8 @@ fn run_sanity(steps: usize, batch: usize, seq_len: usize) -> Result<()> {
         for bi in 0..batch {
             let off = rng.gen_range(0..max_off);
             inp[bi * seq_len..(bi + 1) * seq_len].copy_from_slice(&train_ids[off..off + seq_len]);
-            tgt[bi * seq_len..(bi + 1) * seq_len].copy_from_slice(&train_ids[off + 1..off + 1 + seq_len]);
+            tgt[bi * seq_len..(bi + 1) * seq_len]
+                .copy_from_slice(&train_ids[off + 1..off + 1 + seq_len]);
         }
         let k = k_sampler.sample_k().min(6);
         let lr = if step < 15 {
@@ -772,7 +865,8 @@ fn run_sanity(steps: usize, batch: usize, seq_len: usize) -> Result<()> {
             3e-4 * (0.1 + 0.9 * 0.5 * (1.0 + (std::f32::consts::PI * prog).cos()))
         };
         model.zero_grads(&env)?;
-        let _fm = model.forward_backward_lm(&env, &bank, &inp, &tgt, batch, seq_len, k, 4, 1.0, 0)?;
+        let _fm =
+            model.forward_backward_lm(&env, &bank, &inp, &tgt, batch, seq_len, k, 4, 1.0, 0)?;
         model.adamw_step(&env, &bank, lr, 0.1, 1.0)?;
         tokens_seen += batch * seq_len;
         if step % 20 == 0 {
@@ -798,9 +892,13 @@ fn run_sanity(steps: usize, batch: usize, seq_len: usize) -> Result<()> {
     let ckpt_roundtrip_bit_exact = (reloaded_bpc - final_val_bpc).abs() == 0.0;
 
     // Tamper test: flip 1 byte in a copy and assert load_ckpt refuses!
-    let tamper_dir = PathBuf::from("/home/yes/last day on earth/results/checkpoints/r03_tamper_test");
+    let tamper_dir =
+        PathBuf::from("/home/yes/last day on earth/results/checkpoints/r03_tamper_test");
     std::fs::create_dir_all(&tamper_dir)?;
-    std::fs::copy(ckpt_dir.join("manifest.json"), tamper_dir.join("manifest.json"))?;
+    std::fs::copy(
+        ckpt_dir.join("manifest.json"),
+        tamper_dir.join("manifest.json"),
+    )?;
     let mut raw = std::fs::read(ckpt_dir.join("wmuu-haec.safetensors"))?;
     if let Some(last) = raw.last_mut() {
         *last ^= 0x01;
@@ -847,11 +945,24 @@ fn main() -> Result<()> {
     match cli.cmd {
         Command::Smoke { size, iters } => run_smoke(size, iters),
         Command::Gradcheck => run_gradcheck(),
-        Command::Bench { batch, seq_len, k_passes, iters, m_core } => {
-            run_bench(batch, seq_len, k_passes, iters, m_core)
-        }
-        Command::Sanity { steps, batch, seq_len } => run_sanity(steps, batch, seq_len),
-        Command::Ablate { add_steps, cogs_steps, modulus, quick_diag } => {
+        Command::Bench {
+            batch,
+            seq_len,
+            k_passes,
+            iters,
+            m_core,
+        } => run_bench(batch, seq_len, k_passes, iters, m_core),
+        Command::Sanity {
+            steps,
+            batch,
+            seq_len,
+        } => run_sanity(steps, batch, seq_len),
+        Command::Ablate {
+            add_steps,
+            cogs_steps,
+            modulus,
+            quick_diag,
+        } => {
             let report = ablate::run_r04_ablation(add_steps, cogs_steps, modulus, quick_diag)?;
             let out_path = if quick_diag {
                 "/home/yes/last day on earth/results/r04_diag.json"
@@ -875,8 +986,14 @@ fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
-        Command::Childhood { steps, n_seeds, start_seed } => {
-            let seeds: Vec<u64> = (0..n_seeds.clamp(1, 5)).map(|i| start_seed + i as u64).collect();
+        Command::Childhood {
+            steps,
+            n_seeds,
+            start_seed,
+        } => {
+            let seeds: Vec<u64> = (0..n_seeds.clamp(1, 5))
+                .map(|i| start_seed + i as u64)
+                .collect();
             let rep = stage2_childhood::run_stage2_childhood(&seeds, steps)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
@@ -889,7 +1006,8 @@ fn main() -> Result<()> {
         }
         Command::Adolescence { steps, n_seeds } => {
             let all = [4001, 4002, 4003, 4004, 4005];
-            let rep = stage4_adolescence::run_stage4_adolescence(&all[..n_seeds.clamp(1, 5)], steps)?;
+            let rep =
+                stage4_adolescence::run_stage4_adolescence(&all[..n_seeds.clamp(1, 5)], steps)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }

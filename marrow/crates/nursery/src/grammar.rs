@@ -304,106 +304,778 @@ pub fn word_to_number(w: &str) -> Option<u32> {
 /// Exactly 20 constructions (~20.8%) are marked `structural_holdout: true`.
 pub const CONSTRUCTIONS: &[ConstructionSpec] = &[
     // Stage 0 — Birth / Holophrases (8)
-    ConstructionSpec { id: ConstructionId(0), name: "s0_noun_holo", stage: Stage::Birth, family: "holophrase", structural_holdout: false, template_hint: "<noun>" },
-    ConstructionSpec { id: ConstructionId(1), name: "s0_color_holo", stage: Stage::Birth, family: "holophrase", structural_holdout: false, template_hint: "<color>" },
-    ConstructionSpec { id: ConstructionId(2), name: "s0_action_holo", stage: Stage::Birth, family: "holophrase", structural_holdout: false, template_hint: "<verb>" },
-    ConstructionSpec { id: ConstructionId(3), name: "s0_room_holo", stage: Stage::Birth, family: "holophrase", structural_holdout: false, template_hint: "<room>" },
-    ConstructionSpec { id: ConstructionId(4), name: "s0_look_exclaim", stage: Stage::Birth, family: "holophrase", structural_holdout: false, template_hint: "look!" },
-    ConstructionSpec { id: ConstructionId(5), name: "s0_neg_holo", stage: Stage::Birth, family: "holophrase", structural_holdout: false, template_hint: "no" },
-    ConstructionSpec { id: ConstructionId(6), name: "s0_more_holo", stage: Stage::Birth, family: "holophrase", structural_holdout: false, template_hint: "more" },
-    ConstructionSpec { id: ConstructionId(7), name: "s0_gone_holo", stage: Stage::Birth, family: "holophrase", structural_holdout: false, template_hint: "gone" },
+    ConstructionSpec {
+        id: ConstructionId(0),
+        name: "s0_noun_holo",
+        stage: Stage::Birth,
+        family: "holophrase",
+        structural_holdout: false,
+        template_hint: "<noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(1),
+        name: "s0_color_holo",
+        stage: Stage::Birth,
+        family: "holophrase",
+        structural_holdout: false,
+        template_hint: "<color>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(2),
+        name: "s0_action_holo",
+        stage: Stage::Birth,
+        family: "holophrase",
+        structural_holdout: false,
+        template_hint: "<verb>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(3),
+        name: "s0_room_holo",
+        stage: Stage::Birth,
+        family: "holophrase",
+        structural_holdout: false,
+        template_hint: "<room>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(4),
+        name: "s0_look_exclaim",
+        stage: Stage::Birth,
+        family: "holophrase",
+        structural_holdout: false,
+        template_hint: "look!",
+    },
+    ConstructionSpec {
+        id: ConstructionId(5),
+        name: "s0_neg_holo",
+        stage: Stage::Birth,
+        family: "holophrase",
+        structural_holdout: false,
+        template_hint: "no",
+    },
+    ConstructionSpec {
+        id: ConstructionId(6),
+        name: "s0_more_holo",
+        stage: Stage::Birth,
+        family: "holophrase",
+        structural_holdout: false,
+        template_hint: "more",
+    },
+    ConstructionSpec {
+        id: ConstructionId(7),
+        name: "s0_gone_holo",
+        stage: Stage::Birth,
+        family: "holophrase",
+        structural_holdout: false,
+        template_hint: "gone",
+    },
     // Stage 1 — Infancy / Two-word pivot & cross-situational naming (14)
-    ConstructionSpec { id: ConstructionId(8), name: "s1_color_noun", stage: Stage::Infancy, family: "two_word_mod", structural_holdout: false, template_hint: "<color> <noun>" },
-    ConstructionSpec { id: ConstructionId(9), name: "s1_size_noun", stage: Stage::Infancy, family: "two_word_mod", structural_holdout: false, template_hint: "<size> <noun>" },
-    ConstructionSpec { id: ConstructionId(10), name: "s1_shape_noun", stage: Stage::Infancy, family: "two_word_mod", structural_holdout: false, template_hint: "<shape> <noun>" },
-    ConstructionSpec { id: ConstructionId(11), name: "s1_material_noun", stage: Stage::Infancy, family: "two_word_mod", structural_holdout: false, template_hint: "<material> <noun>" },
-    ConstructionSpec { id: ConstructionId(12), name: "s1_verb_noun", stage: Stage::Infancy, family: "two_word_act", structural_holdout: false, template_hint: "<verb> <noun>" },
-    ConstructionSpec { id: ConstructionId(13), name: "s1_agent_verb", stage: Stage::Infancy, family: "two_word_act", structural_holdout: false, template_hint: "<agent> <verb>s" },
-    ConstructionSpec { id: ConstructionId(14), name: "s1_see_noun", stage: Stage::Infancy, family: "pivot", structural_holdout: false, template_hint: "see <noun>" },
-    ConstructionSpec { id: ConstructionId(15), name: "s1_more_noun", stage: Stage::Infancy, family: "pivot", structural_holdout: false, template_hint: "more <noun>" },
-    ConstructionSpec { id: ConstructionId(16), name: "s1_noun_gone", stage: Stage::Infancy, family: "pivot", structural_holdout: false, template_hint: "<noun> gone" },
-    ConstructionSpec { id: ConstructionId(17), name: "s1_no_noun", stage: Stage::Infancy, family: "pivot", structural_holdout: false, template_hint: "no <noun>" },
-    ConstructionSpec { id: ConstructionId(18), name: "s1_noun_here", stage: Stage::Infancy, family: "deictic", structural_holdout: false, template_hint: "<noun> here" },
-    ConstructionSpec { id: ConstructionId(19), name: "s1_noun_there", stage: Stage::Infancy, family: "deictic", structural_holdout: false, template_hint: "<noun> there" },
-    ConstructionSpec { id: ConstructionId(20), name: "s1_count_noun", stage: Stage::Infancy, family: "quantity", structural_holdout: false, template_hint: "<number> <noun>" },
-    ConstructionSpec { id: ConstructionId(21), name: "s1_noun_state", stage: Stage::Infancy, family: "state", structural_holdout: false, template_hint: "<noun> <open|closed>" },
+    ConstructionSpec {
+        id: ConstructionId(8),
+        name: "s1_color_noun",
+        stage: Stage::Infancy,
+        family: "two_word_mod",
+        structural_holdout: false,
+        template_hint: "<color> <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(9),
+        name: "s1_size_noun",
+        stage: Stage::Infancy,
+        family: "two_word_mod",
+        structural_holdout: false,
+        template_hint: "<size> <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(10),
+        name: "s1_shape_noun",
+        stage: Stage::Infancy,
+        family: "two_word_mod",
+        structural_holdout: false,
+        template_hint: "<shape> <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(11),
+        name: "s1_material_noun",
+        stage: Stage::Infancy,
+        family: "two_word_mod",
+        structural_holdout: false,
+        template_hint: "<material> <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(12),
+        name: "s1_verb_noun",
+        stage: Stage::Infancy,
+        family: "two_word_act",
+        structural_holdout: false,
+        template_hint: "<verb> <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(13),
+        name: "s1_agent_verb",
+        stage: Stage::Infancy,
+        family: "two_word_act",
+        structural_holdout: false,
+        template_hint: "<agent> <verb>s",
+    },
+    ConstructionSpec {
+        id: ConstructionId(14),
+        name: "s1_see_noun",
+        stage: Stage::Infancy,
+        family: "pivot",
+        structural_holdout: false,
+        template_hint: "see <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(15),
+        name: "s1_more_noun",
+        stage: Stage::Infancy,
+        family: "pivot",
+        structural_holdout: false,
+        template_hint: "more <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(16),
+        name: "s1_noun_gone",
+        stage: Stage::Infancy,
+        family: "pivot",
+        structural_holdout: false,
+        template_hint: "<noun> gone",
+    },
+    ConstructionSpec {
+        id: ConstructionId(17),
+        name: "s1_no_noun",
+        stage: Stage::Infancy,
+        family: "pivot",
+        structural_holdout: false,
+        template_hint: "no <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(18),
+        name: "s1_noun_here",
+        stage: Stage::Infancy,
+        family: "deictic",
+        structural_holdout: false,
+        template_hint: "<noun> here",
+    },
+    ConstructionSpec {
+        id: ConstructionId(19),
+        name: "s1_noun_there",
+        stage: Stage::Infancy,
+        family: "deictic",
+        structural_holdout: false,
+        template_hint: "<noun> there",
+    },
+    ConstructionSpec {
+        id: ConstructionId(20),
+        name: "s1_count_noun",
+        stage: Stage::Infancy,
+        family: "quantity",
+        structural_holdout: false,
+        template_hint: "<number> <noun>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(21),
+        name: "s1_noun_state",
+        stage: Stage::Infancy,
+        family: "state",
+        structural_holdout: false,
+        template_hint: "<noun> <open|closed>",
+    },
     // Stage 2 — Childhood / Item-based constructions (22)
-    ConstructionSpec { id: ConstructionId(22), name: "s2_ostension_this", stage: Stage::Childhood, family: "ostension", structural_holdout: false, template_hint: "this is the <NP>" },
-    ConstructionSpec { id: ConstructionId(23), name: "s2_ostension_here", stage: Stage::Childhood, family: "ostension", structural_holdout: false, template_hint: "here is the <NP>" },
-    ConstructionSpec { id: ConstructionId(24), name: "s2_locative_in", stage: Stage::Childhood, family: "locative", structural_holdout: false, template_hint: "the <NP> is in the <NP2>" },
-    ConstructionSpec { id: ConstructionId(25), name: "s2_locative_on", stage: Stage::Childhood, family: "locative", structural_holdout: false, template_hint: "the <NP> is on the <NP2>" },
-    ConstructionSpec { id: ConstructionId(26), name: "s2_locative_beside", stage: Stage::Childhood, family: "locative", structural_holdout: false, template_hint: "the <NP> is beside the <NP2>" },
-    ConstructionSpec { id: ConstructionId(27), name: "s2_locative_under", stage: Stage::Childhood, family: "locative", structural_holdout: false, template_hint: "the <NP> is under the <NP2>" },
-    ConstructionSpec { id: ConstructionId(28), name: "s2_imp_push", stage: Stage::Childhood, family: "imperative", structural_holdout: false, template_hint: "push the <NP>" },
-    ConstructionSpec { id: ConstructionId(29), name: "s2_imp_take", stage: Stage::Childhood, family: "imperative", structural_holdout: false, template_hint: "take the <NP>" },
-    ConstructionSpec { id: ConstructionId(30), name: "s2_imp_open", stage: Stage::Childhood, family: "imperative", structural_holdout: false, template_hint: "open the <NP>" },
-    ConstructionSpec { id: ConstructionId(31), name: "s2_imp_close", stage: Stage::Childhood, family: "imperative", structural_holdout: false, template_hint: "close the <NP>" },
-    ConstructionSpec { id: ConstructionId(32), name: "s2_put_in", stage: Stage::Childhood, family: "caused_motion", structural_holdout: false, template_hint: "put the <NP> in the <NP2>" },
-    ConstructionSpec { id: ConstructionId(33), name: "s2_put_on", stage: Stage::Childhood, family: "caused_motion", structural_holdout: false, template_hint: "put the <NP> on the <NP2>" },
-    ConstructionSpec { id: ConstructionId(34), name: "s2_imp_give_to", stage: Stage::Childhood, family: "dative", structural_holdout: false, template_hint: "give the <NP> to the <agent>" },
-    ConstructionSpec { id: ConstructionId(35), name: "s2_imp_give_do", stage: Stage::Childhood, family: "dative", structural_holdout: true, template_hint: "give the <agent> the <NP>" },
-    ConstructionSpec { id: ConstructionId(36), name: "s2_go_room", stage: Stage::Childhood, family: "motion", structural_holdout: false, template_hint: "go to the <room>" },
-    ConstructionSpec { id: ConstructionId(37), name: "s2_causal_because", stage: Stage::Childhood, family: "causal", structural_holdout: false, template_hint: "the <NP> is <state> because the <agent> <verbed> the <NP2>" },
-    ConstructionSpec { id: ConstructionId(38), name: "s2_comparative_size", stage: Stage::Childhood, family: "comparative", structural_holdout: false, template_hint: "the <NP> is bigger than the <NP2>" },
-    ConstructionSpec { id: ConstructionId(39), name: "s2_comparative_weight", stage: Stage::Childhood, family: "comparative", structural_holdout: true, template_hint: "the <NP> is heavier than the <NP2>" },
-    ConstructionSpec { id: ConstructionId(40), name: "s2_possession", stage: Stage::Childhood, family: "possession", structural_holdout: false, template_hint: "the <agent> has the <NP>" },
-    ConstructionSpec { id: ConstructionId(41), name: "s2_neg_state", stage: Stage::Childhood, family: "negation", structural_holdout: false, template_hint: "the <NP> is not <state>" },
-    ConstructionSpec { id: ConstructionId(42), name: "s2_wh_where", stage: Stage::Childhood, family: "question", structural_holdout: false, template_hint: "where is the <NP>?" },
-    ConstructionSpec { id: ConstructionId(43), name: "s2_wh_what_in", stage: Stage::Childhood, family: "question", structural_holdout: false, template_hint: "what is in the <NP>?" },
+    ConstructionSpec {
+        id: ConstructionId(22),
+        name: "s2_ostension_this",
+        stage: Stage::Childhood,
+        family: "ostension",
+        structural_holdout: false,
+        template_hint: "this is the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(23),
+        name: "s2_ostension_here",
+        stage: Stage::Childhood,
+        family: "ostension",
+        structural_holdout: false,
+        template_hint: "here is the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(24),
+        name: "s2_locative_in",
+        stage: Stage::Childhood,
+        family: "locative",
+        structural_holdout: false,
+        template_hint: "the <NP> is in the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(25),
+        name: "s2_locative_on",
+        stage: Stage::Childhood,
+        family: "locative",
+        structural_holdout: false,
+        template_hint: "the <NP> is on the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(26),
+        name: "s2_locative_beside",
+        stage: Stage::Childhood,
+        family: "locative",
+        structural_holdout: false,
+        template_hint: "the <NP> is beside the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(27),
+        name: "s2_locative_under",
+        stage: Stage::Childhood,
+        family: "locative",
+        structural_holdout: false,
+        template_hint: "the <NP> is under the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(28),
+        name: "s2_imp_push",
+        stage: Stage::Childhood,
+        family: "imperative",
+        structural_holdout: false,
+        template_hint: "push the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(29),
+        name: "s2_imp_take",
+        stage: Stage::Childhood,
+        family: "imperative",
+        structural_holdout: false,
+        template_hint: "take the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(30),
+        name: "s2_imp_open",
+        stage: Stage::Childhood,
+        family: "imperative",
+        structural_holdout: false,
+        template_hint: "open the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(31),
+        name: "s2_imp_close",
+        stage: Stage::Childhood,
+        family: "imperative",
+        structural_holdout: false,
+        template_hint: "close the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(32),
+        name: "s2_put_in",
+        stage: Stage::Childhood,
+        family: "caused_motion",
+        structural_holdout: false,
+        template_hint: "put the <NP> in the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(33),
+        name: "s2_put_on",
+        stage: Stage::Childhood,
+        family: "caused_motion",
+        structural_holdout: false,
+        template_hint: "put the <NP> on the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(34),
+        name: "s2_imp_give_to",
+        stage: Stage::Childhood,
+        family: "dative",
+        structural_holdout: false,
+        template_hint: "give the <NP> to the <agent>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(35),
+        name: "s2_imp_give_do",
+        stage: Stage::Childhood,
+        family: "dative",
+        structural_holdout: true,
+        template_hint: "give the <agent> the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(36),
+        name: "s2_go_room",
+        stage: Stage::Childhood,
+        family: "motion",
+        structural_holdout: false,
+        template_hint: "go to the <room>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(37),
+        name: "s2_causal_because",
+        stage: Stage::Childhood,
+        family: "causal",
+        structural_holdout: false,
+        template_hint: "the <NP> is <state> because the <agent> <verbed> the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(38),
+        name: "s2_comparative_size",
+        stage: Stage::Childhood,
+        family: "comparative",
+        structural_holdout: false,
+        template_hint: "the <NP> is bigger than the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(39),
+        name: "s2_comparative_weight",
+        stage: Stage::Childhood,
+        family: "comparative",
+        structural_holdout: true,
+        template_hint: "the <NP> is heavier than the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(40),
+        name: "s2_possession",
+        stage: Stage::Childhood,
+        family: "possession",
+        structural_holdout: false,
+        template_hint: "the <agent> has the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(41),
+        name: "s2_neg_state",
+        stage: Stage::Childhood,
+        family: "negation",
+        structural_holdout: false,
+        template_hint: "the <NP> is not <state>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(42),
+        name: "s2_wh_where",
+        stage: Stage::Childhood,
+        family: "question",
+        structural_holdout: false,
+        template_hint: "where is the <NP>?",
+    },
+    ConstructionSpec {
+        id: ConstructionId(43),
+        name: "s2_wh_what_in",
+        stage: Stage::Childhood,
+        family: "question",
+        structural_holdout: false,
+        template_hint: "what is in the <NP>?",
+    },
     // Stage 3 — School age / Compositional syntax, quantifiers, pragmatics, machines (28)
-    ConstructionSpec { id: ConstructionId(44), name: "s3_active_trans", stage: Stage::SchoolAge, family: "voice", structural_holdout: false, template_hint: "the <agent> <verbed> the <NP>" },
-    ConstructionSpec { id: ConstructionId(45), name: "s3_passive_trans", stage: Stage::SchoolAge, family: "voice", structural_holdout: true, template_hint: "the <NP> was <verbed> by the <agent>" },
-    ConstructionSpec { id: ConstructionId(46), name: "s3_prep_dative", stage: Stage::SchoolAge, family: "dative", structural_holdout: false, template_hint: "the <agent> gave the <NP> to the <recip>" },
-    ConstructionSpec { id: ConstructionId(47), name: "s3_double_obj_dative", stage: Stage::SchoolAge, family: "dative", structural_holdout: true, template_hint: "the <agent> gave the <recip> the <NP>" },
-    ConstructionSpec { id: ConstructionId(48), name: "s3_subj_rel_imp", stage: Stage::SchoolAge, family: "relative", structural_holdout: false, template_hint: "take the <NP> that is <rel> the <NP2>" },
-    ConstructionSpec { id: ConstructionId(49), name: "s3_subj_rel_decl", stage: Stage::SchoolAge, family: "relative", structural_holdout: true, template_hint: "the <NP> that is <rel> the <NP2> is <state>" },
-    ConstructionSpec { id: ConstructionId(50), name: "s3_obj_rel_imp", stage: Stage::SchoolAge, family: "relative", structural_holdout: true, template_hint: "take the <NP> that the <agent> <verbed>" },
-    ConstructionSpec { id: ConstructionId(51), name: "s3_nested_rel_put", stage: Stage::SchoolAge, family: "relative", structural_holdout: true, template_hint: "put the <NP> that is <r1> the <NP2> in the <NP3> that is <r2> the <NP4>" },
-    ConstructionSpec { id: ConstructionId(52), name: "s3_univ_quant", stage: Stage::SchoolAge, family: "quantifier", structural_holdout: false, template_hint: "every <NP> is <rel> the <NP2>" },
-    ConstructionSpec { id: ConstructionId(53), name: "s3_exist_quant", stage: Stage::SchoolAge, family: "quantifier", structural_holdout: false, template_hint: "some <NP> is <rel> the <NP2>" },
-    ConstructionSpec { id: ConstructionId(54), name: "s3_neg_univ_quant", stage: Stage::SchoolAge, family: "quantifier", structural_holdout: true, template_hint: "not every <NP> is <color>" },
-    ConstructionSpec { id: ConstructionId(55), name: "s3_zero_quant", stage: Stage::SchoolAge, family: "quantifier", structural_holdout: true, template_hint: "no <NP> is <rel> the <NP2>" },
-    ConstructionSpec { id: ConstructionId(56), name: "s3_cond_if_then", stage: Stage::SchoolAge, family: "conditional", structural_holdout: true, template_hint: "if the <NP> is <state> then <verb> the <NP2>" },
-    ConstructionSpec { id: ConstructionId(57), name: "s3_gscan_manner", stage: Stage::SchoolAge, family: "gscan", structural_holdout: false, template_hint: "push the <NP> <manner>" },
-    ConstructionSpec { id: ConstructionId(58), name: "s3_gscan_after", stage: Stage::SchoolAge, family: "gscan", structural_holdout: true, template_hint: "push the <NP> <manner> after taking the <NP2>" },
-    ConstructionSpec { id: ConstructionId(59), name: "s3_gscan_first_then", stage: Stage::SchoolAge, family: "gscan", structural_holdout: false, template_hint: "first take the <NP> then put it in the <NP2>" },
-    ConstructionSpec { id: ConstructionId(60), name: "s3_gscan_carry_room", stage: Stage::SchoolAge, family: "gscan", structural_holdout: false, template_hint: "carry the <NP> <manner> to the <room>" },
-    ConstructionSpec { id: ConstructionId(61), name: "s3_prag_request", stage: Stage::SchoolAge, family: "pragmatics", structural_holdout: false, template_hint: "please give the <NP> to the <recip>" },
-    ConstructionSpec { id: ConstructionId(62), name: "s3_prag_refuse_locked", stage: Stage::SchoolAge, family: "pragmatics", structural_holdout: false, template_hint: "i cannot open the <NP> because it is locked" },
-    ConstructionSpec { id: ConstructionId(63), name: "s3_prag_idk_where", stage: Stage::SchoolAge, family: "pragmatics", structural_holdout: false, template_hint: "i do not know where the <NP> is" },
-    ConstructionSpec { id: ConstructionId(64), name: "s3_prag_clarify", stage: Stage::SchoolAge, family: "pragmatics", structural_holdout: true, template_hint: "do you mean the <NP> or the <NP2>?" },
-    ConstructionSpec { id: ConstructionId(65), name: "s3_tom_thinks", stage: Stage::SchoolAge, family: "epistemic", structural_holdout: true, template_hint: "the <agent> thinks the <NP> is <rel> the <NP2>" },
-    ConstructionSpec { id: ConstructionId(66), name: "s3_tom_knows", stage: Stage::SchoolAge, family: "epistemic", structural_holdout: false, template_hint: "the <agent> knows the <NP> is <state>" },
-    ConstructionSpec { id: ConstructionId(67), name: "s3_machine_run", stage: Stage::SchoolAge, family: "machine", structural_holdout: false, template_hint: "run the <machine> on the <NP>" },
-    ConstructionSpec { id: ConstructionId(68), name: "s3_machine_spec", stage: Stage::SchoolAge, family: "machine", structural_holdout: false, template_hint: "the <machine> orders <noun> by <attr>" },
-    ConstructionSpec { id: ConstructionId(69), name: "s3_yes_no_q", stage: Stage::SchoolAge, family: "question", structural_holdout: false, template_hint: "is the <NP> <rel> the <NP2>?" },
-    ConstructionSpec { id: ConstructionId(70), name: "s3_neg_imp", stage: Stage::SchoolAge, family: "negation", structural_holdout: true, template_hint: "do not <verb> the <NP>" },
-    ConstructionSpec { id: ConstructionId(71), name: "s3_fast_map", stage: Stage::SchoolAge, family: "fast_mapping", structural_holdout: false, template_hint: "this novel object is called a <nonce>" },
+    ConstructionSpec {
+        id: ConstructionId(44),
+        name: "s3_active_trans",
+        stage: Stage::SchoolAge,
+        family: "voice",
+        structural_holdout: false,
+        template_hint: "the <agent> <verbed> the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(45),
+        name: "s3_passive_trans",
+        stage: Stage::SchoolAge,
+        family: "voice",
+        structural_holdout: true,
+        template_hint: "the <NP> was <verbed> by the <agent>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(46),
+        name: "s3_prep_dative",
+        stage: Stage::SchoolAge,
+        family: "dative",
+        structural_holdout: false,
+        template_hint: "the <agent> gave the <NP> to the <recip>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(47),
+        name: "s3_double_obj_dative",
+        stage: Stage::SchoolAge,
+        family: "dative",
+        structural_holdout: true,
+        template_hint: "the <agent> gave the <recip> the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(48),
+        name: "s3_subj_rel_imp",
+        stage: Stage::SchoolAge,
+        family: "relative",
+        structural_holdout: false,
+        template_hint: "take the <NP> that is <rel> the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(49),
+        name: "s3_subj_rel_decl",
+        stage: Stage::SchoolAge,
+        family: "relative",
+        structural_holdout: true,
+        template_hint: "the <NP> that is <rel> the <NP2> is <state>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(50),
+        name: "s3_obj_rel_imp",
+        stage: Stage::SchoolAge,
+        family: "relative",
+        structural_holdout: true,
+        template_hint: "take the <NP> that the <agent> <verbed>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(51),
+        name: "s3_nested_rel_put",
+        stage: Stage::SchoolAge,
+        family: "relative",
+        structural_holdout: true,
+        template_hint: "put the <NP> that is <r1> the <NP2> in the <NP3> that is <r2> the <NP4>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(52),
+        name: "s3_univ_quant",
+        stage: Stage::SchoolAge,
+        family: "quantifier",
+        structural_holdout: false,
+        template_hint: "every <NP> is <rel> the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(53),
+        name: "s3_exist_quant",
+        stage: Stage::SchoolAge,
+        family: "quantifier",
+        structural_holdout: false,
+        template_hint: "some <NP> is <rel> the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(54),
+        name: "s3_neg_univ_quant",
+        stage: Stage::SchoolAge,
+        family: "quantifier",
+        structural_holdout: true,
+        template_hint: "not every <NP> is <color>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(55),
+        name: "s3_zero_quant",
+        stage: Stage::SchoolAge,
+        family: "quantifier",
+        structural_holdout: true,
+        template_hint: "no <NP> is <rel> the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(56),
+        name: "s3_cond_if_then",
+        stage: Stage::SchoolAge,
+        family: "conditional",
+        structural_holdout: true,
+        template_hint: "if the <NP> is <state> then <verb> the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(57),
+        name: "s3_gscan_manner",
+        stage: Stage::SchoolAge,
+        family: "gscan",
+        structural_holdout: false,
+        template_hint: "push the <NP> <manner>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(58),
+        name: "s3_gscan_after",
+        stage: Stage::SchoolAge,
+        family: "gscan",
+        structural_holdout: true,
+        template_hint: "push the <NP> <manner> after taking the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(59),
+        name: "s3_gscan_first_then",
+        stage: Stage::SchoolAge,
+        family: "gscan",
+        structural_holdout: false,
+        template_hint: "first take the <NP> then put it in the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(60),
+        name: "s3_gscan_carry_room",
+        stage: Stage::SchoolAge,
+        family: "gscan",
+        structural_holdout: false,
+        template_hint: "carry the <NP> <manner> to the <room>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(61),
+        name: "s3_prag_request",
+        stage: Stage::SchoolAge,
+        family: "pragmatics",
+        structural_holdout: false,
+        template_hint: "please give the <NP> to the <recip>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(62),
+        name: "s3_prag_refuse_locked",
+        stage: Stage::SchoolAge,
+        family: "pragmatics",
+        structural_holdout: false,
+        template_hint: "i cannot open the <NP> because it is locked",
+    },
+    ConstructionSpec {
+        id: ConstructionId(63),
+        name: "s3_prag_idk_where",
+        stage: Stage::SchoolAge,
+        family: "pragmatics",
+        structural_holdout: false,
+        template_hint: "i do not know where the <NP> is",
+    },
+    ConstructionSpec {
+        id: ConstructionId(64),
+        name: "s3_prag_clarify",
+        stage: Stage::SchoolAge,
+        family: "pragmatics",
+        structural_holdout: true,
+        template_hint: "do you mean the <NP> or the <NP2>?",
+    },
+    ConstructionSpec {
+        id: ConstructionId(65),
+        name: "s3_tom_thinks",
+        stage: Stage::SchoolAge,
+        family: "epistemic",
+        structural_holdout: true,
+        template_hint: "the <agent> thinks the <NP> is <rel> the <NP2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(66),
+        name: "s3_tom_knows",
+        stage: Stage::SchoolAge,
+        family: "epistemic",
+        structural_holdout: false,
+        template_hint: "the <agent> knows the <NP> is <state>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(67),
+        name: "s3_machine_run",
+        stage: Stage::SchoolAge,
+        family: "machine",
+        structural_holdout: false,
+        template_hint: "run the <machine> on the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(68),
+        name: "s3_machine_spec",
+        stage: Stage::SchoolAge,
+        family: "machine",
+        structural_holdout: false,
+        template_hint: "the <machine> orders <noun> by <attr>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(69),
+        name: "s3_yes_no_q",
+        stage: Stage::SchoolAge,
+        family: "question",
+        structural_holdout: false,
+        template_hint: "is the <NP> <rel> the <NP2>?",
+    },
+    ConstructionSpec {
+        id: ConstructionId(70),
+        name: "s3_neg_imp",
+        stage: Stage::SchoolAge,
+        family: "negation",
+        structural_holdout: true,
+        template_hint: "do not <verb> the <NP>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(71),
+        name: "s3_fast_map",
+        stage: Stage::SchoolAge,
+        family: "fast_mapping",
+        structural_holdout: false,
+        template_hint: "this novel object is called a <nonce>",
+    },
     // Stage 4–5 — Adolescence & Adulthood / Technical English (24)
-    ConstructionSpec { id: ConstructionId(72), name: "s4_fn_sig", stage: Stage::Adolescence, family: "rust_types", structural_holdout: false, template_hint: "function <fn> takes <in> and returns <out>" },
-    ConstructionSpec { id: ConstructionId(73), name: "s4_struct_fields", stage: Stage::Adolescence, family: "rust_types", structural_holdout: false, template_hint: "struct <name> has fields <f1> and <f2>" },
-    ConstructionSpec { id: ConstructionId(74), name: "s4_enum_variants", stage: Stage::Adolescence, family: "rust_types", structural_holdout: false, template_hint: "enum <name> has variants <v1> and <v2>" },
-    ConstructionSpec { id: ConstructionId(75), name: "s4_borrow_immut", stage: Stage::Adolescence, family: "rust_borrow", structural_holdout: false, template_hint: "function <fn> borrows <var> immutably to preserve ownership" },
-    ConstructionSpec { id: ConstructionId(76), name: "s4_borrow_mut", stage: Stage::Adolescence, family: "rust_borrow", structural_holdout: true, template_hint: "mutable reference to <var> updates <field> in place" },
-    ConstructionSpec { id: ConstructionId(77), name: "s4_option_return", stage: Stage::Adolescence, family: "rust_types", structural_holdout: false, template_hint: "lookup <fn> returns option when <key> is absent" },
-    ConstructionSpec { id: ConstructionId(78), name: "s4_result_match", stage: Stage::Adolescence, family: "rust_types", structural_holdout: false, template_hint: "match on <expr> handles ok and err explicitly" },
-    ConstructionSpec { id: ConstructionId(79), name: "s4_trait_bound", stage: Stage::Adolescence, family: "rust_types", structural_holdout: true, template_hint: "type <ty> implements <trait> for <op>" },
-    ConstructionSpec { id: ConstructionId(80), name: "s4_err_moved", stage: Stage::Adolescence, family: "rust_diag", structural_holdout: false, template_hint: "compiler error moved value <var> used after move" },
-    ConstructionSpec { id: ConstructionId(81), name: "s4_err_type_mismatch", stage: Stage::Adolescence, family: "rust_diag", structural_holdout: false, template_hint: "type mismatch expected <exp> found <got>" },
-    ConstructionSpec { id: ConstructionId(82), name: "s4_prop_test", stage: Stage::Adolescence, family: "rust_verify", structural_holdout: false, template_hint: "property test checks <inv> for every <input>" },
-    ConstructionSpec { id: ConstructionId(83), name: "s4_edge_failure", stage: Stage::Adolescence, family: "rust_diag", structural_holdout: true, template_hint: "test failed on <edge> because <cause>" },
-    ConstructionSpec { id: ConstructionId(84), name: "s4_self_repair", stage: Stage::Adolescence, family: "rust_verify", structural_holdout: false, template_hint: "repair <fn> by changing <bug> to <fix>" },
-    ConstructionSpec { id: ConstructionId(85), name: "s4_complexity", stage: Stage::Adolescence, family: "algorithms", structural_holdout: false, template_hint: "algorithm <alg> runs in <bound> time" },
-    ConstructionSpec { id: ConstructionId(86), name: "s4_recursion_base", stage: Stage::Adolescence, family: "algorithms", structural_holdout: false, template_hint: "recursive <fn> stops at base case <base>" },
-    ConstructionSpec { id: ConstructionId(87), name: "s4_loop_invariant", stage: Stage::Adolescence, family: "algorithms", structural_holdout: true, template_hint: "loop invariant ensures <inv> before <idx>" },
-    ConstructionSpec { id: ConstructionId(88), name: "s4_impl_intention", stage: Stage::Adolescence, family: "self_control", structural_holdout: true, template_hint: "when <trigger> i stop and <rule>" },
-    ConstructionSpec { id: ConstructionId(89), name: "s4_falsifier_cex", stage: Stage::Adolescence, family: "rust_verify", structural_holdout: false, template_hint: "falsifier found input <inp> breaking <prop>" },
-    ConstructionSpec { id: ConstructionId(90), name: "s5_dusk_distill", stage: Stage::Adulthood, family: "memory", structural_holdout: false, template_hint: "dusk distilled <count> episodes into concept <concept>" },
-    ConstructionSpec { id: ConstructionId(91), name: "s5_machine_rust", stage: Stage::Adulthood, family: "rust_verify", structural_holdout: false, template_hint: "machine <machine> implements pure function <fn>" },
-    ConstructionSpec { id: ConstructionId(92), name: "s5_slice_filter", stage: Stage::Adulthood, family: "algorithms", structural_holdout: false, template_hint: "filter keeps items where <pred> holds" },
-    ConstructionSpec { id: ConstructionId(93), name: "s5_fold_accum", stage: Stage::Adulthood, family: "algorithms", structural_holdout: false, template_hint: "fold accumulates <acc> starting from <seed>" },
-    ConstructionSpec { id: ConstructionId(94), name: "s5_wasm_sandbox", stage: Stage::Adulthood, family: "cradle", structural_holdout: false, template_hint: "wasm module <name> runs with zero imports and bounded fuel" },
-    ConstructionSpec { id: ConstructionId(95), name: "s5_verify_verdict", stage: Stage::Adulthood, family: "rust_verify", structural_holdout: true, template_hint: "skill <name> passed all property tests on held-out <family>" },
+    ConstructionSpec {
+        id: ConstructionId(72),
+        name: "s4_fn_sig",
+        stage: Stage::Adolescence,
+        family: "rust_types",
+        structural_holdout: false,
+        template_hint: "function <fn> takes <in> and returns <out>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(73),
+        name: "s4_struct_fields",
+        stage: Stage::Adolescence,
+        family: "rust_types",
+        structural_holdout: false,
+        template_hint: "struct <name> has fields <f1> and <f2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(74),
+        name: "s4_enum_variants",
+        stage: Stage::Adolescence,
+        family: "rust_types",
+        structural_holdout: false,
+        template_hint: "enum <name> has variants <v1> and <v2>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(75),
+        name: "s4_borrow_immut",
+        stage: Stage::Adolescence,
+        family: "rust_borrow",
+        structural_holdout: false,
+        template_hint: "function <fn> borrows <var> immutably to preserve ownership",
+    },
+    ConstructionSpec {
+        id: ConstructionId(76),
+        name: "s4_borrow_mut",
+        stage: Stage::Adolescence,
+        family: "rust_borrow",
+        structural_holdout: true,
+        template_hint: "mutable reference to <var> updates <field> in place",
+    },
+    ConstructionSpec {
+        id: ConstructionId(77),
+        name: "s4_option_return",
+        stage: Stage::Adolescence,
+        family: "rust_types",
+        structural_holdout: false,
+        template_hint: "lookup <fn> returns option when <key> is absent",
+    },
+    ConstructionSpec {
+        id: ConstructionId(78),
+        name: "s4_result_match",
+        stage: Stage::Adolescence,
+        family: "rust_types",
+        structural_holdout: false,
+        template_hint: "match on <expr> handles ok and err explicitly",
+    },
+    ConstructionSpec {
+        id: ConstructionId(79),
+        name: "s4_trait_bound",
+        stage: Stage::Adolescence,
+        family: "rust_types",
+        structural_holdout: true,
+        template_hint: "type <ty> implements <trait> for <op>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(80),
+        name: "s4_err_moved",
+        stage: Stage::Adolescence,
+        family: "rust_diag",
+        structural_holdout: false,
+        template_hint: "compiler error moved value <var> used after move",
+    },
+    ConstructionSpec {
+        id: ConstructionId(81),
+        name: "s4_err_type_mismatch",
+        stage: Stage::Adolescence,
+        family: "rust_diag",
+        structural_holdout: false,
+        template_hint: "type mismatch expected <exp> found <got>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(82),
+        name: "s4_prop_test",
+        stage: Stage::Adolescence,
+        family: "rust_verify",
+        structural_holdout: false,
+        template_hint: "property test checks <inv> for every <input>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(83),
+        name: "s4_edge_failure",
+        stage: Stage::Adolescence,
+        family: "rust_diag",
+        structural_holdout: true,
+        template_hint: "test failed on <edge> because <cause>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(84),
+        name: "s4_self_repair",
+        stage: Stage::Adolescence,
+        family: "rust_verify",
+        structural_holdout: false,
+        template_hint: "repair <fn> by changing <bug> to <fix>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(85),
+        name: "s4_complexity",
+        stage: Stage::Adolescence,
+        family: "algorithms",
+        structural_holdout: false,
+        template_hint: "algorithm <alg> runs in <bound> time",
+    },
+    ConstructionSpec {
+        id: ConstructionId(86),
+        name: "s4_recursion_base",
+        stage: Stage::Adolescence,
+        family: "algorithms",
+        structural_holdout: false,
+        template_hint: "recursive <fn> stops at base case <base>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(87),
+        name: "s4_loop_invariant",
+        stage: Stage::Adolescence,
+        family: "algorithms",
+        structural_holdout: true,
+        template_hint: "loop invariant ensures <inv> before <idx>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(88),
+        name: "s4_impl_intention",
+        stage: Stage::Adolescence,
+        family: "self_control",
+        structural_holdout: true,
+        template_hint: "when <trigger> i stop and <rule>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(89),
+        name: "s4_falsifier_cex",
+        stage: Stage::Adolescence,
+        family: "rust_verify",
+        structural_holdout: false,
+        template_hint: "falsifier found input <inp> breaking <prop>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(90),
+        name: "s5_dusk_distill",
+        stage: Stage::Adulthood,
+        family: "memory",
+        structural_holdout: false,
+        template_hint: "dusk distilled <count> episodes into concept <concept>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(91),
+        name: "s5_machine_rust",
+        stage: Stage::Adulthood,
+        family: "rust_verify",
+        structural_holdout: false,
+        template_hint: "machine <machine> implements pure function <fn>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(92),
+        name: "s5_slice_filter",
+        stage: Stage::Adulthood,
+        family: "algorithms",
+        structural_holdout: false,
+        template_hint: "filter keeps items where <pred> holds",
+    },
+    ConstructionSpec {
+        id: ConstructionId(93),
+        name: "s5_fold_accum",
+        stage: Stage::Adulthood,
+        family: "algorithms",
+        structural_holdout: false,
+        template_hint: "fold accumulates <acc> starting from <seed>",
+    },
+    ConstructionSpec {
+        id: ConstructionId(94),
+        name: "s5_wasm_sandbox",
+        stage: Stage::Adulthood,
+        family: "cradle",
+        structural_holdout: false,
+        template_hint: "wasm module <name> runs with zero imports and bounded fuel",
+    },
+    ConstructionSpec {
+        id: ConstructionId(95),
+        name: "s5_verify_verdict",
+        stage: Stage::Adulthood,
+        family: "rust_verify",
+        structural_holdout: true,
+        template_hint: "skill <name> passed all property tests on held-out <family>",
+    },
 ];
 
 pub fn format_np(desc: &EntityDesc) -> String {
@@ -456,7 +1128,8 @@ pub fn parse_np_tokens(raw_tokens: &[&str]) -> Option<EntityDesc> {
         return None;
     }
 
-    let (head_slice, rel_clause) = if let Some(that_idx) = tokens.iter().position(|&t| t == "that") {
+    let (head_slice, rel_clause) = if let Some(that_idx) = tokens.iter().position(|&t| t == "that")
+    {
         let rc_toks = &tokens[that_idx + 1..];
         let rc = if rc_toks.len() >= 3 && rc_toks[0] == "is" {
             let rel = SpatialRel::from_str_opt(rc_toks[1])?;
@@ -576,13 +1249,16 @@ impl ParentGrammar {
     /// Generate a grammatical English surface utterance from `(construction_id, CanonicalLf)`.
     pub fn verbalize(&self, cid: ConstructionId, lf: &CanonicalLf) -> Result<String> {
         fn pat(opt: &Option<EntityDesc>) -> Result<&EntityDesc> {
-            opt.as_ref().ok_or_else(|| anyhow::anyhow!("missing patient"))
+            opt.as_ref()
+                .ok_or_else(|| anyhow::anyhow!("missing patient"))
         }
         fn ag(opt: &Option<String>) -> Result<&str> {
-            opt.as_deref().ok_or_else(|| anyhow::anyhow!("missing agent"))
+            opt.as_deref()
+                .ok_or_else(|| anyhow::anyhow!("missing agent"))
         }
         fn prop(opt: &Option<String>) -> Result<&str> {
-            opt.as_deref().ok_or_else(|| anyhow::anyhow!("missing property"))
+            opt.as_deref()
+                .ok_or_else(|| anyhow::anyhow!("missing property"))
         }
 
         let s = match cid.0 {
@@ -846,7 +1522,10 @@ impl ParentGrammar {
                 "i cannot open the {} because it is locked",
                 format_np(pat(&lf.patient)?)
             ),
-            63 => format!("i do not know where the {} is", format_np(pat(&lf.patient)?)),
+            63 => format!(
+                "i do not know where the {} is",
+                format_np(pat(&lf.patient)?)
+            ),
             64 => format!(
                 "do you mean the {} or the {}?",
                 format_np(pat(&lf.patient)?),
@@ -896,7 +1575,11 @@ impl ParentGrammar {
                     format_np(anchor)
                 )
             }
-            70 => format!("do not {} the {}", lf.predicate, format_np(pat(&lf.patient)?)),
+            70 => format!(
+                "do not {} the {}",
+                lf.predicate,
+                format_np(pat(&lf.patient)?)
+            ),
             71 => format!("this novel object is called a {}", prop(&lf.property)?),
             72 => format!(
                 "function {} takes {} and returns {}",
@@ -1001,10 +1684,7 @@ impl ParentGrammar {
                 slot_val(lf, "machine")?,
                 slot_val(lf, "fn")?
             ),
-            92 => format!(
-                "filter keeps items where {} holds",
-                slot_val(lf, "pred")?
-            ),
+            92 => format!("filter keeps items where {} holds", slot_val(lf, "pred")?),
             93 => format!(
                 "fold accumulates {} starting from {}",
                 slot_val(lf, "acc")?,
@@ -1089,7 +1769,10 @@ impl ParentGrammar {
             lf.room = Some(room);
             return Some(lf);
         }
-        if matches!(tok, "push" | "take" | "open" | "close" | "give" | "move" | "wait") {
+        if matches!(
+            tok,
+            "push" | "take" | "open" | "close" | "give" | "move" | "wait"
+        ) {
             return Some(CanonicalLf::new(tok, Mood::Holophrase));
         }
         let mut lf = CanonicalLf::new("name", Mood::Holophrase);
@@ -1143,13 +1826,19 @@ impl ParentGrammar {
                 return Some(lf);
             }
         }
-        if matches!(a, "push" | "take" | "open" | "close" | "lift" | "drop" | "hold") {
+        if matches!(
+            a,
+            "push" | "take" | "open" | "close" | "lift" | "drop" | "hold"
+        ) {
             let mut lf = CanonicalLf::new(a, Mood::Imperative);
             lf.patient = Some(EntityDesc::simple(b));
             return Some(lf);
         }
         if let Some(np) = parse_np_tokens(&[a, b]) {
-            if np.color.is_some() || np.size.is_some() || np.shape.is_some() || np.material.is_some()
+            if np.color.is_some()
+                || np.size.is_some()
+                || np.shape.is_some()
+                || np.material.is_some()
             {
                 let mut lf = CanonicalLf::new("name", Mood::Holophrase);
                 lf.patient = Some(np);
@@ -1184,9 +1873,10 @@ impl ParentGrammar {
         if toks.len() >= 5 && toks[0] == "is" {
             for idx in 2..toks.len() - 1 {
                 if let Some(rel) = SpatialRel::from_str_opt(toks[idx]) {
-                    if let (Some(p), Some(a)) =
-                        (parse_np_tokens(&toks[1..idx]), parse_np_tokens(&toks[idx + 1..]))
-                    {
+                    if let (Some(p), Some(a)) = (
+                        parse_np_tokens(&toks[1..idx]),
+                        parse_np_tokens(&toks[idx + 1..]),
+                    ) {
                         let mut lf = CanonicalLf::new("yn_locate", Mood::Question);
                         lf.patient = Some(p);
                         lf.location = Some((rel, a));
@@ -1214,7 +1904,11 @@ impl ParentGrammar {
 
         // Ostension: this is the <NP> / here is the <NP>
         if toks.len() >= 4 && toks[1] == "is" && (toks[0] == "this" || toks[0] == "here") {
-            let pred = if toks[0] == "this" { "identify" } else { "present" };
+            let pred = if toks[0] == "this" {
+                "identify"
+            } else {
+                "present"
+            };
             let mut lf = CanonicalLf::new(pred, Mood::Declarative);
             lf.patient = Some(parse_np_tokens(&toks[2..])?);
             return Some(lf);
@@ -1362,9 +2056,10 @@ impl ParentGrammar {
             // Scan all occurrences of `in`/`on` not immediately preceded by `is`.
             for idx in 2..toks.len() - 1 {
                 if (toks[idx] == "in" || toks[idx] == "on") && toks[idx - 1] != "is" {
-                    if let (Some(pat), Some(anchor)) =
-                        (parse_np_tokens(&toks[1..idx]), parse_np_tokens(&toks[idx + 1..]))
-                    {
+                    if let (Some(pat), Some(anchor)) = (
+                        parse_np_tokens(&toks[1..idx]),
+                        parse_np_tokens(&toks[idx + 1..]),
+                    ) {
                         let rel = if toks[idx] == "in" {
                             SpatialRel::In
                         } else {
@@ -1538,9 +2233,7 @@ impl ParentGrammar {
                 lf.patient = Some(pat);
                 return Some(lf);
             }
-            if was_idx + 5 == toks.len()
-                && toks[was_idx + 2] == "by"
-                && toks[was_idx + 3] == "the"
+            if was_idx + 5 == toks.len() && toks[was_idx + 2] == "by" && toks[was_idx + 3] == "the"
             {
                 let verb = from_past_tense(toks[was_idx + 1])?;
                 let pat = parse_np_tokens(&toks[..was_idx])?;
@@ -1614,53 +2307,180 @@ impl ParentGrammar {
             lf
         };
 
-        if toks.len() == 7 && toks[0] == "function" && toks[2] == "takes" && toks[4] == "and" && toks[5] == "returns" {
-            return Some(mk("fn_sig", Mood::Technical, &[("fn", toks[1]), ("in", toks[3]), ("out", toks[6])]));
+        if toks.len() == 7
+            && toks[0] == "function"
+            && toks[2] == "takes"
+            && toks[4] == "and"
+            && toks[5] == "returns"
+        {
+            return Some(mk(
+                "fn_sig",
+                Mood::Technical,
+                &[("fn", toks[1]), ("in", toks[3]), ("out", toks[6])],
+            ));
         }
-        if toks.len() == 7 && toks[0] == "struct" && toks[2] == "has" && toks[3] == "fields" && toks[5] == "and" {
-            return Some(mk("struct_def", Mood::Technical, &[("name", toks[1]), ("f1", toks[4]), ("f2", toks[6])]));
+        if toks.len() == 7
+            && toks[0] == "struct"
+            && toks[2] == "has"
+            && toks[3] == "fields"
+            && toks[5] == "and"
+        {
+            return Some(mk(
+                "struct_def",
+                Mood::Technical,
+                &[("name", toks[1]), ("f1", toks[4]), ("f2", toks[6])],
+            ));
         }
-        if toks.len() == 7 && toks[0] == "enum" && toks[2] == "has" && toks[3] == "variants" && toks[5] == "and" {
-            return Some(mk("enum_def", Mood::Technical, &[("name", toks[1]), ("v1", toks[4]), ("v2", toks[6])]));
+        if toks.len() == 7
+            && toks[0] == "enum"
+            && toks[2] == "has"
+            && toks[3] == "variants"
+            && toks[5] == "and"
+        {
+            return Some(mk(
+                "enum_def",
+                Mood::Technical,
+                &[("name", toks[1]), ("v1", toks[4]), ("v2", toks[6])],
+            ));
         }
-        if toks.len() == 8 && toks[0] == "function" && toks[2] == "borrows" && toks[4] == "immutably" {
-            return Some(mk("borrow_immut", Mood::Technical, &[("fn", toks[1]), ("var", toks[3])]));
+        if toks.len() == 8
+            && toks[0] == "function"
+            && toks[2] == "borrows"
+            && toks[4] == "immutably"
+        {
+            return Some(mk(
+                "borrow_immut",
+                Mood::Technical,
+                &[("fn", toks[1]), ("var", toks[3])],
+            ));
         }
-        if toks.len() == 8 && toks[0] == "mutable" && toks[1] == "reference" && toks[2] == "to" && toks[4] == "updates" {
-            return Some(mk("borrow_mut", Mood::Technical, &[("var", toks[3]), ("field", toks[5])]));
+        if toks.len() == 8
+            && toks[0] == "mutable"
+            && toks[1] == "reference"
+            && toks[2] == "to"
+            && toks[4] == "updates"
+        {
+            return Some(mk(
+                "borrow_mut",
+                Mood::Technical,
+                &[("var", toks[3]), ("field", toks[5])],
+            ));
         }
-        if toks.len() == 8 && toks[0] == "lookup" && toks[2] == "returns" && toks[3] == "option" && toks[4] == "when" {
-            return Some(mk("option_return", Mood::Technical, &[("fn", toks[1]), ("key", toks[5])]));
+        if toks.len() == 8
+            && toks[0] == "lookup"
+            && toks[2] == "returns"
+            && toks[3] == "option"
+            && toks[4] == "when"
+        {
+            return Some(mk(
+                "option_return",
+                Mood::Technical,
+                &[("fn", toks[1]), ("key", toks[5])],
+            ));
         }
         if toks.len() == 8 && toks[0] == "match" && toks[1] == "on" && toks[3] == "handles" {
             return Some(mk("result_match", Mood::Technical, &[("expr", toks[2])]));
         }
         if toks.len() == 6 && toks[0] == "type" && toks[2] == "implements" && toks[4] == "for" {
-            return Some(mk("trait_bound", Mood::Technical, &[("ty", toks[1]), ("trait", toks[3]), ("op", toks[5])]));
+            return Some(mk(
+                "trait_bound",
+                Mood::Technical,
+                &[("ty", toks[1]), ("trait", toks[3]), ("op", toks[5])],
+            ));
         }
-        if toks.len() == 8 && toks[0] == "compiler" && toks[1] == "error" && toks[2] == "moved" && toks[3] == "value" {
+        if toks.len() == 8
+            && toks[0] == "compiler"
+            && toks[1] == "error"
+            && toks[2] == "moved"
+            && toks[3] == "value"
+        {
             return Some(mk("diag_moved", Mood::Technical, &[("var", toks[4])]));
         }
-        if toks.len() == 6 && toks[0] == "type" && toks[1] == "mismatch" && toks[2] == "expected" && toks[4] == "found" {
-            return Some(mk("diag_type", Mood::Technical, &[("exp", toks[3]), ("got", toks[5])]));
+        if toks.len() == 6
+            && toks[0] == "type"
+            && toks[1] == "mismatch"
+            && toks[2] == "expected"
+            && toks[4] == "found"
+        {
+            return Some(mk(
+                "diag_type",
+                Mood::Technical,
+                &[("exp", toks[3]), ("got", toks[5])],
+            ));
         }
-        if toks.len() == 7 && toks[0] == "property" && toks[1] == "test" && toks[2] == "checks" && toks[4] == "for" && toks[5] == "every" {
-            return Some(mk("prop_test", Mood::Technical, &[("inv", toks[3]), ("input", toks[6])]));
+        if toks.len() == 7
+            && toks[0] == "property"
+            && toks[1] == "test"
+            && toks[2] == "checks"
+            && toks[4] == "for"
+            && toks[5] == "every"
+        {
+            return Some(mk(
+                "prop_test",
+                Mood::Technical,
+                &[("inv", toks[3]), ("input", toks[6])],
+            ));
         }
-        if toks.len() == 6 && toks[0] == "test" && toks[1] == "failed" && toks[2] == "on" && toks[4] == "because" {
-            return Some(mk("edge_fail", Mood::Technical, &[("edge", toks[3]), ("cause", toks[5])]));
+        if toks.len() == 6
+            && toks[0] == "test"
+            && toks[1] == "failed"
+            && toks[2] == "on"
+            && toks[4] == "because"
+        {
+            return Some(mk(
+                "edge_fail",
+                Mood::Technical,
+                &[("edge", toks[3]), ("cause", toks[5])],
+            ));
         }
-        if toks.len() == 7 && toks[0] == "repair" && toks[2] == "by" && toks[3] == "changing" && toks[5] == "to" {
-            return Some(mk("self_repair", Mood::Technical, &[("fn", toks[1]), ("bug", toks[4]), ("fix", toks[6])]));
+        if toks.len() == 7
+            && toks[0] == "repair"
+            && toks[2] == "by"
+            && toks[3] == "changing"
+            && toks[5] == "to"
+        {
+            return Some(mk(
+                "self_repair",
+                Mood::Technical,
+                &[("fn", toks[1]), ("bug", toks[4]), ("fix", toks[6])],
+            ));
         }
-        if toks.len() == 6 && toks[0] == "algorithm" && toks[2] == "runs" && toks[3] == "in" && toks[5] == "time" {
-            return Some(mk("complexity", Mood::Technical, &[("alg", toks[1]), ("bound", toks[4])]));
+        if toks.len() == 6
+            && toks[0] == "algorithm"
+            && toks[2] == "runs"
+            && toks[3] == "in"
+            && toks[5] == "time"
+        {
+            return Some(mk(
+                "complexity",
+                Mood::Technical,
+                &[("alg", toks[1]), ("bound", toks[4])],
+            ));
         }
-        if toks.len() == 7 && toks[0] == "recursive" && toks[2] == "stops" && toks[3] == "at" && toks[4] == "base" && toks[5] == "case" {
-            return Some(mk("recursion_base", Mood::Technical, &[("fn", toks[1]), ("base", toks[6])]));
+        if toks.len() == 7
+            && toks[0] == "recursive"
+            && toks[2] == "stops"
+            && toks[3] == "at"
+            && toks[4] == "base"
+            && toks[5] == "case"
+        {
+            return Some(mk(
+                "recursion_base",
+                Mood::Technical,
+                &[("fn", toks[1]), ("base", toks[6])],
+            ));
         }
-        if toks.len() == 6 && toks[0] == "loop" && toks[1] == "invariant" && toks[2] == "ensures" && toks[4] == "before" {
-            return Some(mk("loop_inv", Mood::Technical, &[("inv", toks[3]), ("idx", toks[5])]));
+        if toks.len() == 6
+            && toks[0] == "loop"
+            && toks[1] == "invariant"
+            && toks[2] == "ensures"
+            && toks[4] == "before"
+        {
+            return Some(mk(
+                "loop_inv",
+                Mood::Technical,
+                &[("inv", toks[3]), ("idx", toks[5])],
+            ));
         }
         if toks.len() >= 6 && toks[0] == "when" {
             if let Some(i_idx) = toks.iter().position(|&t| t == "i") {
@@ -1668,31 +2488,79 @@ impl ParentGrammar {
                     let trigger = toks[1..i_idx].join(" ");
                     let rule = toks[i_idx + 3..].join(" ");
                     let mut lf = CanonicalLf::new("impl_intention", Mood::Pragmatic);
-                    lf.tech_slots = vec![("trigger".to_string(), trigger), ("rule".to_string(), rule)];
+                    lf.tech_slots =
+                        vec![("trigger".to_string(), trigger), ("rule".to_string(), rule)];
                     return Some(lf);
                 }
             }
         }
-        if toks.len() == 6 && toks[0] == "falsifier" && toks[1] == "found" && toks[2] == "input" && toks[4] == "breaking" {
-            return Some(mk("falsifier_cex", Mood::Technical, &[("inp", toks[3]), ("prop", toks[5])]));
+        if toks.len() == 6
+            && toks[0] == "falsifier"
+            && toks[1] == "found"
+            && toks[2] == "input"
+            && toks[4] == "breaking"
+        {
+            return Some(mk(
+                "falsifier_cex",
+                Mood::Technical,
+                &[("inp", toks[3]), ("prop", toks[5])],
+            ));
         }
-        if toks.len() == 7 && toks[0] == "dusk" && toks[1] == "distilled" && toks[3] == "episodes" && toks[4] == "into" && toks[5] == "concept" {
-            return Some(mk("dusk_distill", Mood::Technical, &[("count", toks[2]), ("concept", toks[6])]));
+        if toks.len() == 7
+            && toks[0] == "dusk"
+            && toks[1] == "distilled"
+            && toks[3] == "episodes"
+            && toks[4] == "into"
+            && toks[5] == "concept"
+        {
+            return Some(mk(
+                "dusk_distill",
+                Mood::Technical,
+                &[("count", toks[2]), ("concept", toks[6])],
+            ));
         }
-        if toks.len() == 6 && toks[0] == "machine" && toks[2] == "implements" && toks[3] == "pure" && toks[4] == "function" {
-            return Some(mk("machine_rust", Mood::Technical, &[("machine", toks[1]), ("fn", toks[5])]));
+        if toks.len() == 6
+            && toks[0] == "machine"
+            && toks[2] == "implements"
+            && toks[3] == "pure"
+            && toks[4] == "function"
+        {
+            return Some(mk(
+                "machine_rust",
+                Mood::Technical,
+                &[("machine", toks[1]), ("fn", toks[5])],
+            ));
         }
-        if toks.len() == 6 && toks[0] == "filter" && toks[1] == "keeps" && toks[2] == "items" && toks[3] == "where" && toks[5] == "holds" {
+        if toks.len() == 6
+            && toks[0] == "filter"
+            && toks[1] == "keeps"
+            && toks[2] == "items"
+            && toks[3] == "where"
+            && toks[5] == "holds"
+        {
             return Some(mk("slice_filter", Mood::Technical, &[("pred", toks[4])]));
         }
-        if toks.len() == 6 && toks[0] == "fold" && toks[1] == "accumulates" && toks[3] == "starting" && toks[4] == "from" {
-            return Some(mk("fold_accum", Mood::Technical, &[("acc", toks[2]), ("seed", toks[5])]));
+        if toks.len() == 6
+            && toks[0] == "fold"
+            && toks[1] == "accumulates"
+            && toks[3] == "starting"
+            && toks[4] == "from"
+        {
+            return Some(mk(
+                "fold_accum",
+                Mood::Technical,
+                &[("acc", toks[2]), ("seed", toks[5])],
+            ));
         }
         if toks.len() == 10 && toks[0] == "wasm" && toks[1] == "module" && toks[3] == "runs" {
             return Some(mk("wasm_sandbox", Mood::Technical, &[("name", toks[2])]));
         }
         if toks.len() == 9 && toks[0] == "skill" && toks[2] == "passed" && toks[7] == "held-out" {
-            return Some(mk("verify_verdict", Mood::Technical, &[("name", toks[1]), ("family", toks[8])]));
+            return Some(mk(
+                "verify_verdict",
+                Mood::Technical,
+                &[("name", toks[1]), ("family", toks[8])],
+            ));
         }
         None
     }
@@ -1710,19 +2578,54 @@ impl ParentGrammar {
         let containers = ["box", "crate", "bin", "basket", "jar", "bowl"];
         let surfaces = ["table", "shelf", "tray", "bench"];
         let agents = ["parent", "child", "other"];
-        let verbs = ["push", "take", "open", "close", "lift", "drop", "inspect", "stack", "weigh", "fix"];
-        let intrans_verbs = ["walk", "run", "jump", "wait", "point", "look", "sit", "stand", "rest", "play"];
-        let manners = ["slowly", "quickly", "gently", "carefully", "firmly", "steadily", "softly"];
-        let states = ["open", "closed", "locked", "clean", "empty", "full", "sorted", "intact"];
+        let verbs = [
+            "push", "take", "open", "close", "lift", "drop", "inspect", "stack", "weigh", "fix",
+        ];
+        let intrans_verbs = [
+            "walk", "run", "jump", "wait", "point", "look", "sit", "stand", "rest", "play",
+        ];
+        let manners = [
+            "slowly",
+            "quickly",
+            "gently",
+            "carefully",
+            "firmly",
+            "steadily",
+            "softly",
+        ];
+        let states = [
+            "open", "closed", "locked", "clean", "empty", "full", "sorted", "intact",
+        ];
         let machines = ["sorter", "counter", "filter", "mapper"];
         let nonces = ["dax", "blicket", "wug", "modi", "toma", "zav", "fep", "kiv"];
-        let fns = ["sort_blocks", "count_items", "filter_red", "find_key", "sum_slice", "check_inv", "merge_sorted", "lookup_slot"];
-        let types = ["slice", "vector", "usize", "i32", "entity", "option", "result", "tuple"];
-        let fields = ["color", "size", "count", "material", "weight", "room", "state", "depth"];
-        let vars = ["items", "slice", "buffer", "record", "organ", "delta", "node", "key"];
+        let fns = [
+            "sort_blocks",
+            "count_items",
+            "filter_red",
+            "find_key",
+            "sum_slice",
+            "check_inv",
+            "merge_sorted",
+            "lookup_slot",
+        ];
+        let types = [
+            "slice", "vector", "usize", "i32", "entity", "option", "result", "tuple",
+        ];
+        let fields = [
+            "color", "size", "count", "material", "weight", "room", "state", "depth",
+        ];
+        let vars = [
+            "items", "slice", "buffer", "record", "organ", "delta", "node", "key",
+        ];
         let traits = ["ord", "eq", "clone", "debug", "hash", "default"];
         let ops = ["sorting", "comparing", "hashing", "cloning", "indexing"];
-        let invs = ["monotonicity", "length", "bounds", "determinism", "conservation"];
+        let invs = [
+            "monotonicity",
+            "length",
+            "bounds",
+            "determinism",
+            "conservation",
+        ];
         let bounds = ["logarithmic", "linear", "constant", "quadratic"];
 
         let rand_np = |rng: &mut Xoshiro256PlusPlus, pool: &[&str], rich: bool| -> EntityDesc {
@@ -1765,7 +2668,11 @@ impl ParentGrammar {
             }
             1 => {
                 let mut l = CanonicalLf::new("color", Mood::Holophrase);
-                l.property = Some(Color::ALL[rng.gen_range(0..Color::ALL.len())].as_str().to_string());
+                l.property = Some(
+                    Color::ALL[rng.gen_range(0..Color::ALL.len())]
+                        .as_str()
+                        .to_string(),
+                );
                 l
             }
             2 => CanonicalLf::new(
@@ -1814,7 +2721,8 @@ impl ParentGrammar {
                 l
             }
             12 => {
-                let v = ["push", "take", "open", "close", "lift", "drop", "hold"][rng.gen_range(0..7)];
+                let v =
+                    ["push", "take", "open", "close", "lift", "drop", "hold"][rng.gen_range(0..7)];
                 let mut l = CanonicalLf::new(v, Mood::Imperative);
                 l.patient = Some(EntityDesc::simple(pick(rng, &nouns)));
                 l
@@ -1932,7 +2840,11 @@ impl ParentGrammar {
                 l
             }
             38 | 39 => {
-                let pred = if cid.0 == 38 { "bigger_than" } else { "heavier_than" };
+                let pred = if cid.0 == 38 {
+                    "bigger_than"
+                } else {
+                    "heavier_than"
+                };
                 let mut l = CanonicalLf::new(pred, Mood::Declarative);
                 l.patient = Some(rand_np(rng, &nouns, true));
                 l.secondary = Some(rand_np(rng, &nouns, true));
@@ -1977,7 +2889,11 @@ impl ParentGrammar {
             48 => {
                 let mut pat = rand_np(rng, &nouns, true);
                 pat.rel_clause = Some(Box::new(RelClause::Spatial {
-                    rel: if rng.gen_bool(0.5) { SpatialRel::On } else { SpatialRel::In },
+                    rel: if rng.gen_bool(0.5) {
+                        SpatialRel::On
+                    } else {
+                        SpatialRel::In
+                    },
                     anchor: rand_np(rng, &surfaces, true),
                 }));
                 let mut l = CanonicalLf::new("take", Mood::Imperative);
@@ -2039,7 +2955,11 @@ impl ParentGrammar {
                 l.quantifier = Quantifier::NegUniversal;
                 l.negated = true;
                 l.patient = Some(rand_np(rng, &nouns, false));
-                l.property = Some(Color::ALL[rng.gen_range(0..Color::ALL.len())].as_str().to_string());
+                l.property = Some(
+                    Color::ALL[rng.gen_range(0..Color::ALL.len())]
+                        .as_str()
+                        .to_string(),
+                );
                 l
             }
             56 => {
@@ -2148,30 +3068,151 @@ impl ParentGrammar {
                 l.property = Some(pick(rng, &nonces));
                 l
             }
-            72 => Self::mk_tech("fn_sig", Mood::Technical, &[("fn", pick(rng, &fns)), ("in", pick(rng, &types)), ("out", pick(rng, &types))]),
-            73 => Self::mk_tech("struct_def", Mood::Technical, &[("name", pick(rng, &nouns)), ("f1", pick(rng, &fields)), ("f2", pick(rng, &fields))]),
-            74 => Self::mk_tech("enum_def", Mood::Technical, &[("name", pick(rng, &nouns)), ("v1", pick(rng, &verbs)), ("v2", pick(rng, &verbs))]),
-            75 => Self::mk_tech("borrow_immut", Mood::Technical, &[("fn", pick(rng, &fns)), ("var", pick(rng, &vars))]),
-            76 => Self::mk_tech("borrow_mut", Mood::Technical, &[("var", pick(rng, &vars)), ("field", pick(rng, &fields))]),
-            77 => Self::mk_tech("option_return", Mood::Technical, &[("fn", pick(rng, &fns)), ("key", pick(rng, &vars))]),
-            78 => Self::mk_tech("result_match", Mood::Technical, &[("expr", pick(rng, &vars))]),
-            79 => Self::mk_tech("trait_bound", Mood::Technical, &[("ty", pick(rng, &types)), ("trait", pick(rng, &traits)), ("op", pick(rng, &ops))]),
+            72 => Self::mk_tech(
+                "fn_sig",
+                Mood::Technical,
+                &[
+                    ("fn", pick(rng, &fns)),
+                    ("in", pick(rng, &types)),
+                    ("out", pick(rng, &types)),
+                ],
+            ),
+            73 => Self::mk_tech(
+                "struct_def",
+                Mood::Technical,
+                &[
+                    ("name", pick(rng, &nouns)),
+                    ("f1", pick(rng, &fields)),
+                    ("f2", pick(rng, &fields)),
+                ],
+            ),
+            74 => Self::mk_tech(
+                "enum_def",
+                Mood::Technical,
+                &[
+                    ("name", pick(rng, &nouns)),
+                    ("v1", pick(rng, &verbs)),
+                    ("v2", pick(rng, &verbs)),
+                ],
+            ),
+            75 => Self::mk_tech(
+                "borrow_immut",
+                Mood::Technical,
+                &[("fn", pick(rng, &fns)), ("var", pick(rng, &vars))],
+            ),
+            76 => Self::mk_tech(
+                "borrow_mut",
+                Mood::Technical,
+                &[("var", pick(rng, &vars)), ("field", pick(rng, &fields))],
+            ),
+            77 => Self::mk_tech(
+                "option_return",
+                Mood::Technical,
+                &[("fn", pick(rng, &fns)), ("key", pick(rng, &vars))],
+            ),
+            78 => Self::mk_tech(
+                "result_match",
+                Mood::Technical,
+                &[("expr", pick(rng, &vars))],
+            ),
+            79 => Self::mk_tech(
+                "trait_bound",
+                Mood::Technical,
+                &[
+                    ("ty", pick(rng, &types)),
+                    ("trait", pick(rng, &traits)),
+                    ("op", pick(rng, &ops)),
+                ],
+            ),
             80 => Self::mk_tech("diag_moved", Mood::Technical, &[("var", pick(rng, &vars))]),
-            81 => Self::mk_tech("diag_type", Mood::Technical, &[("exp", pick(rng, &types)), ("got", pick(rng, &types))]),
-            82 => Self::mk_tech("prop_test", Mood::Technical, &[("inv", pick(rng, &invs)), ("input", pick(rng, &types))]),
-            83 => Self::mk_tech("edge_fail", Mood::Technical, &[("edge", "empty".to_string()), ("cause", "underflow".to_string())]),
-            84 => Self::mk_tech("self_repair", Mood::Technical, &[("fn", pick(rng, &fns)), ("bug", "overflow".to_string()), ("fix", "saturating".to_string())]),
-            85 => Self::mk_tech("complexity", Mood::Technical, &[("alg", pick(rng, &fns)), ("bound", pick(rng, &bounds))]),
-            86 => Self::mk_tech("recursion_base", Mood::Technical, &[("fn", pick(rng, &fns)), ("base", "zero".to_string())]),
-            87 => Self::mk_tech("loop_inv", Mood::Technical, &[("inv", pick(rng, &invs)), ("idx", pick(rng, &vars))]),
-            88 => Self::mk_tech("impl_intention", Mood::Pragmatic, &[("trigger", "craving rises".to_string()), ("rule", "check canonical value".to_string())]),
-            89 => Self::mk_tech("falsifier_cex", Mood::Technical, &[("inp", "zero".to_string()), ("prop", pick(rng, &invs))]),
-            90 => Self::mk_tech("dusk_distill", Mood::Technical, &[("count", number_to_word(rng.gen_range(2..=10))), ("concept", pick(rng, &nouns))]),
-            91 => Self::mk_tech("machine_rust", Mood::Technical, &[("machine", pick(rng, &machines)), ("fn", pick(rng, &fns))]),
-            92 => Self::mk_tech("slice_filter", Mood::Technical, &[("pred", pick(rng, &invs))]),
-            93 => Self::mk_tech("fold_accum", Mood::Technical, &[("acc", pick(rng, &vars)), ("seed", "zero".to_string())]),
-            94 => Self::mk_tech("wasm_sandbox", Mood::Technical, &[("name", pick(rng, &fns))]),
-            _ => Self::mk_tech("verify_verdict", Mood::Technical, &[("name", pick(rng, &fns)), ("family", pick(rng, &ops))]),
+            81 => Self::mk_tech(
+                "diag_type",
+                Mood::Technical,
+                &[("exp", pick(rng, &types)), ("got", pick(rng, &types))],
+            ),
+            82 => Self::mk_tech(
+                "prop_test",
+                Mood::Technical,
+                &[("inv", pick(rng, &invs)), ("input", pick(rng, &types))],
+            ),
+            83 => Self::mk_tech(
+                "edge_fail",
+                Mood::Technical,
+                &[
+                    ("edge", "empty".to_string()),
+                    ("cause", "underflow".to_string()),
+                ],
+            ),
+            84 => Self::mk_tech(
+                "self_repair",
+                Mood::Technical,
+                &[
+                    ("fn", pick(rng, &fns)),
+                    ("bug", "overflow".to_string()),
+                    ("fix", "saturating".to_string()),
+                ],
+            ),
+            85 => Self::mk_tech(
+                "complexity",
+                Mood::Technical,
+                &[("alg", pick(rng, &fns)), ("bound", pick(rng, &bounds))],
+            ),
+            86 => Self::mk_tech(
+                "recursion_base",
+                Mood::Technical,
+                &[("fn", pick(rng, &fns)), ("base", "zero".to_string())],
+            ),
+            87 => Self::mk_tech(
+                "loop_inv",
+                Mood::Technical,
+                &[("inv", pick(rng, &invs)), ("idx", pick(rng, &vars))],
+            ),
+            88 => Self::mk_tech(
+                "impl_intention",
+                Mood::Pragmatic,
+                &[
+                    ("trigger", "craving rises".to_string()),
+                    ("rule", "check canonical value".to_string()),
+                ],
+            ),
+            89 => Self::mk_tech(
+                "falsifier_cex",
+                Mood::Technical,
+                &[("inp", "zero".to_string()), ("prop", pick(rng, &invs))],
+            ),
+            90 => Self::mk_tech(
+                "dusk_distill",
+                Mood::Technical,
+                &[
+                    ("count", number_to_word(rng.gen_range(2..=10))),
+                    ("concept", pick(rng, &nouns)),
+                ],
+            ),
+            91 => Self::mk_tech(
+                "machine_rust",
+                Mood::Technical,
+                &[("machine", pick(rng, &machines)), ("fn", pick(rng, &fns))],
+            ),
+            92 => Self::mk_tech(
+                "slice_filter",
+                Mood::Technical,
+                &[("pred", pick(rng, &invs))],
+            ),
+            93 => Self::mk_tech(
+                "fold_accum",
+                Mood::Technical,
+                &[("acc", pick(rng, &vars)), ("seed", "zero".to_string())],
+            ),
+            94 => Self::mk_tech(
+                "wasm_sandbox",
+                Mood::Technical,
+                &[("name", pick(rng, &fns))],
+            ),
+            _ => Self::mk_tech(
+                "verify_verdict",
+                Mood::Technical,
+                &[("name", pick(rng, &fns)), ("family", pick(rng, &ops))],
+            ),
         };
 
         let spec = &self.constructions[cid.0 as usize];
@@ -2184,7 +3225,10 @@ impl ParentGrammar {
 
     fn mk_tech(pred: &str, mood: Mood, slots: &[(&str, String)]) -> CanonicalLf {
         let mut lf = CanonicalLf::new(pred, mood);
-        lf.tech_slots = slots.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect();
+        lf.tech_slots = slots
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), v.clone()))
+            .collect();
         lf
     }
 

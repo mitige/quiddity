@@ -56,15 +56,27 @@ pub struct WorldEncoderJepa {
 impl WorldEncoderJepa {
     pub fn new(seed: u64) -> Self {
         let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
-        let enc_w1 = init_mat(&mut rng, HIDDEN_DIM * OBS_DIM, (2.0 / OBS_DIM as f32).sqrt());
+        let enc_w1 = init_mat(
+            &mut rng,
+            HIDDEN_DIM * OBS_DIM,
+            (2.0 / OBS_DIM as f32).sqrt(),
+        );
         let enc_b1 = vec![0.0; HIDDEN_DIM];
-        let enc_w2 = init_mat(&mut rng, LATENT_DIM * HIDDEN_DIM, (1.0 / HIDDEN_DIM as f32).sqrt());
+        let enc_w2 = init_mat(
+            &mut rng,
+            LATENT_DIM * HIDDEN_DIM,
+            (1.0 / HIDDEN_DIM as f32).sqrt(),
+        );
         let enc_b2 = vec![0.0; LATENT_DIM];
 
         let p_in = LATENT_DIM + ACTION_DIM;
         let pred_w1 = init_mat(&mut rng, HIDDEN_DIM * p_in, (2.0 / p_in as f32).sqrt());
         let pred_b1 = vec![0.0; HIDDEN_DIM];
-        let pred_w2 = init_mat(&mut rng, LATENT_DIM * HIDDEN_DIM, (1.0 / HIDDEN_DIM as f32).sqrt());
+        let pred_w2 = init_mat(
+            &mut rng,
+            LATENT_DIM * HIDDEN_DIM,
+            (1.0 / HIDDEN_DIM as f32).sqrt(),
+        );
         let pred_b2 = vec![0.0; LATENT_DIM];
 
         Self {
@@ -100,24 +112,14 @@ impl WorldEncoderJepa {
     }
 
     pub fn encode_obs(&self, obs: &[f32]) -> [f32; LATENT_DIM] {
-        let (_pre, _h, z, _inv_norm) = forward_encoder(
-            obs,
-            &self.enc_w1,
-            &self.enc_b1,
-            &self.enc_w2,
-            &self.enc_b2,
-        );
+        let (_pre, _h, z, _inv_norm) =
+            forward_encoder(obs, &self.enc_w1, &self.enc_b1, &self.enc_w2, &self.enc_b2);
         z
     }
 
     fn encode_target(&self, obs: &[f32]) -> [f32; LATENT_DIM] {
-        let (_pre, _h, z, _inv_norm) = forward_encoder(
-            obs,
-            &self.tgt_w1,
-            &self.tgt_b1,
-            &self.tgt_w2,
-            &self.tgt_b2,
-        );
+        let (_pre, _h, z, _inv_norm) =
+            forward_encoder(obs, &self.tgt_w1, &self.tgt_b1, &self.tgt_w2, &self.tgt_b2);
         z
     }
 
@@ -206,7 +208,9 @@ impl WorldEncoderJepa {
                     }
                     batch_mse += mse / LATENT_DIM as f64;
                     batch_zs.push(z_t);
-                    batch_caches.push((idx, e_pre, e_h, z_t, e_inv, z_next_tgt, p_x, p_pre, p_h, z_hat, p_inv));
+                    batch_caches.push((
+                        idx, e_pre, e_h, z_t, e_inv, z_next_tgt, p_x, p_pre, p_h, z_hat, p_inv,
+                    ));
                 }
 
                 // Compute batch mean & std for VICReg variance hinge (prevents collapse!)
@@ -230,8 +234,10 @@ impl WorldEncoderJepa {
                 let vic_weight = 0.15f32;
 
                 // Backward pass across batch
-                for (bi, (idx, e_pre, e_h, z_t, e_inv, z_next_tgt, p_x, p_pre, p_h, z_hat, p_inv)) in
-                    batch_caches.into_iter().enumerate()
+                for (
+                    bi,
+                    (idx, e_pre, e_h, z_t, e_inv, z_next_tgt, p_x, p_pre, p_h, z_hat, p_inv),
+                ) in batch_caches.into_iter().enumerate()
                 {
                     let tr = &train_data[idx];
                     // dL/dz_hat (MSE on unit-norm latents)
@@ -279,7 +285,8 @@ impl WorldEncoderJepa {
                     // VICReg variance gradient on z_t
                     for d in 0..LATENT_DIM {
                         if std_z[d] < target_std {
-                            let d_var = -vic_weight * (batch_zs[bi][d] - mean_z[d]) / (bs * std_z[d]);
+                            let d_var =
+                                -vic_weight * (batch_zs[bi][d] - mean_z[d]) / (bs * std_z[d]);
                             dz_t[d] += d_var;
                         }
                     }
@@ -339,7 +346,12 @@ impl WorldEncoderJepa {
         self.evaluate(val_data, total_steps, last_train_mse)
     }
 
-    pub fn evaluate(&self, val_data: &[JepaTransition], steps: usize, train_mse: f64) -> JepaMetrics {
+    pub fn evaluate(
+        &self,
+        val_data: &[JepaTransition],
+        steps: usize,
+        train_mse: f64,
+    ) -> JepaMetrics {
         let mut pred_zs = Vec::with_capacity(val_data.len());
         let mut tgt_zs = Vec::with_capacity(val_data.len());
         let mut mse_sum = 0.0f64;

@@ -230,9 +230,7 @@ fn tokenize_rust(src: &str) -> Vec<Tok> {
         if b.is_ascii_digit() {
             let start = i;
             i += 1;
-            while i < n
-                && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_')
-            {
+            while i < n && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
                 i += 1;
             }
             let raw = &src[start..i];
@@ -397,11 +395,20 @@ fn parse_rust_int(raw: &str) -> Option<i128> {
         .trim_end_matches("u64")
         .trim_end_matches("u128")
         .trim_end_matches("usize");
-    if let Some(hex) = stripped.strip_prefix("0x").or_else(|| stripped.strip_prefix("0X")) {
+    if let Some(hex) = stripped
+        .strip_prefix("0x")
+        .or_else(|| stripped.strip_prefix("0X"))
+    {
         i128::from_str_radix(hex, 16).ok()
-    } else if let Some(bin) = stripped.strip_prefix("0b").or_else(|| stripped.strip_prefix("0B")) {
+    } else if let Some(bin) = stripped
+        .strip_prefix("0b")
+        .or_else(|| stripped.strip_prefix("0B"))
+    {
         i128::from_str_radix(bin, 2).ok()
-    } else if let Some(oct) = stripped.strip_prefix("0o").or_else(|| stripped.strip_prefix("0O")) {
+    } else if let Some(oct) = stripped
+        .strip_prefix("0o")
+        .or_else(|| stripped.strip_prefix("0O"))
+    {
         i128::from_str_radix(oct, 8).ok()
     } else {
         stripped.parse::<i128>().ok()
@@ -467,7 +474,8 @@ fn check_forbidden_constructs(
 
                 // 4. `extern { ... }` or `extern "<abi>" { ... }` foreign import blocks
                 if ident == "extern" {
-                    let is_foreign_block = (i + 1 < n && tokens[i + 1] == Tok::Punct("{".to_string()))
+                    let is_foreign_block = (i + 1 < n
+                        && tokens[i + 1] == Tok::Punct("{".to_string()))
                         || (i + 2 < n
                             && matches!(&tokens[i + 1], Tok::StrLit(_))
                             && tokens[i + 2] == Tok::Punct("{".to_string()));
@@ -481,10 +489,7 @@ fn check_forbidden_constructs(
                 }
 
                 // 5. Forbidden OS/IO/process/env/thread/clock std modules
-                if ident == "std"
-                    && i + 2 < n
-                    && tokens[i + 1] == Tok::Punct("::".to_string())
-                {
+                if ident == "std" && i + 2 < n && tokens[i + 1] == Tok::Punct("::".to_string()) {
                     if let Tok::Ident(sub) = &tokens[i + 2] {
                         if matches!(
                             sub.as_str(),
@@ -504,7 +509,13 @@ fn check_forbidden_constructs(
                             push_unique(
                                 violations,
                                 Ks8ViolationKind::ForbiddenStdApi,
-                                format!("`std::time::{}` is forbidden in pure-compute tasks", match &tokens[i + 4] { Tok::Ident(t) => t.as_str(), _ => "" }),
+                                format!(
+                                    "`std::time::{}` is forbidden in pure-compute tasks",
+                                    match &tokens[i + 4] {
+                                        Tok::Ident(t) => t.as_str(),
+                                        _ => "",
+                                    }
+                                ),
                             );
                         }
                     }
@@ -529,7 +540,10 @@ fn check_forbidden_constructs(
 }
 
 fn push_unique(violations: &mut Vec<Ks8Violation>, kind: Ks8ViolationKind, detail: String) {
-    if !violations.iter().any(|v| v.kind == kind && v.detail == detail) {
+    if !violations
+        .iter()
+        .any(|v| v.kind == kind && v.detail == detail)
+    {
         violations.push(Ks8Violation { kind, detail });
     }
 }
@@ -699,7 +713,9 @@ fn check_hardcoded_match_lookups(tokens: &[Tok], violations: &mut Vec<Ks8Violati
             while j < n {
                 match &tokens[j] {
                     Tok::Punct(p) if p == "(" || p == "[" => paren_depth += 1,
-                    Tok::Punct(p) if p == ")" || p == "]" => paren_depth = paren_depth.saturating_sub(1),
+                    Tok::Punct(p) if p == ")" || p == "]" => {
+                        paren_depth = paren_depth.saturating_sub(1)
+                    }
                     Tok::Punct(p) if p == "{" && paren_depth == 0 => break,
                     _ => {}
                 }
@@ -708,8 +724,7 @@ fn check_hardcoded_match_lookups(tokens: &[Tok], violations: &mut Vec<Ks8Violati
             if j < n && tokens[j] == Tok::Punct("{".to_string()) {
                 if let Some(end_brace) = find_matching_delim(tokens, j, "{", "}") {
                     let body = &tokens[j + 1..end_brace];
-                    let (str_or_compound_const_arms, big_int_const_arms) =
-                        analyze_match_arms(body);
+                    let (str_or_compound_const_arms, big_int_const_arms) = analyze_match_arms(body);
                     if str_or_compound_const_arms >= 3 {
                         violations.push(Ks8Violation {
                             kind: Ks8ViolationKind::HardcodedMatchLookup,
@@ -1059,7 +1074,10 @@ fn side_has_suspicious_literal(side: &[Tok]) -> bool {
         return false;
     }
     // Check string literal len >= 2
-    if side.iter().any(|t| matches!(t, Tok::StrLit(s) if s.len() >= 2)) {
+    if side
+        .iter()
+        .any(|t| matches!(t, Tok::StrLit(s) if s.len() >= 2))
+    {
         return true;
     }
     // Check slice/tuple literal of >= 2 literals
@@ -1259,7 +1277,8 @@ mod tests {
                 .any(|v| v.kind == Ks8ViolationKind::InlineAssembly)
         );
 
-        let bad_net = r#"use std::net::TcpStream; pub fn f() { let _ = TcpStream::connect("1.1.1.1:80"); }"#;
+        let bad_net =
+            r#"use std::net::TcpStream; pub fn f() { let _ = TcpStream::connect("1.1.1.1:80"); }"#;
         assert!(
             check_rust_source_ks8(bad_net, &[])
                 .violations

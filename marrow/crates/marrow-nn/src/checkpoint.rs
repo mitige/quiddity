@@ -1,7 +1,6 @@
 /// Bit-exact checkpoint serialization using safetensors + SHA-256 + ed25519 signature.
 /// Per spec/containment-zero-escape.md L5 and adam's honesty discipline:
 /// any byte tampering or missing/invalid signature refuses load (`verify_strict` on v2).
-
 use anyhow::{Context, Result, anyhow};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use half::bf16;
@@ -88,11 +87,7 @@ fn v2_signing_payload(
     )
 }
 
-fn verify_ed25519_strict(
-    vk: &VerifyingKey,
-    payload: &[u8],
-    sig_hex: Option<&str>,
-) -> Result<()> {
+fn verify_ed25519_strict(vk: &VerifyingKey, payload: &[u8], sig_hex: Option<&str>) -> Result<()> {
     let sig_hex =
         sig_hex.ok_or_else(|| anyhow!("KS-7 INTEGRITY VIOLATION: unsigned checkpoint refused"))?;
     let sig_bytes = hex::decode(sig_hex)?;
@@ -284,8 +279,8 @@ pub fn load_checkpoint(
     let manifest: CheckpointManifest =
         serde_json::from_str(&fs::read_to_string(dir.join("manifest.json"))?)
             .context("reading checkpoint manifest.json")?;
-    let st_bytes = fs::read(dir.join("wmuu-haec.safetensors"))
-        .context("reading wmuu-haec.safetensors")?;
+    let st_bytes =
+        fs::read(dir.join("wmuu-haec.safetensors")).context("reading wmuu-haec.safetensors")?;
 
     // KS-7 integrity check: SHA-256 hash verification
     let actual_sha = sha256_hex(&st_bytes);
@@ -418,8 +413,8 @@ pub fn load_bf16_checkpoint(
         ));
     }
 
-    let st_bytes = fs::read(dir.join("model.bf16.safetensors"))
-        .context("reading model.bf16.safetensors")?;
+    let st_bytes =
+        fs::read(dir.join("model.bf16.safetensors")).context("reading model.bf16.safetensors")?;
     let actual_st_sha = sha256_hex(&st_bytes);
     if actual_st_sha != manifest.safetensors_sha256 {
         return Err(anyhow!(

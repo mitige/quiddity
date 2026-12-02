@@ -20,8 +20,8 @@ pub use scene::{
 };
 pub use world::{
     Action, Agent, AgentGoal, AgentId, AgentRole, Category, Color, Entity, EntityId, MachineId,
-    MachineOp, MachineOutput, Material, ProgramMachine, Room, RoomId, RoomKind, Shape, Size,
-    Stage, StepOutcome, WorldConfig, WorldState,
+    MachineOp, MachineOutput, Material, ProgramMachine, Room, RoomId, RoomKind, Shape, Size, Stage,
+    StepOutcome, WorldConfig, WorldState,
 };
 
 #[cfg(test)]
@@ -49,7 +49,10 @@ mod tests {
                 entry.lemma
             );
             assert!(
-                entry.lemma.chars().all(|c| c.is_ascii_alphabetic() || c == ' ' || c == '-'),
+                entry
+                    .lemma
+                    .chars()
+                    .all(|c| c.is_ascii_alphabetic() || c == ' ' || c == '-'),
                 "unexpected characters in lexicon entry: {}",
                 entry.lemma
             );
@@ -60,7 +63,10 @@ mod tests {
     fn constructions_count_within_60_to_120_and_at_least_80() {
         let grammar = ParentGrammar::new();
         let n = grammar.construction_count();
-        assert!((60..=120).contains(&n), "constructions count {n} outside 60..=120");
+        assert!(
+            (60..=120).contains(&n),
+            "constructions count {n} outside 60..=120"
+        );
         assert!(n >= 80, "constructions count {n} < 80");
         let holdouts = grammar.structural_holdout_constructions().len();
         let frac = holdouts as f64 / n as f64;
@@ -113,7 +119,10 @@ mod tests {
         let passive = grammar
             .parse("the small red wooden cube was pushed by the parent")
             .expect("parse passive");
-        assert_eq!(active, passive, "active and passive must yield identical CanonicalLf");
+        assert_eq!(
+            active, passive,
+            "active and passive must yield identical CanonicalLf"
+        );
 
         let prep_dative = grammar
             .parse("the parent gave the green ball to the other")
@@ -195,11 +204,20 @@ mod tests {
         // Verify G-SCAN includes Prod split (3-step carry chain)
         assert!(gscan.iter().any(|e| e.split == Split::Prod));
         // Verify Pragmatics exercises Refuse and Ask actions
-        assert!(prag.iter().any(|e| matches!(e.target_actions.first(), Some(Action::Refuse { .. }))));
-        assert!(prag.iter().any(|e| matches!(e.target_actions.first(), Some(Action::Ask { .. }))));
+        assert!(
+            prag.iter()
+                .any(|e| matches!(e.target_actions.first(), Some(Action::Refuse { .. })))
+        );
+        assert!(
+            prag.iter()
+                .any(|e| matches!(e.target_actions.first(), Some(Action::Ask { .. })))
+        );
         // Verify ReadAloud includes both story and technical Rust sessions
         assert!(read.iter().any(|e| e.task_family == TaskFamily::ReadAloud));
-        assert!(read.iter().any(|e| e.task_family == TaskFamily::TechnicalReadAloud));
+        assert!(
+            read.iter()
+                .any(|e| e.task_family == TaskFamily::TechnicalReadAloud)
+        );
     }
 
     #[test]
@@ -213,7 +231,11 @@ mod tests {
                 input_ids: ids.clone(),
             },
         );
-        assert!(outcome.ok, "sorter machine should succeed: {}", outcome.message);
+        assert!(
+            outcome.ok,
+            "sorter machine should succeed: {}",
+            outcome.message
+        );
         let out = world.machines[&0]
             .last_output
             .as_ref()
@@ -221,9 +243,7 @@ mod tests {
         assert_eq!(out.ordered_ids.len(), ids.len());
         // Verify output is sorted by ascending size rank.
         for pair in out.ordered_ids.windows(2) {
-            assert!(
-                world.entities[&pair[0]].size.rank() <= world.entities[&pair[1]].size.rank()
-            );
+            assert!(world.entities[&pair[0]].size.rank() <= world.entities[&pair[1]].size.rank());
         }
     }
 }

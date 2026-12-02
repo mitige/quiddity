@@ -365,7 +365,11 @@ pub fn launch_grpo_chunk_bf16<
 
 /// Deterministic zero-alloc sum-of-squares for `x[0..n]` written into `slots[slot_idx]`.
 /// Uses a single-block reduction for `n <= 65536` and a 2-stage reduction via `partials` otherwise.
-pub fn launch_sum_sq_to_slot_f32<X: DevicePtr<f32>, S: DevicePtrMut<f32>, P: DevicePtrMut<f32> + DevicePtr<f32>>(
+pub fn launch_sum_sq_to_slot_f32<
+    X: DevicePtr<f32>,
+    S: DevicePtrMut<f32>,
+    P: DevicePtrMut<f32> + DevicePtr<f32>,
+>(
     env: &CudaEnv,
     x: &X,
     slots: &mut S,
@@ -457,14 +461,18 @@ mod tests {
     fn test_sum_sq_to_slot_vs_cpu_f64() {
         let env = CudaEnv::new(0).expect("CUDA init");
         let small: Vec<f32> = (0..1024).map(|i| ((i as f32) * 0.13).sin()).collect();
-        let large: Vec<f32> = (0..131_072).map(|i| ((i as f32) * 0.017).cos() * 0.25).collect();
+        let large: Vec<f32> = (0..131_072)
+            .map(|i| ((i as f32) * 0.017).cos() * 0.25)
+            .collect();
         let small_d = env.stream.clone_htod(&small).unwrap();
         let large_d = env.stream.clone_htod(&large).unwrap();
         let mut slots = env.alloc_f32(2).unwrap();
         let mut partials = env.alloc_f32(131_072usize.div_ceil(256)).unwrap();
 
-        launch_sum_sq_to_slot_f32(&env, &small_d, &mut slots, &mut partials, 0, small.len()).unwrap();
-        launch_sum_sq_to_slot_f32(&env, &large_d, &mut slots, &mut partials, 1, large.len()).unwrap();
+        launch_sum_sq_to_slot_f32(&env, &small_d, &mut slots, &mut partials, 0, small.len())
+            .unwrap();
+        launch_sum_sq_to_slot_f32(&env, &large_d, &mut slots, &mut partials, 1, large.len())
+            .unwrap();
         let got = env.stream.clone_dtoh(&slots).unwrap();
 
         let exp0: f64 = small.iter().map(|&x| (x as f64) * (x as f64)).sum();
@@ -490,8 +498,10 @@ mod tests {
         let w_d = env.stream.clone_htod(&weights).unwrap();
         let mut lo_d = env.alloc_f32(c).unwrap();
         let mut dl_d = env.alloc_bf16(c * v).unwrap();
-        launch_ce_chunk_weighted_bf16(&env, &l_d, &t_d, &w_d, &mut lo_d, &mut dl_d, c, v, grad_scale)
-            .unwrap();
+        launch_ce_chunk_weighted_bf16(
+            &env, &l_d, &t_d, &w_d, &mut lo_d, &mut dl_d, c, v, grad_scale,
+        )
+        .unwrap();
         let lo_gpu = env.stream.clone_dtoh(&lo_d).unwrap();
         let dl_gpu = env.stream.clone_dtoh(&dl_d).unwrap();
 
@@ -569,8 +579,7 @@ mod tests {
             let cur_lp = row_logits[tgt] - (mx + sum_e.ln());
             let delta = (ref_lp[row] as f64 - cur_lp).clamp(-10.0, 10.0);
             let k3 = delta.exp() - delta - 1.0;
-            let loss = (mask[row] as f64)
-                * (-(adv[row] as f64) * cur_lp + (beta_kl as f64) * k3);
+            let loss = (mask[row] as f64) * (-(adv[row] as f64) * cur_lp + (beta_kl as f64) * k3);
             (k3 * mask[row] as f64, loss)
         };
 

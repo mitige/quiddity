@@ -115,12 +115,17 @@ pub fn parse_assistant_raw(raw: &str, streaming: bool) -> ParsedMessage {
                         if trimmed_input[maybe_res..].starts_with("<result>") {
                             let res_after = maybe_res + "<result>".len();
                             if let Some(res_close) = trimmed_input[res_after..].find("</result>") {
-                                let res_body =
-                                    clean_control_noise(&trimmed_input[res_after..res_after + res_close])
-                                        .trim()
-                                        .to_string();
+                                let res_body = clean_control_noise(
+                                    &trimmed_input[res_after..res_after + res_close],
+                                )
+                                .trim()
+                                .to_string();
                                 let cnt = count_result_docs(&res_body);
-                                (Some(res_body), cnt, res_after + res_close + "</result>".len())
+                                (
+                                    Some(res_body),
+                                    cnt,
+                                    res_after + res_close + "</result>".len(),
+                                )
                             } else {
                                 let res_body = clean_control_noise(&trimmed_input[res_after..])
                                     .trim()
@@ -141,7 +146,9 @@ pub fn parse_assistant_raw(raw: &str, streaming: bool) -> ParsedMessage {
                     retrieve_idx += 1;
                     cursor = advance_to;
                 } else {
-                    let query = clean_control_noise(&trimmed_input[after..]).trim().to_string();
+                    let query = clean_control_noise(&trimmed_input[after..])
+                        .trim()
+                        .to_string();
                     segments.push(MessageSegment::Retrieve {
                         idx: retrieve_idx,
                         query,
@@ -214,8 +221,9 @@ pub fn parse_assistant_raw(raw: &str, streaming: bool) -> ParsedMessage {
                 };
                 let body_start = (line_end + 1).min(trimmed_input.len());
                 if let Some(close_rel) = trimmed_input[body_start..].find("```") {
-                    let source =
-                        strip_outer_code_newlines(&trimmed_input[body_start..body_start + close_rel]);
+                    let source = strip_outer_code_newlines(
+                        &trimmed_input[body_start..body_start + close_rel],
+                    );
                     if !source.trim().is_empty() {
                         segments.push(MessageSegment::Code {
                             code_idx,
@@ -248,7 +256,9 @@ pub fn parse_assistant_raw(raw: &str, streaming: bool) -> ParsedMessage {
                     }
                     cursor = after + close_rel + "</err>".len();
                 } else {
-                    let body = clean_control_noise(&trimmed_input[after..]).trim().to_string();
+                    let body = clean_control_noise(&trimmed_input[after..])
+                        .trim()
+                        .to_string();
                     if !body.is_empty() {
                         segments.push(MessageSegment::ErrNote(body));
                     }
@@ -424,7 +434,11 @@ fn count_result_docs(result: &str) -> usize {
     } else if result.trim().is_empty() {
         0
     } else {
-        result.lines().filter(|l| !l.trim().is_empty()).count().clamp(1, 6)
+        result
+            .lines()
+            .filter(|l| !l.trim().is_empty())
+            .count()
+            .clamp(1, 6)
     }
 }
 
@@ -470,7 +484,12 @@ mod tests {
         let raw = "<think>Future price is unknowable.</think><refuse>I cannot determine a future stock price.";
         let parsed = parse_assistant_raw(raw, false);
         assert!(parsed.refused);
-        assert!(parsed.segments.iter().any(|s| matches!(s, MessageSegment::Text(t) if !t.contains("<refuse>"))));
+        assert!(
+            parsed
+                .segments
+                .iter()
+                .any(|s| matches!(s, MessageSegment::Text(t) if !t.contains("<refuse>")))
+        );
     }
 
     #[test]

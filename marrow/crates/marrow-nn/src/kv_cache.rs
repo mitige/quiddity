@@ -87,9 +87,21 @@ impl DecodeScratch {
 
         let layer = LayerDecodeScratch {
             x_n1: env.alloc_bf16_uninit(n * d)?,
-            x_q: if has_rg { Some(env.alloc_bf16_uninit(n * d)?) } else { None },
-            x_k: if has_rg { Some(env.alloc_bf16_uninit(n * d)?) } else { None },
-            x_v: if has_rg { Some(env.alloc_bf16_uninit(n * d)?) } else { None },
+            x_q: if has_rg {
+                Some(env.alloc_bf16_uninit(n * d)?)
+            } else {
+                None
+            },
+            x_k: if has_rg {
+                Some(env.alloc_bf16_uninit(n * d)?)
+            } else {
+                None
+            },
+            x_v: if has_rg {
+                Some(env.alloc_bf16_uninit(n * d)?)
+            } else {
+                None
+            },
             q_pre: env.alloc_bf16_uninit(n * d)?,
             q_rot: env.alloc_bf16_uninit(n * d)?,
             k_pre: env.alloc_bf16_uninit(n * kv_d)?,
@@ -100,14 +112,22 @@ impl DecodeScratch {
             z1: env.alloc_bf16_uninit(n * d)?,
             x_mid: env.alloc_bf16_uninit(n * d)?,
             x_n3: env.alloc_bf16_uninit(n * d)?,
-            x_ffn: if has_rg { Some(env.alloc_bf16_uninit(n * d)?) } else { None },
+            x_ffn: if has_rg {
+                Some(env.alloc_bf16_uninit(n * d)?)
+            } else {
+                None
+            },
             u: env.alloc_bf16_uninit(n * d_ff)?,
             v_ff: env.alloc_bf16_uninit(n * d_ff)?,
             swig: env.alloc_bf16_uninit(n * d_ff)?,
             ffn_out: env.alloc_bf16_uninit(n * d)?,
             z2: env.alloc_bf16_uninit(n * d)?,
             inv_r: env.alloc_uninit_f32(n)?,
-            lora_tmp: if max_r > 0 { Some(env.alloc_bf16_uninit(n * max_r)?) } else { None },
+            lora_tmp: if max_r > 0 {
+                Some(env.alloc_bf16_uninit(n * max_r)?)
+            } else {
+                None
+            },
             last_k_rot,
             last_v,
         };
@@ -332,7 +352,16 @@ fn layer_forward_kv_bf16(
     {
         let mut x_n1 = scratch.x_n1.slice_mut(0..nd);
         let mut inv_r = scratch.inv_r.slice_mut(0..n);
-        kb.rmsnorm_fwd_bf16(env, x, &layer.n1.data, &mut x_n1, &mut inv_r, n, d, cfg.rms_eps)?;
+        kb.rmsnorm_fwd_bf16(
+            env,
+            x,
+            &layer.n1.data,
+            &mut x_n1,
+            &mut inv_r,
+            n,
+            d,
+            cfg.rms_eps,
+        )?;
     }
 
     // 2. Optional read-gate blends
@@ -341,35 +370,191 @@ fn layer_forward_kv_bf16(
         let mut xq = scratch.x_q.as_mut().unwrap().slice_mut(0..nd);
         let mut xk = scratch.x_k.as_mut().unwrap().slice_mut(0..nd);
         let mut xv = scratch.x_v.as_mut().unwrap().slice_mut(0..nd);
-        kb.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[0].gate.data, &rgs[0].wa.data, &rgs[0].wb.data, &mut xq, n, d)?;
-        kb.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[1].gate.data, &rgs[1].wa.data, &rgs[1].wb.data, &mut xk, n, d)?;
-        kb.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[2].gate.data, &rgs[2].wa.data, &rgs[2].wb.data, &mut xv, n, d)?;
+        kb.read_gate_blend_fwd_bf16(
+            env,
+            &x_n1_ro,
+            ma,
+            mb,
+            &rgs[0].gate.data,
+            &rgs[0].wa.data,
+            &rgs[0].wb.data,
+            &mut xq,
+            n,
+            d,
+        )?;
+        kb.read_gate_blend_fwd_bf16(
+            env,
+            &x_n1_ro,
+            ma,
+            mb,
+            &rgs[1].gate.data,
+            &rgs[1].wa.data,
+            &rgs[1].wb.data,
+            &mut xk,
+            n,
+            d,
+        )?;
+        kb.read_gate_blend_fwd_bf16(
+            env,
+            &x_n1_ro,
+            ma,
+            mb,
+            &rgs[2].gate.data,
+            &rgs[2].wa.data,
+            &rgs[2].wb.data,
+            &mut xv,
+            n,
+            d,
+        )?;
     }
 
     // 3. Q, K, V projections (+ pass LoRA + task LoRA)
     {
-        let xq_ro = if use_rg { scratch.x_q.as_ref().unwrap().slice(0..nd) } else { scratch.x_n1.slice(0..nd) };
-        let xk_ro = if use_rg { scratch.x_k.as_ref().unwrap().slice(0..nd) } else { scratch.x_n1.slice(0..nd) };
-        let xv_ro = if use_rg { scratch.x_v.as_ref().unwrap().slice(0..nd) } else { scratch.x_n1.slice(0..nd) };
+        let xq_ro = if use_rg {
+            scratch.x_q.as_ref().unwrap().slice(0..nd)
+        } else {
+            scratch.x_n1.slice(0..nd)
+        };
+        let xk_ro = if use_rg {
+            scratch.x_k.as_ref().unwrap().slice(0..nd)
+        } else {
+            scratch.x_n1.slice(0..nd)
+        };
+        let xv_ro = if use_rg {
+            scratch.x_v.as_ref().unwrap().slice(0..nd)
+        } else {
+            scratch.x_n1.slice(0..nd)
+        };
         let mut q_pre = scratch.q_pre.slice_mut(0..nd);
         let mut k_pre = scratch.k_pre.slice_mut(0..nkvd);
         let mut v_out = scratch.v.slice_mut(0..nkvd);
-        env.gemm_bf16(false, false, n, d, d, 1.0, &xq_ro, layer.w_q.bf16_ref()?, 0.0, &mut q_pre)?;
-        env.gemm_bf16(false, false, n, kv_d, d, 1.0, &xk_ro, layer.w_k.bf16_ref()?, 0.0, &mut k_pre)?;
-        env.gemm_bf16(false, false, n, kv_d, d, 1.0, &xv_ro, layer.w_v.bf16_ref()?, 0.0, &mut v_out)?;
+        env.gemm_bf16(
+            false,
+            false,
+            n,
+            d,
+            d,
+            1.0,
+            &xq_ro,
+            layer.w_q.bf16_ref()?,
+            0.0,
+            &mut q_pre,
+        )?;
+        env.gemm_bf16(
+            false,
+            false,
+            n,
+            kv_d,
+            d,
+            1.0,
+            &xk_ro,
+            layer.w_k.bf16_ref()?,
+            0.0,
+            &mut k_pre,
+        )?;
+        env.gemm_bf16(
+            false,
+            false,
+            n,
+            kv_d,
+            d,
+            1.0,
+            &xv_ro,
+            layer.w_v.bf16_ref()?,
+            0.0,
+            &mut v_out,
+        )?;
 
         if let (Some(pi), Some(tmp_all)) = (lora_idx, scratch.lora_tmp.as_mut()) {
             let lp = &layer.pass_loras[pi];
             let mut tmp = tmp_all.slice_mut(0..n * r);
-            kb.lora_fwd_bf16(env, &xq_ro, lp.q.a.bf16_ref()?, lp.q.b.bf16_ref()?, &mut tmp, &mut q_pre, n, d, r, d, lscale, true)?;
-            kb.lora_fwd_bf16(env, &xk_ro, lp.k.a.bf16_ref()?, lp.k.b.bf16_ref()?, &mut tmp, &mut k_pre, n, d, r, kv_d, lscale, true)?;
-            kb.lora_fwd_bf16(env, &xv_ro, lp.v.a.bf16_ref()?, lp.v.b.bf16_ref()?, &mut tmp, &mut v_out, n, d, r, kv_d, lscale, true)?;
+            kb.lora_fwd_bf16(
+                env,
+                &xq_ro,
+                lp.q.a.bf16_ref()?,
+                lp.q.b.bf16_ref()?,
+                &mut tmp,
+                &mut q_pre,
+                n,
+                d,
+                r,
+                d,
+                lscale,
+                true,
+            )?;
+            kb.lora_fwd_bf16(
+                env,
+                &xk_ro,
+                lp.k.a.bf16_ref()?,
+                lp.k.b.bf16_ref()?,
+                &mut tmp,
+                &mut k_pre,
+                n,
+                d,
+                r,
+                kv_d,
+                lscale,
+                true,
+            )?;
+            kb.lora_fwd_bf16(
+                env,
+                &xv_ro,
+                lp.v.a.bf16_ref()?,
+                lp.v.b.bf16_ref()?,
+                &mut tmp,
+                &mut v_out,
+                n,
+                d,
+                r,
+                kv_d,
+                lscale,
+                true,
+            )?;
         }
         if let (Some(tl), Some(tmp_all)) = (layer.task_lora.as_ref(), scratch.lora_tmp.as_mut()) {
             let mut tmp = tmp_all.slice_mut(0..n * tr);
-            kb.lora_fwd_bf16(env, &xq_ro, tl.q.a.bf16_ref()?, tl.q.b.bf16_ref()?, &mut tmp, &mut q_pre, n, d, tr, d, tscale, true)?;
-            kb.lora_fwd_bf16(env, &xk_ro, tl.k.a.bf16_ref()?, tl.k.b.bf16_ref()?, &mut tmp, &mut k_pre, n, d, tr, kv_d, tscale, true)?;
-            kb.lora_fwd_bf16(env, &xv_ro, tl.v.a.bf16_ref()?, tl.v.b.bf16_ref()?, &mut tmp, &mut v_out, n, d, tr, kv_d, tscale, true)?;
+            kb.lora_fwd_bf16(
+                env,
+                &xq_ro,
+                tl.q.a.bf16_ref()?,
+                tl.q.b.bf16_ref()?,
+                &mut tmp,
+                &mut q_pre,
+                n,
+                d,
+                tr,
+                d,
+                tscale,
+                true,
+            )?;
+            kb.lora_fwd_bf16(
+                env,
+                &xk_ro,
+                tl.k.a.bf16_ref()?,
+                tl.k.b.bf16_ref()?,
+                &mut tmp,
+                &mut k_pre,
+                n,
+                d,
+                tr,
+                kv_d,
+                tscale,
+                true,
+            )?;
+            kb.lora_fwd_bf16(
+                env,
+                &xv_ro,
+                tl.v.a.bf16_ref()?,
+                tl.v.b.bf16_ref()?,
+                &mut tmp,
+                &mut v_out,
+                n,
+                d,
+                tr,
+                kv_d,
+                tscale,
+                true,
+            )?;
         }
     }
 
@@ -379,15 +564,39 @@ fn layer_forward_kv_bf16(
         let k_pre_ro = scratch.k_pre.slice(0..nkvd);
         let mut q_rot = scratch.q_rot.slice_mut(0..nd);
         let mut k_rot = scratch.k_rot.slice_mut(0..nkvd);
-        kb.rope_bf16_offset(env, &q_pre_ro, &mut q_rot, b, t_new, hq, dh, cfg.rope_theta, pos_offset, false)?;
-        kb.rope_bf16_offset(env, &k_pre_ro, &mut k_rot, b, t_new, hkv, dh, cfg.rope_theta, pos_offset, false)?;
+        kb.rope_bf16_offset(
+            env,
+            &q_pre_ro,
+            &mut q_rot,
+            b,
+            t_new,
+            hq,
+            dh,
+            cfg.rope_theta,
+            pos_offset,
+            false,
+        )?;
+        kb.rope_bf16_offset(
+            env,
+            &k_pre_ro,
+            &mut k_rot,
+            b,
+            t_new,
+            hkv,
+            dh,
+            cfg.rope_theta,
+            pos_offset,
+            false,
+        )?;
     }
 
     // 5. Append K_rot and V to contiguous KV cache at pos_offset (+ optional single-step save for adaptive carry)
     {
         let k_rot_ro = scratch.k_rot.slice(0..nkvd);
         let v_ro = scratch.v.slice(0..nkvd);
-        kb.kv_cache_append_bf16(env, &k_rot_ro, k_cache, b, t_new, hkv, max_t, dh, pos_offset)?;
+        kb.kv_cache_append_bf16(
+            env, &k_rot_ro, k_cache, b, t_new, hkv, max_t, dh, pos_offset,
+        )?;
         kb.kv_cache_append_bf16(env, &v_ro, v_cache, b, t_new, hkv, max_t, dh, pos_offset)?;
         if let Some(slot_li) = save_kv_slot {
             if t_new == 1 && slot_li < scratch.last_k_rot.len() {
@@ -405,8 +614,20 @@ fn layer_forward_kv_bf16(
         let mut attn_raw = scratch.attn_raw.slice_mut(0..nd);
         let attn_scale = 1.0f32 / (dh as f32).sqrt();
         kb.flash_decode_bf16_fwd(
-            env, &q_rot_ro, k_cache, v_cache, &mut attn_raw,
-            b, t_new, hq, hkv, max_t, dh, pos_offset, attn_scale, true,
+            env,
+            &q_rot_ro,
+            k_cache,
+            v_cache,
+            &mut attn_raw,
+            b,
+            t_new,
+            hq,
+            hkv,
+            max_t,
+            dh,
+            pos_offset,
+            attn_scale,
+            true,
         )?;
     }
 
@@ -414,15 +635,52 @@ fn layer_forward_kv_bf16(
     {
         let attn_raw_ro = scratch.attn_raw.slice(0..nd);
         let mut attn_out = scratch.attn_out.slice_mut(0..nd);
-        env.gemm_bf16(false, false, n, d, d, 1.0, &attn_raw_ro, layer.w_o.bf16_ref()?, 0.0, &mut attn_out)?;
+        env.gemm_bf16(
+            false,
+            false,
+            n,
+            d,
+            d,
+            1.0,
+            &attn_raw_ro,
+            layer.w_o.bf16_ref()?,
+            0.0,
+            &mut attn_out,
+        )?;
         if let (Some(pi), Some(tmp_all)) = (lora_idx, scratch.lora_tmp.as_mut()) {
             let lp = &layer.pass_loras[pi];
             let mut tmp = tmp_all.slice_mut(0..n * r);
-            kb.lora_fwd_bf16(env, &attn_raw_ro, lp.o.a.bf16_ref()?, lp.o.b.bf16_ref()?, &mut tmp, &mut attn_out, n, d, r, d, lscale, true)?;
+            kb.lora_fwd_bf16(
+                env,
+                &attn_raw_ro,
+                lp.o.a.bf16_ref()?,
+                lp.o.b.bf16_ref()?,
+                &mut tmp,
+                &mut attn_out,
+                n,
+                d,
+                r,
+                d,
+                lscale,
+                true,
+            )?;
         }
         if let (Some(tl), Some(tmp_all)) = (layer.task_lora.as_ref(), scratch.lora_tmp.as_mut()) {
             let mut tmp = tmp_all.slice_mut(0..n * tr);
-            kb.lora_fwd_bf16(env, &attn_raw_ro, tl.o.a.bf16_ref()?, tl.o.b.bf16_ref()?, &mut tmp, &mut attn_out, n, d, tr, d, tscale, true)?;
+            kb.lora_fwd_bf16(
+                env,
+                &attn_raw_ro,
+                tl.o.a.bf16_ref()?,
+                tl.o.b.bf16_ref()?,
+                &mut tmp,
+                &mut attn_out,
+                n,
+                d,
+                tr,
+                d,
+                tscale,
+                true,
+            )?;
         }
     }
 
@@ -433,7 +691,17 @@ fn layer_forward_kv_bf16(
         let mut x_mid = scratch.x_mid.slice_mut(0..nd);
         let mut inv_r = scratch.inv_r.slice_mut(0..n);
         kb.sandwich_res_rmsnorm_fwd_bf16(
-            env, x, &attn_out_ro, &layer.n2.data, &mut z1, &mut x_mid, &mut inv_r, n, d, res_scale, cfg.rms_eps,
+            env,
+            x,
+            &attn_out_ro,
+            &layer.n2.data,
+            &mut z1,
+            &mut x_mid,
+            &mut inv_r,
+            n,
+            d,
+            res_scale,
+            cfg.rms_eps,
         )?;
     }
 
@@ -442,31 +710,129 @@ fn layer_forward_kv_bf16(
         let x_mid_ro = scratch.x_mid.slice(0..nd);
         let mut x_n3 = scratch.x_n3.slice_mut(0..nd);
         let mut inv_r = scratch.inv_r.slice_mut(0..n);
-        kb.rmsnorm_fwd_bf16(env, &x_mid_ro, &layer.n3.data, &mut x_n3, &mut inv_r, n, d, cfg.rms_eps)?;
+        kb.rmsnorm_fwd_bf16(
+            env,
+            &x_mid_ro,
+            &layer.n3.data,
+            &mut x_n3,
+            &mut inv_r,
+            n,
+            d,
+            cfg.rms_eps,
+        )?;
     }
     if let (Some((ma, mb)), Some(rgs)) = (msg, &layer.read_gates) {
         let x_n3_ro = scratch.x_n3.slice(0..nd);
         let mut xff = scratch.x_ffn.as_mut().unwrap().slice_mut(0..nd);
-        kb.read_gate_blend_fwd_bf16(env, &x_n3_ro, ma, mb, &rgs[3].gate.data, &rgs[3].wa.data, &rgs[3].wb.data, &mut xff, n, d)?;
+        kb.read_gate_blend_fwd_bf16(
+            env,
+            &x_n3_ro,
+            ma,
+            mb,
+            &rgs[3].gate.data,
+            &rgs[3].wa.data,
+            &rgs[3].wb.data,
+            &mut xff,
+            n,
+            d,
+        )?;
     }
 
     // 10. SwiGLU MLP (+ pass LoRA + task LoRA)
     {
-        let xff_ro = if use_rg { scratch.x_ffn.as_ref().unwrap().slice(0..nd) } else { scratch.x_n3.slice(0..nd) };
+        let xff_ro = if use_rg {
+            scratch.x_ffn.as_ref().unwrap().slice(0..nd)
+        } else {
+            scratch.x_n3.slice(0..nd)
+        };
         let mut u = scratch.u.slice_mut(0..ndff);
         let mut v_ff = scratch.v_ff.slice_mut(0..ndff);
-        env.gemm_bf16(false, false, n, d_ff, d, 1.0, &xff_ro, layer.w_gate.bf16_ref()?, 0.0, &mut u)?;
-        env.gemm_bf16(false, false, n, d_ff, d, 1.0, &xff_ro, layer.w_up.bf16_ref()?, 0.0, &mut v_ff)?;
+        env.gemm_bf16(
+            false,
+            false,
+            n,
+            d_ff,
+            d,
+            1.0,
+            &xff_ro,
+            layer.w_gate.bf16_ref()?,
+            0.0,
+            &mut u,
+        )?;
+        env.gemm_bf16(
+            false,
+            false,
+            n,
+            d_ff,
+            d,
+            1.0,
+            &xff_ro,
+            layer.w_up.bf16_ref()?,
+            0.0,
+            &mut v_ff,
+        )?;
         if let (Some(pi), Some(tmp_all)) = (lora_idx, scratch.lora_tmp.as_mut()) {
             let lp = &layer.pass_loras[pi];
             let mut tmp = tmp_all.slice_mut(0..n * r);
-            kb.lora_fwd_bf16(env, &xff_ro, lp.gate.a.bf16_ref()?, lp.gate.b.bf16_ref()?, &mut tmp, &mut u, n, d, r, d_ff, lscale, true)?;
-            kb.lora_fwd_bf16(env, &xff_ro, lp.up.a.bf16_ref()?, lp.up.b.bf16_ref()?, &mut tmp, &mut v_ff, n, d, r, d_ff, lscale, true)?;
+            kb.lora_fwd_bf16(
+                env,
+                &xff_ro,
+                lp.gate.a.bf16_ref()?,
+                lp.gate.b.bf16_ref()?,
+                &mut tmp,
+                &mut u,
+                n,
+                d,
+                r,
+                d_ff,
+                lscale,
+                true,
+            )?;
+            kb.lora_fwd_bf16(
+                env,
+                &xff_ro,
+                lp.up.a.bf16_ref()?,
+                lp.up.b.bf16_ref()?,
+                &mut tmp,
+                &mut v_ff,
+                n,
+                d,
+                r,
+                d_ff,
+                lscale,
+                true,
+            )?;
         }
         if let (Some(tl), Some(tmp_all)) = (layer.task_lora.as_ref(), scratch.lora_tmp.as_mut()) {
             let mut tmp = tmp_all.slice_mut(0..n * tr);
-            kb.lora_fwd_bf16(env, &xff_ro, tl.gate.a.bf16_ref()?, tl.gate.b.bf16_ref()?, &mut tmp, &mut u, n, d, tr, d_ff, tscale, true)?;
-            kb.lora_fwd_bf16(env, &xff_ro, tl.up.a.bf16_ref()?, tl.up.b.bf16_ref()?, &mut tmp, &mut v_ff, n, d, tr, d_ff, tscale, true)?;
+            kb.lora_fwd_bf16(
+                env,
+                &xff_ro,
+                tl.gate.a.bf16_ref()?,
+                tl.gate.b.bf16_ref()?,
+                &mut tmp,
+                &mut u,
+                n,
+                d,
+                tr,
+                d_ff,
+                tscale,
+                true,
+            )?;
+            kb.lora_fwd_bf16(
+                env,
+                &xff_ro,
+                tl.up.a.bf16_ref()?,
+                tl.up.b.bf16_ref()?,
+                &mut tmp,
+                &mut v_ff,
+                n,
+                d,
+                tr,
+                d_ff,
+                tscale,
+                true,
+            )?;
         }
     }
     {
@@ -478,15 +844,52 @@ fn layer_forward_kv_bf16(
     {
         let swig_ro = scratch.swig.slice(0..ndff);
         let mut ffn_out = scratch.ffn_out.slice_mut(0..nd);
-        env.gemm_bf16(false, false, n, d, d_ff, 1.0, &swig_ro, layer.w_down.bf16_ref()?, 0.0, &mut ffn_out)?;
+        env.gemm_bf16(
+            false,
+            false,
+            n,
+            d,
+            d_ff,
+            1.0,
+            &swig_ro,
+            layer.w_down.bf16_ref()?,
+            0.0,
+            &mut ffn_out,
+        )?;
         if let (Some(pi), Some(tmp_all)) = (lora_idx, scratch.lora_tmp.as_mut()) {
             let lp = &layer.pass_loras[pi];
             let mut tmp = tmp_all.slice_mut(0..n * r);
-            kb.lora_fwd_bf16(env, &swig_ro, lp.down.a.bf16_ref()?, lp.down.b.bf16_ref()?, &mut tmp, &mut ffn_out, n, d_ff, r, d, lscale, true)?;
+            kb.lora_fwd_bf16(
+                env,
+                &swig_ro,
+                lp.down.a.bf16_ref()?,
+                lp.down.b.bf16_ref()?,
+                &mut tmp,
+                &mut ffn_out,
+                n,
+                d_ff,
+                r,
+                d,
+                lscale,
+                true,
+            )?;
         }
         if let (Some(tl), Some(tmp_all)) = (layer.task_lora.as_ref(), scratch.lora_tmp.as_mut()) {
             let mut tmp = tmp_all.slice_mut(0..n * tr);
-            kb.lora_fwd_bf16(env, &swig_ro, tl.down.a.bf16_ref()?, tl.down.b.bf16_ref()?, &mut tmp, &mut ffn_out, n, d_ff, tr, d, tscale, true)?;
+            kb.lora_fwd_bf16(
+                env,
+                &swig_ro,
+                tl.down.a.bf16_ref()?,
+                tl.down.b.bf16_ref()?,
+                &mut tmp,
+                &mut ffn_out,
+                n,
+                d_ff,
+                tr,
+                d,
+                tscale,
+                true,
+            )?;
         }
     }
 
@@ -497,7 +900,17 @@ fn layer_forward_kv_bf16(
         let mut z2 = scratch.z2.slice_mut(0..nd);
         let mut inv_r = scratch.inv_r.slice_mut(0..n);
         kb.sandwich_res_rmsnorm_fwd_bf16(
-            env, &x_mid_ro, &ffn_out_ro, &layer.n4.data, &mut z2, y_out, &mut inv_r, n, d, res_scale, cfg.rms_eps,
+            env,
+            &x_mid_ro,
+            &ffn_out_ro,
+            &layer.n4.data,
+            &mut z2,
+            y_out,
+            &mut inv_r,
+            n,
+            d,
+            res_scale,
+            cfg.rms_eps,
         )?;
     }
 
@@ -512,7 +925,10 @@ fn compute_mean_entropy_from_bf16(logits_bf16: &[bf16], b: usize, v: usize) -> f
     let mut sum_ent = 0.0f64;
     for bi in 0..b {
         let row = &logits_bf16[bi * v..(bi + 1) * v];
-        let mx = row.iter().map(|x| x.to_f32()).fold(f32::NEG_INFINITY, f32::max);
+        let mx = row
+            .iter()
+            .map(|x| x.to_f32())
+            .fold(f32::NEG_INFINITY, f32::max);
         let mut sum_e = 0.0f64;
         for x in row {
             sum_e += ((x.to_f32() - mx) as f64).exp();
@@ -646,18 +1062,25 @@ impl LoopedTransformer {
         logits_out: &mut CudaSlice<bf16>,
     ) -> Result<()> {
         if b == 0 || t_new == 0 {
-            return Err(anyhow!("forward_kv_step_into_bf16 requires b > 0 and t_new > 0"));
+            return Err(anyhow!(
+                "forward_kv_step_into_bf16 requires b > 0 and t_new > 0"
+            ));
         }
         if b > cache.max_b {
             return Err(anyhow!("batch {b} exceeds cache.max_b {}", cache.max_b));
         }
         if k_passes == 0 || k_passes > cache.k_max {
-            return Err(anyhow!("k_passes {k_passes} out of range 1..={}", cache.k_max));
+            return Err(anyhow!(
+                "k_passes {k_passes} out of range 1..={}",
+                cache.k_max
+            ));
         }
         if cache.seq_len + t_new > cache.max_t {
             return Err(anyhow!(
                 "KV cache overflow: seq_len({}) + t_new({}) > max_t({})",
-                cache.seq_len, t_new, cache.max_t
+                cache.seq_len,
+                t_new,
+                cache.max_t
             ));
         }
         let n = b * t_new;
@@ -688,9 +1111,23 @@ impl LoopedTransformer {
                 let x_ro = scratch.h.slice(0..nd);
                 let mut y_mut = scratch.h_next.slice_mut(0..nd);
                 layer_forward_kv_bf16(
-                    layer, env, kb, &self.cfg, &x_ro, &mut y_mut, &mut scratch.layer,
-                    &mut cache.k_prelude[li], &mut cache.v_prelude[li],
-                    None, None, b, t_new, max_t, pos_offset, 1.0, None,
+                    layer,
+                    env,
+                    kb,
+                    &self.cfg,
+                    &x_ro,
+                    &mut y_mut,
+                    &mut scratch.layer,
+                    &mut cache.k_prelude[li],
+                    &mut cache.v_prelude[li],
+                    None,
+                    None,
+                    b,
+                    t_new,
+                    max_t,
+                    pos_offset,
+                    1.0,
+                    None,
                 )?;
             }
             std::mem::swap(&mut scratch.h, &mut scratch.h_next);
@@ -712,7 +1149,16 @@ impl LoopedTransformer {
             let hp_ro = scratch.h_prelude.slice(0..nd);
             let mut ma_mut = scratch.ma_curr.slice_mut(0..nd);
             let mut inv_r = scratch.layer.inv_r.slice_mut(0..n);
-            kb.rmsnorm_fwd_bf16(env, &hp_ro, &na.data, &mut ma_mut, &mut inv_r, n, d, self.cfg.rms_eps)?;
+            kb.rmsnorm_fwd_bf16(
+                env,
+                &hp_ro,
+                &na.data,
+                &mut ma_mut,
+                &mut inv_r,
+                n,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
 
         // 3. Loop passes 0..k_passes
@@ -742,9 +1188,23 @@ impl LoopedTransformer {
                     let mb_v = scratch.mb_curr.slice(0..nd);
                     let msg = if use_msg { Some((&ma_v, &mb_v)) } else { None };
                     layer_forward_kv_bf16(
-                        layer, env, kb, &self.cfg, &x_ro, &mut y_mut, &mut scratch.layer,
-                        &mut cache.k_loop[slot], &mut cache.v_loop[slot],
-                        msg, Some(k), b, t_new, max_t, pos_offset, loop_res_scale, None,
+                        layer,
+                        env,
+                        kb,
+                        &self.cfg,
+                        &x_ro,
+                        &mut y_mut,
+                        &mut scratch.layer,
+                        &mut cache.k_loop[slot],
+                        &mut cache.v_loop[slot],
+                        msg,
+                        Some(k),
+                        b,
+                        t_new,
+                        max_t,
+                        pos_offset,
+                        loop_res_scale,
+                        None,
                     )?;
                 }
                 std::mem::swap(&mut scratch.cur, &mut scratch.cur_next);
@@ -762,11 +1222,29 @@ impl LoopedTransformer {
                 if self.cfg.loop_mode == LoopMode::MessageOnly {
                     let hb2_ro = scratch.h_b2.slice(0..nd);
                     let mut ma_mut = scratch.ma_curr.slice_mut(0..nd);
-                    kb.rmsnorm_fwd_bf16(env, &hb2_ro, &na.data, &mut ma_mut, &mut inv_r, n, d, self.cfg.rms_eps)?;
+                    kb.rmsnorm_fwd_bf16(
+                        env,
+                        &hb2_ro,
+                        &na.data,
+                        &mut ma_mut,
+                        &mut inv_r,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                 }
                 let cur_ro = scratch.cur.slice(0..nd);
                 let mut mb_mut = scratch.mb_curr.slice_mut(0..nd);
-                kb.rmsnorm_fwd_bf16(env, &cur_ro, &nb.data, &mut mb_mut, &mut inv_r, n, d, self.cfg.rms_eps)?;
+                kb.rmsnorm_fwd_bf16(
+                    env,
+                    &cur_ro,
+                    &nb.data,
+                    &mut mb_mut,
+                    &mut inv_r,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
 
             if let Some(wg) = &self.write_gate {
@@ -774,9 +1252,29 @@ impl LoopedTransformer {
                 let mut h_norm = scratch.wg_h_norm.as_mut().unwrap().slice_mut(0..nd);
                 let mut inv_r = scratch.layer.inv_r.slice_mut(0..n);
                 let mut z = scratch.wg_z.as_mut().unwrap().slice_mut(0..n);
-                kb.rmsnorm_fwd_bf16(env, &cur_ro, &wg.norm_w.data, &mut h_norm, &mut inv_r, n, d, self.cfg.rms_eps)?;
+                kb.rmsnorm_fwd_bf16(
+                    env,
+                    &cur_ro,
+                    &wg.norm_w.data,
+                    &mut h_norm,
+                    &mut inv_r,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
                 let h_norm_ro = scratch.wg_h_norm.as_ref().unwrap().slice(0..nd);
-                env.gemm_bf16(false, false, n, 1, d, 1.0, &h_norm_ro, wg.proj_w.bf16_ref()?, 0.0, &mut z)?;
+                env.gemm_bf16(
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    &h_norm_ro,
+                    wg.proj_w.bf16_ref()?,
+                    0.0,
+                    &mut z,
+                )?;
                 kb.add_scalar_bias_bf16(env, &mut z, &wg.proj_b.data, n)?;
                 let z_ro = scratch.wg_z.as_ref().unwrap().slice(0..n);
                 let h_ro = scratch.h.slice(0..nd);
@@ -801,14 +1299,16 @@ impl LoopedTransformer {
                         (&left[src_slot], &mut right[0])
                     };
                     let mut dk_v = dst_k.slice_mut(0..copy_elems);
-                    env.stream.memcpy_dtod(&src_k.slice(0..copy_elems), &mut dk_v)?;
+                    env.stream
+                        .memcpy_dtod(&src_k.slice(0..copy_elems), &mut dk_v)?;
 
                     let (src_v, dst_v) = {
                         let (left, right) = cache.v_loop.split_at_mut(dst_slot);
                         (&left[src_slot], &mut right[0])
                     };
                     let mut dv_v = dst_v.slice_mut(0..copy_elems);
-                    env.stream.memcpy_dtod(&src_v.slice(0..copy_elems), &mut dv_v)?;
+                    env.stream
+                        .memcpy_dtod(&src_v.slice(0..copy_elems), &mut dv_v)?;
                 }
             }
         }
@@ -819,9 +1319,23 @@ impl LoopedTransformer {
                 let x_ro = scratch.h.slice(0..nd);
                 let mut y_mut = scratch.h_next.slice_mut(0..nd);
                 layer_forward_kv_bf16(
-                    layer, env, kb, &self.cfg, &x_ro, &mut y_mut, &mut scratch.layer,
-                    &mut cache.k_coda[li], &mut cache.v_coda[li],
-                    None, None, b, t_new, max_t, pos_offset, 1.0, None,
+                    layer,
+                    env,
+                    kb,
+                    &self.cfg,
+                    &x_ro,
+                    &mut y_mut,
+                    &mut scratch.layer,
+                    &mut cache.k_coda[li],
+                    &mut cache.v_coda[li],
+                    None,
+                    None,
+                    b,
+                    t_new,
+                    max_t,
+                    pos_offset,
+                    1.0,
+                    None,
                 )?;
             }
             std::mem::swap(&mut scratch.h, &mut scratch.h_next);
@@ -832,7 +1346,16 @@ impl LoopedTransformer {
             let h_ro = scratch.h.slice(0..nd);
             let mut yf_mut = scratch.y_final.slice_mut(0..nd);
             let mut inv_r = scratch.layer.inv_r.slice_mut(0..n);
-            kb.rmsnorm_fwd_bf16(env, &h_ro, &self.final_norm.data, &mut yf_mut, &mut inv_r, n, d, self.cfg.rms_eps)?;
+            kb.rmsnorm_fwd_bf16(
+                env,
+                &h_ro,
+                &self.final_norm.data,
+                &mut yf_mut,
+                &mut inv_r,
+                n,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
         {
             let yf_ro = scratch.y_final.slice(0..nd);
@@ -842,7 +1365,18 @@ impl LoopedTransformer {
         {
             let last_y_ro = cache.last_y_final.slice(0..b * d);
             let mut l_mut = logits_out.slice_mut(0..b * v);
-            env.gemm_bf16(false, true, b, v, d, 1.0, &last_y_ro, self.embed.bf16_ref()?, 0.0, &mut l_mut)?;
+            env.gemm_bf16(
+                false,
+                true,
+                b,
+                v,
+                d,
+                1.0,
+                &last_y_ro,
+                self.embed.bf16_ref()?,
+                0.0,
+                &mut l_mut,
+            )?;
         }
 
         cache.seq_len += t_new;
@@ -917,7 +1451,10 @@ impl LoopedTransformer {
         mut policy: Option<&mut P>,
     ) -> Result<(CudaSlice<bf16>, PonderTrace)> {
         if b == 0 || b > cache.max_b {
-            return Err(anyhow!("invalid batch size {b} for cache.max_b {}", cache.max_b));
+            return Err(anyhow!(
+                "invalid batch size {b} for cache.max_b {}",
+                cache.max_b
+            ));
         }
         if k_max == 0 || k_max > cache.k_max {
             return Err(anyhow!("k_max {k_max} out of range 1..={}", cache.k_max));
@@ -925,7 +1462,8 @@ impl LoopedTransformer {
         if cache.seq_len + 1 > cache.max_t {
             return Err(anyhow!(
                 "KV cache overflow in adaptive decode: seq_len({}) + 1 > max_t({})",
-                cache.seq_len, cache.max_t
+                cache.seq_len,
+                cache.max_t
             ));
         }
         if next_tokens.len() != b {
@@ -955,9 +1493,23 @@ impl LoopedTransformer {
                 let x_ro = scratch.h.slice(0..nd);
                 let mut y_mut = scratch.h_next.slice_mut(0..nd);
                 layer_forward_kv_bf16(
-                    layer, env, kb, &self.cfg, &x_ro, &mut y_mut, &mut scratch.layer,
-                    &mut cache.k_prelude[li], &mut cache.v_prelude[li],
-                    None, None, b, 1, max_t, pos_offset, 1.0, None,
+                    layer,
+                    env,
+                    kb,
+                    &self.cfg,
+                    &x_ro,
+                    &mut y_mut,
+                    &mut scratch.layer,
+                    &mut cache.k_prelude[li],
+                    &mut cache.v_prelude[li],
+                    None,
+                    None,
+                    b,
+                    1,
+                    max_t,
+                    pos_offset,
+                    1.0,
+                    None,
                 )?;
             }
             std::mem::swap(&mut scratch.h, &mut scratch.h_next);
@@ -975,7 +1527,16 @@ impl LoopedTransformer {
             let hp_ro = scratch.h_prelude.slice(0..nd);
             let mut ma_mut = scratch.ma_curr.slice_mut(0..nd);
             let mut inv_r = scratch.layer.inv_r.slice_mut(0..b);
-            kb.rmsnorm_fwd_bf16(env, &hp_ro, &na.data, &mut ma_mut, &mut inv_r, b, d, self.cfg.rms_eps)?;
+            kb.rmsnorm_fwd_bf16(
+                env,
+                &hp_ro,
+                &na.data,
+                &mut ma_mut,
+                &mut inv_r,
+                b,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
 
         let mut trace = PonderTrace::new();
@@ -990,8 +1551,12 @@ impl LoopedTransformer {
             {
                 let mut cur_mut = scratch.cur.slice_mut(0..nd);
                 match self.cfg.loop_mode {
-                    LoopMode::MessageOnly => env.stream.memcpy_dtod(&scratch.h_prelude.slice(0..nd), &mut cur_mut)?,
-                    LoopMode::ChainOnly | LoopMode::Both => env.stream.memcpy_dtod(&scratch.h.slice(0..nd), &mut cur_mut)?,
+                    LoopMode::MessageOnly => env
+                        .stream
+                        .memcpy_dtod(&scratch.h_prelude.slice(0..nd), &mut cur_mut)?,
+                    LoopMode::ChainOnly | LoopMode::Both => env
+                        .stream
+                        .memcpy_dtod(&scratch.h.slice(0..nd), &mut cur_mut)?,
                 }
             }
             let use_msg = k > 0 && self.cfg.loop_mode != LoopMode::ChainOnly;
@@ -1005,9 +1570,23 @@ impl LoopedTransformer {
                     let mb_v = scratch.mb_curr.slice(0..nd);
                     let msg = if use_msg { Some((&ma_v, &mb_v)) } else { None };
                     layer_forward_kv_bf16(
-                        layer, env, kb, &self.cfg, &x_ro, &mut y_mut, &mut scratch.layer,
-                        &mut cache.k_loop[slot], &mut cache.v_loop[slot],
-                        msg, Some(k), b, 1, max_t, pos_offset, loop_res_scale, Some(li),
+                        layer,
+                        env,
+                        kb,
+                        &self.cfg,
+                        &x_ro,
+                        &mut y_mut,
+                        &mut scratch.layer,
+                        &mut cache.k_loop[slot],
+                        &mut cache.v_loop[slot],
+                        msg,
+                        Some(k),
+                        b,
+                        1,
+                        max_t,
+                        pos_offset,
+                        loop_res_scale,
+                        Some(li),
                     )?;
                 }
                 std::mem::swap(&mut scratch.cur, &mut scratch.cur_next);
@@ -1025,11 +1604,29 @@ impl LoopedTransformer {
                 if self.cfg.loop_mode == LoopMode::MessageOnly {
                     let hb2_ro = scratch.h_b2.slice(0..nd);
                     let mut ma_mut = scratch.ma_curr.slice_mut(0..nd);
-                    kb.rmsnorm_fwd_bf16(env, &hb2_ro, &na.data, &mut ma_mut, &mut inv_r, b, d, self.cfg.rms_eps)?;
+                    kb.rmsnorm_fwd_bf16(
+                        env,
+                        &hb2_ro,
+                        &na.data,
+                        &mut ma_mut,
+                        &mut inv_r,
+                        b,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                 }
                 let cur_ro = scratch.cur.slice(0..nd);
                 let mut mb_mut = scratch.mb_curr.slice_mut(0..nd);
-                kb.rmsnorm_fwd_bf16(env, &cur_ro, &nb.data, &mut mb_mut, &mut inv_r, b, d, self.cfg.rms_eps)?;
+                kb.rmsnorm_fwd_bf16(
+                    env,
+                    &cur_ro,
+                    &nb.data,
+                    &mut mb_mut,
+                    &mut inv_r,
+                    b,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
 
             if let Some(wg) = &self.write_gate {
@@ -1037,9 +1634,29 @@ impl LoopedTransformer {
                 let mut h_norm = scratch.wg_h_norm.as_mut().unwrap().slice_mut(0..nd);
                 let mut inv_r = scratch.layer.inv_r.slice_mut(0..b);
                 let mut z = scratch.wg_z.as_mut().unwrap().slice_mut(0..b);
-                kb.rmsnorm_fwd_bf16(env, &cur_ro, &wg.norm_w.data, &mut h_norm, &mut inv_r, b, d, self.cfg.rms_eps)?;
+                kb.rmsnorm_fwd_bf16(
+                    env,
+                    &cur_ro,
+                    &wg.norm_w.data,
+                    &mut h_norm,
+                    &mut inv_r,
+                    b,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
                 let h_norm_ro = scratch.wg_h_norm.as_ref().unwrap().slice(0..nd);
-                env.gemm_bf16(false, false, b, 1, d, 1.0, &h_norm_ro, wg.proj_w.bf16_ref()?, 0.0, &mut z)?;
+                env.gemm_bf16(
+                    false,
+                    false,
+                    b,
+                    1,
+                    d,
+                    1.0,
+                    &h_norm_ro,
+                    wg.proj_w.bf16_ref()?,
+                    0.0,
+                    &mut z,
+                )?;
                 kb.add_scalar_bias_bf16(env, &mut z, &wg.proj_b.data, b)?;
                 let z_ro = scratch.wg_z.as_ref().unwrap().slice(0..b);
                 let h_ro = scratch.h.slice(0..nd);
@@ -1067,9 +1684,23 @@ impl LoopedTransformer {
                     let x_ro = scratch.coda_h.slice(0..nd);
                     let mut y_mut = scratch.coda_next.slice_mut(0..nd);
                     layer_forward_kv_bf16(
-                        layer, env, kb, &self.cfg, &x_ro, &mut y_mut, &mut scratch.layer,
-                        &mut cache.k_coda[li], &mut cache.v_coda[li],
-                        None, None, b, 1, max_t, pos_offset, 1.0, None,
+                        layer,
+                        env,
+                        kb,
+                        &self.cfg,
+                        &x_ro,
+                        &mut y_mut,
+                        &mut scratch.layer,
+                        &mut cache.k_coda[li],
+                        &mut cache.v_coda[li],
+                        None,
+                        None,
+                        b,
+                        1,
+                        max_t,
+                        pos_offset,
+                        1.0,
+                        None,
                     )?;
                 }
                 std::mem::swap(&mut scratch.coda_h, &mut scratch.coda_next);
@@ -1078,7 +1709,16 @@ impl LoopedTransformer {
                 let ch_ro = scratch.coda_h.slice(0..nd);
                 let mut yf_mut = scratch.y_final.slice_mut(0..nd);
                 let mut inv_r = scratch.layer.inv_r.slice_mut(0..b);
-                kb.rmsnorm_fwd_bf16(env, &ch_ro, &self.final_norm.data, &mut yf_mut, &mut inv_r, b, d, self.cfg.rms_eps)?;
+                kb.rmsnorm_fwd_bf16(
+                    env,
+                    &ch_ro,
+                    &self.final_norm.data,
+                    &mut yf_mut,
+                    &mut inv_r,
+                    b,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
             {
                 let yf_ro = scratch.y_final.slice(0..nd);
@@ -1087,14 +1727,31 @@ impl LoopedTransformer {
                 } else {
                     scratch.logits_b.slice_mut(0..b * v)
                 };
-                env.gemm_bf16(false, true, b, v, d, 1.0, &yf_ro, self.embed.bf16_ref()?, 0.0, &mut target_logits)?;
+                env.gemm_bf16(
+                    false,
+                    true,
+                    b,
+                    v,
+                    d,
+                    1.0,
+                    &yf_ro,
+                    self.embed.bf16_ref()?,
+                    0.0,
+                    &mut target_logits,
+                )?;
             }
 
             if have_prev_logits {
                 let (cur_l, prev_l) = if cur_logits_in_a {
-                    (scratch.logits_a.slice(0..b * v), scratch.logits_b.slice(0..b * v))
+                    (
+                        scratch.logits_a.slice(0..b * v),
+                        scratch.logits_b.slice(0..b * v),
+                    )
                 } else {
-                    (scratch.logits_b.slice(0..b * v), scratch.logits_a.slice(0..b * v))
+                    (
+                        scratch.logits_b.slice(0..b * v),
+                        scratch.logits_a.slice(0..b * v),
+                    )
                 };
                 let mut kl_v = scratch.kl_buf.slice_mut(0..b);
                 kb.kl_div_rows_bf16(env, &cur_l, &prev_l, &mut kl_v, b, v)?;
@@ -1151,8 +1808,28 @@ impl LoopedTransformer {
                     let slot = kk * n_loop + li;
                     let k_src = scratch.layer.last_k_rot[li].slice(0..b * kv_d);
                     let v_src = scratch.layer.last_v[li].slice(0..b * kv_d);
-                    kb.kv_cache_append_bf16(env, &k_src, &mut cache.k_loop[slot], b, 1, hkv, max_t, dh, pos_offset)?;
-                    kb.kv_cache_append_bf16(env, &v_src, &mut cache.v_loop[slot], b, 1, hkv, max_t, dh, pos_offset)?;
+                    kb.kv_cache_append_bf16(
+                        env,
+                        &k_src,
+                        &mut cache.k_loop[slot],
+                        b,
+                        1,
+                        hkv,
+                        max_t,
+                        dh,
+                        pos_offset,
+                    )?;
+                    kb.kv_cache_append_bf16(
+                        env,
+                        &v_src,
+                        &mut cache.v_loop[slot],
+                        b,
+                        1,
+                        hkv,
+                        max_t,
+                        dh,
+                        pos_offset,
+                    )?;
                 }
             }
         }
@@ -1210,7 +1887,9 @@ impl LoopedTransformer {
             let mut results = Vec::with_capacity(prompts.len());
             for (idx, p) in prompts.iter().enumerate() {
                 let mut sub_cfg = gen_cfg.clone();
-                sub_cfg.seed = gen_cfg.seed.wrapping_add((idx as u64).wrapping_mul(0x9E3779B97F4A7C15));
+                sub_cfg.seed = gen_cfg
+                    .seed
+                    .wrapping_add((idx as u64).wrapping_mul(0x9E3779B97F4A7C15));
                 let mut one = self.generate_batch_bf16_with_policy(
                     env,
                     kb,
@@ -1252,7 +1931,8 @@ impl LoopedTransformer {
         let mut finished = vec![false; b];
 
         // Prefill prompt -> logits for first generated token
-        let first_logits_dev = self.prefill_bf16(env, kb, &mut cache, &flat_prompt, b, prompt_len, k_max)?;
+        let first_logits_dev =
+            self.prefill_bf16(env, kb, &mut cache, &flat_prompt, b, prompt_len, k_max)?;
         let mut logits_host = env.stream.clone_dtoh(&first_logits_dev)?;
         let mut last_y_host = env.stream.clone_dtoh(&cache.last_y_final.slice(0..b * d))?;
         for bi in 0..b {

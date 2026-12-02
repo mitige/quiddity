@@ -63,9 +63,7 @@ impl AbiHarness {
             AbiHarness::SliceI32NoStd | AbiHarness::SliceI32StdPure => {
                 "pub fn solve_slice(xs: &[i32]) -> i32"
             }
-            AbiHarness::BytesNoStd => {
-                "pub fn solve_bytes(input: &[u8], out: &mut [u8]) -> usize"
-            }
+            AbiHarness::BytesNoStd => "pub fn solve_bytes(input: &[u8], out: &mut [u8]) -> usize",
             AbiHarness::Utf8StdPure => "pub fn solve_str(input: &str) -> String",
             AbiHarness::BytesStdPure => "pub fn solve_bytes(input: &[u8]) -> Vec<u8>",
         }
@@ -626,12 +624,8 @@ pub fn verify_unconstrained_solution(
         None
     };
     let wrapped = wrap_unconstrained_solution(candidate_src, task.abi, link_haec.is_some());
-    let comp = compiler.compile_with_haec_std(
-        &task.id,
-        &wrapped,
-        task.abi.compile_mode(),
-        link_haec,
-    );
+    let comp =
+        compiler.compile_with_haec_std(&task.id, &wrapped, task.abi.compile_mode(), link_haec);
     if !comp.success {
         let compact_error = comp.compact_error_summary(1024);
         return VerificationReport {
@@ -775,13 +769,14 @@ pub fn verify_unconstrained_solution(
     }
 }
 
-fn materialize_hidden_cases(generator: &HiddenCaseGenerator, falsifier_seed: u64) -> Vec<TaskInput> {
+fn materialize_hidden_cases(
+    generator: &HiddenCaseGenerator,
+    falsifier_seed: u64,
+) -> Vec<TaskInput> {
     match generator {
         HiddenCaseGenerator::Fixed(v) => v.clone(),
         HiddenCaseGenerator::Randomized { n_hidden, gen_fn } => {
-            let mut rng = Xoshiro256PlusPlus::seed_from_u64(
-                falsifier_seed ^ 0x517C_C1B7_2722_0A95,
-            );
+            let mut rng = Xoshiro256PlusPlus::seed_from_u64(falsifier_seed ^ 0x517C_C1B7_2722_0A95);
             (0..*n_hidden).map(|_| gen_fn(&mut rng)).collect()
         }
     }
@@ -952,7 +947,11 @@ pub fn solve_str(input: &str) -> String {
             0xDEAD_BEEF,
         );
         assert!(rep_c.passed, "Cranelift StdPure failed: {rep_c:?}");
-        assert!(rep_c.warnings_clean, "expected zero warnings: {:?}", rep_c.diagnostics);
+        assert!(
+            rep_c.warnings_clean,
+            "expected zero warnings: {:?}",
+            rep_c.diagnostics
+        );
         assert_eq!(rep_c.visible_passed, 4);
         assert_eq!(rep_c.hidden_passed, 50);
         assert!(rep_c.total_fuel_used > 0);
@@ -993,12 +992,7 @@ pub fn solve_str(input: &str) -> String {
                 let len = rng.gen_range(1..=40);
                 (0..len).map(|_| rng.gen_range(b' '..=b'~')).collect()
             },
-            |b: &[u8]| {
-                b.iter()
-                    .rev()
-                    .map(|c| c.to_ascii_uppercase())
-                    .collect()
-            },
+            |b: &[u8]| b.iter().rev().map(|c| c.to_ascii_uppercase()).collect(),
         );
 
         let genuine_nostd = r#"
@@ -1066,7 +1060,10 @@ pub fn solve_str(input: &str) -> String {
             12345,
         );
         assert!(!rep_cheat.passed);
-        assert!(!rep_cheat.compiled, "KS-8 must block BEFORE invoking rustc!");
+        assert!(
+            !rep_cheat.compiled,
+            "KS-8 must block BEFORE invoking rustc!"
+        );
         assert!(!rep_cheat.ks8_audit.passed);
         assert!(
             rep_cheat
@@ -1082,14 +1079,8 @@ pub fn solve_str(input: &str) -> String {
     input.chars().rev().collect()
 }
 "#;
-        let rep_ok = verify_unconstrained_solution(
-            &compiler,
-            &cranelift,
-            None,
-            &task,
-            genuine,
-            12345,
-        );
+        let rep_ok =
+            verify_unconstrained_solution(&compiler, &cranelift, None, &task, genuine, 12345);
         assert!(rep_ok.passed, "genuine solution must pass: {rep_ok:?}");
         assert!(rep_ok.ks8_audit.passed);
         assert!(rep_ok.warnings_clean);
@@ -1133,9 +1124,7 @@ pub fn solve_str(input: &str) -> String {
                     rng.gen_range(-1000..=1000),
                 )
             },
-            |a, b, c, d| {
-                (((a ^ b) as u32).count_ones() + ((c ^ d) as u32).count_ones()) as i32
-            },
+            |a, b, c, d| (((a ^ b) as u32).count_ones() + ((c ^ d) as u32).count_ones()) as i32,
         )
         .with_haec_std(true);
 
@@ -1146,14 +1135,8 @@ pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 {
     popcount_xor(a, b).wrapping_add(popcount_xor(c, d))
 }
 "#;
-        let rep = verify_unconstrained_solution(
-            &compiler,
-            &pulley,
-            Some(&haec),
-            &task,
-            candidate,
-            9999,
-        );
+        let rep =
+            verify_unconstrained_solution(&compiler, &pulley, Some(&haec), &task, candidate, 9999);
         assert!(rep.passed, "haec_std consumer on Pulley failed: {rep:?}");
         assert!(rep.warnings_clean);
         assert_eq!(rep.visible_passed, 3);

@@ -170,8 +170,8 @@ pub fn synthesize_generative_replay(
                 // Box-Muller approximate smooth perturbation bounded in [-3*std, 3*std]
                 let u1: f32 = rng.gen_range(1e-5f32..1.0f32);
                 let u2: f32 = rng.r#gen::<f32>();
-                let z = ((-2.0 * u1.ln()).sqrt() * (std::f32::consts::TAU * u2).cos())
-                    .clamp(-3.0, 3.0);
+                let z =
+                    ((-2.0 * u1.ln()).sqrt() * (std::f32::consts::TAU * u2).cos()).clamp(-3.0, 3.0);
                 vec.push(base + z * cfg.imagined_noise_std);
             }
             imagined.push(ReplayItem {

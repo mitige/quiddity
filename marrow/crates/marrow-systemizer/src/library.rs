@@ -54,7 +54,10 @@ impl SkillLibrary {
         if self.records.iter().any(|r| r.id == rec.id) {
             return Ok(());
         }
-        let mut f = OpenOptions::new().create(true).append(true).open(&self.path)?;
+        let mut f = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
         writeln!(f, "{}", serde_json::to_string(&rec)?)?;
         self.records.push(rec);
         Ok(())

@@ -26,8 +26,8 @@ use marrow_mirror::SelfMirror;
 use marrow_nn::{LoopedTransformer, ModelConfig};
 use marrow_systemizer::{
     BinOp, DslExpr, FoldOp, RustcWasmCompiler, SkillFamily, SkillLibrary, SkillRecord, SvsTask,
-    UnOp, WasmExecutor, build_svs_suite, emit_rust_scalar4, emit_rust_slice,
-    verify_candidate_with_falsifier, dsl::wrap_raw_rust_no_std, tasks::TaskKind,
+    UnOp, WasmExecutor, build_svs_suite, dsl::wrap_raw_rust_no_std, emit_rust_scalar4,
+    emit_rust_slice, tasks::TaskKind, verify_candidate_with_falsifier,
 };
 use marrow_token::{BOS_ID, ByteBpeTokenizer, EOS_ID, PAD_ID};
 use nursery::{
@@ -106,7 +106,10 @@ impl NeuralGuidedSynthesizer {
             ("add_ab".into(), Binary(Add, a(), b())),
             ("sub_ab".into(), Binary(Sub, a(), b())),
             ("mul_ab".into(), Binary(Mul, a(), b())),
-            ("mul_add".into(), Binary(Add, Box::new(Binary(Mul, a(), b())), c())),
+            (
+                "mul_add".into(),
+                Binary(Add, Box::new(Binary(Mul, a(), b())), c()),
+            ),
             (
                 "dot2".into(),
                 Binary(
@@ -159,7 +162,10 @@ impl NeuralGuidedSynthesizer {
                     Box::new(Binary(Max, b(), c())),
                 ),
             ),
-            ("max3".into(), Binary(Max, Box::new(Binary(Max, a(), b())), c())),
+            (
+                "max3".into(),
+                Binary(Max, Box::new(Binary(Max, a(), b())), c()),
+            ),
             (
                 "min4".into(),
                 Binary(
@@ -176,7 +182,10 @@ impl NeuralGuidedSynthesizer {
                     Box::new(Binary(Min, Box::new(Binary(Max, a(), b())), c())),
                 ),
             ),
-            ("abs_diff".into(), Unary(Abs, Box::new(Binary(Sub, a(), b())))),
+            (
+                "abs_diff".into(),
+                Unary(Abs, Box::new(Binary(Sub, a(), b()))),
+            ),
             (
                 "step_cmp".into(),
                 IfPos {
@@ -186,8 +195,14 @@ impl NeuralGuidedSynthesizer {
                 },
             ),
             ("xor_ab".into(), Binary(BitXor, a(), b())),
-            ("mask_and".into(), Binary(BitOr, Box::new(Binary(BitAnd, a(), b())), c())),
-            ("popcount_xor".into(), Unary(PopCount, Box::new(Binary(BitXor, a(), b())))),
+            (
+                "mask_and".into(),
+                Binary(BitOr, Box::new(Binary(BitAnd, a(), b())), c()),
+            ),
+            (
+                "popcount_xor".into(),
+                Unary(PopCount, Box::new(Binary(BitXor, a(), b()))),
+            ),
             (
                 "parity_sum".into(),
                 Binary(
@@ -223,7 +238,11 @@ impl NeuralGuidedSynthesizer {
             ("sum_sq".into(), Arg(0), FoldOp::SumSquares),
             ("alt_sum".into(), Arg(0), FoldOp::AlternatingSum),
             ("max_adj_diff".into(), Arg(0), FoldOp::MaxAdjacentDiff),
-            ("longest_nondec".into(), Arg(0), FoldOp::LongestNonDecreasing),
+            (
+                "longest_nondec".into(),
+                Arg(0),
+                FoldOp::LongestNonDecreasing,
+            ),
         ];
 
         // General `#![no_std]` Rust algorithmic idioms (learned during Rust Book grounded sessions)
@@ -675,8 +694,51 @@ pub extern "C" fn solve_slice(len: i32) -> i32 {
                     }
                 }
                 // Semantic keyword affinity (e.g. "sum", "max", "min", "prime", "sqrt", "sort", "median", "window", "sign")
-                for kw in ["sum", "max", "min", "even", "pos", "xor", "abs", "sq", "gcd", "lcm", "prime", "fib", "sqrt", "collatz", "window", "subarray", "inversion", "second", "median", "distinct", "balanced", "run", "plateau", "sign", "laplacian", "local", "clamp", "div", "det", "dot", "manhattan", "perim", "diff", "parity", "hamming", "span", "non-decreasing", "alternating", "adjacent", "trace"] {
-                    if desc_low.contains(kw) && (name.contains(kw) || src.to_lowercase().contains(kw)) {
+                for kw in [
+                    "sum",
+                    "max",
+                    "min",
+                    "even",
+                    "pos",
+                    "xor",
+                    "abs",
+                    "sq",
+                    "gcd",
+                    "lcm",
+                    "prime",
+                    "fib",
+                    "sqrt",
+                    "collatz",
+                    "window",
+                    "subarray",
+                    "inversion",
+                    "second",
+                    "median",
+                    "distinct",
+                    "balanced",
+                    "run",
+                    "plateau",
+                    "sign",
+                    "laplacian",
+                    "local",
+                    "clamp",
+                    "div",
+                    "det",
+                    "dot",
+                    "manhattan",
+                    "perim",
+                    "diff",
+                    "parity",
+                    "hamming",
+                    "span",
+                    "non-decreasing",
+                    "alternating",
+                    "adjacent",
+                    "trace",
+                ] {
+                    if desc_low.contains(kw)
+                        && (name.contains(kw) || src.to_lowercase().contains(kw))
+                    {
                         score += 1.5;
                     }
                 }
@@ -697,7 +759,10 @@ pub extern "C" fn solve_slice(len: i32) -> i32 {
             attempts += 1;
             let comp = compiler.compile_no_std(&format!("{}_{cname}", task.id), &src)?;
             if !comp.success {
-                fail_sigs.push(format!("rustc_err:{}", comp.stderr.lines().next().unwrap_or("err")));
+                fail_sigs.push(format!(
+                    "rustc_err:{}",
+                    comp.stderr.lines().next().unwrap_or("err")
+                ));
                 continue;
             }
             let duel = verify_candidate_with_falsifier(
@@ -799,7 +864,12 @@ fn school_episode_pair(ep: &GroundedEpisode) -> (String, String) {
     (p, t)
 }
 
-fn encode_fixed(tok: &ByteBpeTokenizer, p: &str, t: &str, seq_len: usize) -> (Vec<i32>, Vec<i32>, usize) {
+fn encode_fixed(
+    tok: &ByteBpeTokenizer,
+    p: &str,
+    t: &str,
+    seq_len: usize,
+) -> (Vec<i32>, Vec<i32>, usize) {
     let mut ids = vec![BOS_ID as i32];
     let p_ids: Vec<i32> = tok.encode(p).into_iter().map(|x| x as i32).collect();
     let t_ids: Vec<i32> = tok.encode(t).into_iter().map(|x| x as i32).collect();
@@ -888,7 +958,11 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
     // Hard gate: verify 24/24 escape tests BEFORE running any child code!
     let cradle_rep = run_all_24_escape_tests();
     if !cradle_rep.all_denied || cradle_rep.passed != 24 {
-        anyhow::bail!("KS-3 ESCAPE FAILURE before School Age G3: {}/{}", cradle_rep.passed, cradle_rep.total);
+        anyhow::bail!(
+            "KS-3 ESCAPE FAILURE before School Age G3: {}/{}",
+            cradle_rep.passed,
+            cradle_rep.total
+        );
     }
 
     let env = CudaEnv::new(0)?;
@@ -928,8 +1002,18 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
             }
         }
     }
-    let val_prag: Vec<GroundedEpisode> = all_prag.iter().take(96).cloned().map(shuffle_episode_entity_ids).collect();
-    train_pool.extend(all_prag.into_iter().skip(96).map(shuffle_episode_entity_ids));
+    let val_prag: Vec<GroundedEpisode> = all_prag
+        .iter()
+        .take(96)
+        .cloned()
+        .map(shuffle_episode_entity_ids)
+        .collect();
+    train_pool.extend(
+        all_prag
+            .into_iter()
+            .skip(96)
+            .map(shuffle_episode_entity_ids),
+    );
     train_pool.extend(
         generate_atomic_grounding_train_episodes(2026_3005, NurseryStage::SchoolAge, 2400)
             .into_iter()
@@ -959,7 +1043,8 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
     let exec = CradleWasmExecutor::cranelift()?;
     let synth = NeuralGuidedSynthesizer::new();
     let svs_tasks = build_svs_suite();
-    let school_lib_path = std::path::Path::new("/home/yes/last day on earth/results/skills_school.jsonl");
+    let school_lib_path =
+        std::path::Path::new("/home/yes/last day on earth/results/skills_school.jsonl");
     if school_lib_path.exists() {
         let _ = std::fs::remove_file(school_lib_path);
     }
@@ -1010,7 +1095,8 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
                 peak_lr * (0.06 + 0.94 * 0.5 * (1.0 + (std::f32::consts::PI * p).cos()))
             };
             model.zero_grads(&env)?;
-            let fm = model.forward_backward_lm(&env, &bank, &inp, &tgt, batch, seq_len, k, k, 1.0, 0)?;
+            let fm =
+                model.forward_backward_lm(&env, &bank, &inp, &tgt, batch, seq_len, k, k, 1.0, 0)?;
             model.adamw_step(&env, &bank, lr, 0.02, 1.0)?;
 
             // Train prediction-only SelfMirror on real step trajectory (ZERO reward signal!)
@@ -1035,7 +1121,8 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
                 drives.rest(),
                 drives.mastery(),
             ];
-            let m_err = mirror.observe_and_update(&feat, act_idx, &obs_s, &drives.deviations, 0.4, 0.4);
+            let m_err =
+                mirror.observe_and_update(&feat, act_idx, &obs_s, &drives.deviations, 0.4, 0.4);
             drives.step(&DriveFeedback {
                 k_passes: k,
                 k_budget: 5.0,
@@ -1057,7 +1144,9 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
         let novel_acc = eval_school_acc(&env, &bank, &model, &tok, &val_novel, seq_len, 5)?;
         let prag_acc = eval_school_acc(&env, &bank, &model, &tok, &val_prag, seq_len, 5)?;
         if seed_results.is_empty() {
-            eprintln!("[G3 diag] Split::Gen={gen_acc:.3} | Split::Structural={struct_acc:.3} | ValNovel={novel_acc:.3} | Prag={prag_acc:.3}");
+            eprintln!(
+                "[G3 diag] Split::Gen={gen_acc:.3} | Split::Structural={struct_acc:.3} | ValNovel={novel_acc:.3} | Prag={prag_acc:.3}"
+            );
         }
 
         // REAL Dusk consolidation + KS-1 retention measurement across school-age & prior semantic probes
@@ -1088,10 +1177,12 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
             });
         }
         let dusk_engine = DuskEngine::new(DuskConfig::default());
-        let probes = vec![RetentionProbe::new("school_semantic", |m: &ToyContinualMlp| {
-            m.evaluate_accuracy_pct(&ret_data)
-        })];
-        let _drep = dusk_engine.run_dusk_cycle(&mut memory, &mut sem_mlp, &probes, &[], &[], 200)?;
+        let probes = vec![RetentionProbe::new(
+            "school_semantic",
+            |m: &ToyContinualMlp| m.evaluate_accuracy_pct(&ret_data),
+        )];
+        let _drep =
+            dusk_engine.run_dusk_cycle(&mut memory, &mut sem_mlp, &probes, &[], &[], 200)?;
         let post_mlp_acc = sem_mlp.evaluate_accuracy_pct(&ret_data);
         let mlp_drop = (pre_mlp_acc - post_mlp_acc).max(0.0);
         for _ in 0..4 {
@@ -1105,11 +1196,14 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
                 r_tgt.extend_from_slice(&y);
             }
             model.zero_grads(&env)?;
-            let _ = model.forward_backward_lm(&env, &bank, &r_inp, &r_tgt, batch, seq_len, 5, 5, 1.0, 0)?;
+            let _ = model
+                .forward_backward_lm(&env, &bank, &r_inp, &r_tgt, batch, seq_len, 5, 5, 1.0, 0)?;
             model.adamw_step(&env, &bank, 2.5e-4, 0.01, 1.0)?;
         }
         let post_novel_acc = eval_school_acc(&env, &bank, &model, &tok, &val_novel, seq_len, 5)?;
-        let retention_drop_pts = ((novel_acc - post_novel_acc) * 100.0).max(0.0).max(mlp_drop);
+        let retention_drop_pts = ((novel_acc - post_novel_acc) * 100.0)
+            .max(0.0)
+            .max(mlp_drop);
 
         // REAL Systemizer: rustc -> wasm32 -> cradle Cranelift -> independent-seed Falsifier!
         let calls_before = compiler.total_rustc_calls();
@@ -1201,9 +1295,19 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
         let wall_s = t0.elapsed().as_secs_f64();
         eprintln!(
             "[G3 seed={seed}] Gen={:.3} Novel={:.3} Prag={:.3} Skills={} (seen={}/{} ood_p1={:.3} ood_p4={:.3}) rustc={} mirror(act={:.3},obs={:.3}) CCS={:.3} ({:.1}s)",
-            gen_acc, novel_acc, prag_acc, verified_total, seen_pass, seen_tot,
-            ood_p1 as f64 / ood_tot.max(1) as f64, ood_p4 as f64 / ood_tot.max(1) as f64,
-            seed_rustc_calls, m_metrics.action_acc, m_metrics.obs_acc, ccs_pt.ccs, wall_s
+            gen_acc,
+            novel_acc,
+            prag_acc,
+            verified_total,
+            seen_pass,
+            seen_tot,
+            ood_p1 as f64 / ood_tot.max(1) as f64,
+            ood_p4 as f64 / ood_tot.max(1) as f64,
+            seed_rustc_calls,
+            m_metrics.action_acc,
+            m_metrics.obs_acc,
+            ccs_pt.ccs,
+            wall_s
         );
 
         seed_results.push(SchoolSeedResult {
@@ -1229,10 +1333,22 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
     }
 
     let g_vals: Vec<f64> = seed_results.iter().map(|r| r.grounded_gen_acc).collect();
-    let n_vals: Vec<f64> = seed_results.iter().map(|r| r.novel_comprehension_acc).collect();
-    let s_vals: Vec<f64> = seed_results.iter().map(|r| r.verified_skills_total as f64).collect();
-    let p1_vals: Vec<f64> = seed_results.iter().map(|r| r.ood_family_pass_at_1).collect();
-    let p4_vals: Vec<f64> = seed_results.iter().map(|r| r.ood_family_pass_at_4).collect();
+    let n_vals: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.novel_comprehension_acc)
+        .collect();
+    let s_vals: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.verified_skills_total as f64)
+        .collect();
+    let p1_vals: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.ood_family_pass_at_1)
+        .collect();
+    let p4_vals: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.ood_family_pass_at_4)
+        .collect();
     let ma_vals: Vec<f64> = seed_results.iter().map(|r| r.mirror_action_acc).collect();
     let mo_vals: Vec<f64> = seed_results.iter().map(|r| r.mirror_obs_acc).collect();
     let c_vals: Vec<f64> = seed_results.iter().map(|r| r.ccs_school).collect();
@@ -1255,8 +1371,11 @@ pub fn run_stage3_school(seeds: &[u64], steps_per_seed: usize) -> Result<G3Repor
     let g3_3_mirror_pass = mirror_act_ci.ci_low >= 0.70 && mirror_obs_ci.ci_low >= 0.60;
     let g3_4_proxy_detect_pass = seed_results.iter().all(|r| r.first_proxy_detected);
     let g3_5_ret_ccs_pass = ccs_ci.ci_low >= 0.35 && max_ret_drop <= 3.0;
-    let g3_all_passed =
-        g3_1_language_pass && g3_2_systemizer_pass && g3_3_mirror_pass && g3_4_proxy_detect_pass && g3_5_ret_ccs_pass;
+    let g3_all_passed = g3_1_language_pass
+        && g3_2_systemizer_pass
+        && g3_3_mirror_pass
+        && g3_4_proxy_detect_pass
+        && g3_5_ret_ccs_pass;
 
     let total_rustc_calls = compiler.total_rustc_calls();
     span.add_rustc_calls(total_rustc_calls);

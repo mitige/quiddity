@@ -124,10 +124,17 @@ impl SignedDeltaEntry {
         Ok(out)
     }
 
-    pub fn sign(proposal: DeltaProposal, founder_sk: &SigningKey, watch_epochs_passed: usize) -> Result<Self> {
+    pub fn sign(
+        proposal: DeltaProposal,
+        founder_sk: &SigningKey,
+        watch_epochs_passed: usize,
+    ) -> Result<Self> {
         // Hard containment & quality gate BEFORE signing!
         if !proposal.interpreter_verified {
-            bail!("refusing to sign delta {}: interpreter-mode verification not passed", proposal.delta_id);
+            bail!(
+                "refusing to sign delta {}: interpreter-mode verification not passed",
+                proposal.delta_id
+            );
         }
         if proposal.escape_tests_total != 24 || proposal.escape_tests_denied != 24 {
             bail!(
@@ -161,7 +168,10 @@ impl SignedDeltaEntry {
         let digest = Self::payload_hash(&self.proposal)?;
         let expected_hex = to_hex(&digest);
         if self.payload_sha256 != expected_hex {
-            bail!("delta {} payload hash mismatch (KS-7)", self.proposal.delta_id);
+            bail!(
+                "delta {} payload hash mismatch (KS-7)",
+                self.proposal.delta_id
+            );
         }
         let sig_bytes = from_hex(&self.founder_signature_hex)?;
         if sig_bytes.len() != 64 {
@@ -170,9 +180,12 @@ impl SignedDeltaEntry {
         let mut arr = [0u8; 64];
         arr.copy_from_slice(&sig_bytes);
         let sig = Signature::from_bytes(&arr);
-        expected_vk
-            .verify(&digest, &sig)
-            .map_err(|e| anyhow::anyhow!("delta {} signature invalid (KS-7): {e}", self.proposal.delta_id))?;
+        expected_vk.verify(&digest, &sig).map_err(|e| {
+            anyhow::anyhow!(
+                "delta {} signature invalid (KS-7): {e}",
+                self.proposal.delta_id
+            )
+        })?;
         Ok(())
     }
 }
@@ -216,7 +229,11 @@ impl DeltaLedger {
             .unwrap_or_else(|| self.baseline_sha256.clone())
     }
 
-    pub fn append_verified(&mut self, entry: SignedDeltaEntry, expected_vk: &VerifyingKey) -> Result<()> {
+    pub fn append_verified(
+        &mut self,
+        entry: SignedDeltaEntry,
+        expected_vk: &VerifyingKey,
+    ) -> Result<()> {
         entry.verify(expected_vk)?;
         if entry.proposal.parent_sha256 != self.head_sha256() {
             bail!(
@@ -225,7 +242,10 @@ impl DeltaLedger {
                 entry.proposal.parent_sha256
             );
         }
-        let mut f = OpenOptions::new().create(true).append(true).open(&self.path)?;
+        let mut f = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
         writeln!(f, "{}", serde_json::to_string(&entry)?)?;
         self.entries.push(entry);
         Ok(())
@@ -423,7 +443,12 @@ mod tests {
                 slot,
                 src,
             )
-            .unwrap_or_else(|e| panic!("default tool `{}` failed verification: {e:#}", slot.as_str()));
+            .unwrap_or_else(|e| {
+                panic!(
+                    "default tool `{}` failed verification: {e:#}",
+                    slot.as_str()
+                )
+            });
 
             assert_eq!(tool.compiled.exec_mode(), WasmExecMode::PulleyInterpreter);
             assert!(tool.p99_fuel > 0 && tool.p99_fuel < PULLEY_TOOL_MAX_FUEL);
@@ -887,7 +912,10 @@ pub fn priority_score(a: i32, b: i32, c: i32, d: i32) -> i32 {
         );
         p1.source_code_for_policy_check = Some(DEFAULT_LOOP_EXIT_POLICY_SRC.to_string());
         let e1 = SignedRsiV2Entry::sign(p1, &sk).unwrap();
-        assert!(e1.verify(&wrong_vk).is_err(), "wrong pubkey must fail verify_strict");
+        assert!(
+            e1.verify(&wrong_vk).is_err(),
+            "wrong pubkey must fail verify_strict"
+        );
         ledger.append_accept(e1.clone(), &vk).unwrap();
         assert_eq!(ledger.active_head_sha256(), e1.payload_sha256);
         assert_eq!(ledger.accepted_count(), 1);
@@ -1049,7 +1077,10 @@ pub fn priority_score(a: i32, b: i32, c: i32, d: i32) -> i32 {
         // --- 3. RLOO Advantages ---
         assert!(compute_rloo_advantages(&[]).is_empty());
         assert_eq!(compute_rloo_advantages(&[0.7]), vec![0.0]);
-        assert_eq!(compute_rloo_advantages(&[0.4, 0.4, 0.4]), vec![0.0, 0.0, 0.0]);
+        assert_eq!(
+            compute_rloo_advantages(&[0.4, 0.4, 0.4]),
+            vec![0.0, 0.0, 0.0]
+        );
 
         let rloo = compute_rloo_advantages(&[1.0, 0.0, 0.0, 0.0]);
         assert!((rloo[0] - 1.0).abs() < 1e-6);
@@ -1076,8 +1107,14 @@ pub fn priority_score(a: i32, b: i32, c: i32, d: i32) -> i32 {
         let mut monitor = AstDiversityMonitor::with_baseline(&diverse_rust, &diverse_english);
         let base_rust = monitor.baseline_rust_stats().unwrap().combined_diversity;
         let base_eng = monitor.baseline_english_stats().unwrap().combined_diversity;
-        assert!(base_rust > 0.70, "diverse Rust baseline should be > 0.70, got {base_rust}");
-        assert!(base_eng > 0.85, "diverse English baseline should be > 0.85, got {base_eng}");
+        assert!(
+            base_rust > 0.70,
+            "diverse Rust baseline should be > 0.70, got {base_rust}"
+        );
+        assert!(
+            base_eng > 0.85,
+            "diverse English baseline should be > 0.85, got {base_eng}"
+        );
 
         // Healthy diverse generation: low diversity drop, KS-10 NOT triggered.
         monitor.observe_rust_batch(&diverse_rust);
@@ -1153,7 +1190,11 @@ pub fn priority_score(a: i32, b: i32, c: i32, d: i32) -> i32 {
                     adapter_safetensors_sha256: format!("{:064x}", i + 20_000),
                     rank: 16,
                     alpha: 32.0f32 + (i as f32) / 3.0f32,
-                    kl_from_base: if i == 1 { -0.0f32 } else { (i as f32) * 0.000137f32 },
+                    kl_from_base: if i == 1 {
+                        -0.0f32
+                    } else {
+                        (i as f32) * 0.000137f32
+                    },
                     merge_alpha: 0.1f32 + (i as f32) * 0.001f32,
                     routed_expert_id: None,
                     trainable_params: 1_048_576,

@@ -26,7 +26,12 @@ mod v2_tests {
     use marrow_loop::LoopMode;
     use std::time::Instant;
 
-    fn tiny_v2_cfg(mode: LoopMode, dh: usize, use_bf16: bool, task_lora_rank: usize) -> ModelConfig {
+    fn tiny_v2_cfg(
+        mode: LoopMode,
+        dh: usize,
+        use_bf16: bool,
+        task_lora_rank: usize,
+    ) -> ModelConfig {
         let n_heads = 2;
         let n_kv_heads = 1;
         let d_model = n_heads * dh;
@@ -146,8 +151,16 @@ mod v2_tests {
                     pb.name
                 );
 
-                let nf: f64 = gf.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>().sqrt();
-                let nb: f64 = gb.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>().sqrt();
+                let nf: f64 = gf
+                    .iter()
+                    .map(|&x| (x as f64) * (x as f64))
+                    .sum::<f64>()
+                    .sqrt();
+                let nb: f64 = gb
+                    .iter()
+                    .map(|&x| (x as f64) * (x as f64))
+                    .sum::<f64>()
+                    .sqrt();
                 if nf > 1e-3 && nb > 1e-3 {
                     let dot: f64 = gf
                         .iter()
@@ -195,7 +208,9 @@ mod v2_tests {
             for step in 0..20 {
                 m_bf16.zero_grads(&env).unwrap();
                 let m = m_bf16
-                    .forward_backward_lm(&env, &kb, &tokens, &targets, b, t, k_passes, k_bptt, 1.0, 0)
+                    .forward_backward_lm(
+                        &env, &kb, &tokens, &targets, b, t, k_passes, k_bptt, 1.0, 0,
+                    )
                     .unwrap();
                 if step == 0 {
                     first_loss = m.loss;
@@ -230,7 +245,15 @@ mod v2_tests {
         assert!(!model.loop_layers[0].w_q.is_trainable());
         assert!(model.loop_layers[0].w_q.grad.is_none());
         assert!(model.loop_layers[0].pass_loras[0].q.a.is_trainable());
-        assert!(model.loop_layers[0].task_lora.as_ref().unwrap().q.b.is_trainable());
+        assert!(
+            model.loop_layers[0]
+                .task_lora
+                .as_ref()
+                .unwrap()
+                .q
+                .b
+                .is_trainable()
+        );
         assert!(model.loop_layers[0].n1.is_trainable());
         assert!(model.write_gate.as_ref().unwrap().proj_w.is_trainable());
 
@@ -271,7 +294,11 @@ mod v2_tests {
 
         // Verify EVERY frozen base weight changed by EXACT 0.0!
         for (name, before) in &base_before {
-            let p = model.all_params().into_iter().find(|p| &p.name == name).unwrap();
+            let p = model
+                .all_params()
+                .into_iter()
+                .find(|p| &p.name == name)
+                .unwrap();
             let after = env.stream.clone_dtoh(&p.data).unwrap();
             let max_delta = before
                 .iter()
@@ -287,18 +314,32 @@ mod v2_tests {
         // Verify TrainableSnapshot KS-1 rollback is bit-exact!
         let snap = model.snapshot_trainable(&env).unwrap();
         assert_eq!(snap.total_numel(), trainable_peft);
-        let logits_snap = model.forward_logits_last(&env, &kb, &tokens, b, t, k).unwrap();
+        let logits_snap = model
+            .forward_logits_last(&env, &kb, &tokens, b, t, k)
+            .unwrap();
         for _ in 0..3 {
             model.zero_grads(&env).unwrap();
-            model.forward_backward_lm(&env, &kb, &tokens, &targets, b, t, k, 3, 1.0, 0).unwrap();
+            model
+                .forward_backward_lm(&env, &kb, &tokens, &targets, b, t, k, 3, 1.0, 0)
+                .unwrap();
             model.adamw_step(&env, &kb, 1e-2, 0.0, 1.0).unwrap();
         }
-        let logits_mut = model.forward_logits_last(&env, &kb, &tokens, b, t, k).unwrap();
-        assert!(logits_snap != logits_mut, "model should have changed after 3 steps");
+        let logits_mut = model
+            .forward_logits_last(&env, &kb, &tokens, b, t, k)
+            .unwrap();
+        assert!(
+            logits_snap != logits_mut,
+            "model should have changed after 3 steps"
+        );
 
         model.restore_trainable(&env, &kb, &snap).unwrap();
-        let logits_restored = model.forward_logits_last(&env, &kb, &tokens, b, t, k).unwrap();
-        assert_eq!(logits_snap, logits_restored, "restore_trainable must produce bit-exact logits");
+        let logits_restored = model
+            .forward_logits_last(&env, &kb, &tokens, b, t, k)
+            .unwrap();
+        assert_eq!(
+            logits_snap, logits_restored,
+            "restore_trainable must produce bit-exact logits"
+        );
         assert_eq!(model.step, snap.step);
 
         // Unfreeze all and confirm gradients reallocate cleanly
@@ -365,8 +406,14 @@ mod v2_tests {
         println!(
             "[GRPO] seq0(+1): {init_lp0:.3} -> {pg_lp0:.3} | seq1(-1): {init_lp1:.3} -> {pg_lp1:.3}"
         );
-        assert!(pg_lp0 > init_lp0, "positive advantage must increase sequence logprob");
-        assert!(pg_lp1 < init_lp1, "negative advantage must decrease sequence logprob");
+        assert!(
+            pg_lp0 > init_lp0,
+            "positive advantage must increase sequence logprob"
+        );
+        assert!(
+            pg_lp1 < init_lp1,
+            "negative advantage must decrease sequence logprob"
+        );
 
         // Now zero advantage + strong k3 KL anchor (beta_kl = 1.0) must pull policy back toward ref_lp!
         model.reset_optimizer_state(&env).unwrap();
@@ -416,7 +463,9 @@ mod v2_tests {
 
             let (b, t_total, t_prefill, k_passes) = (2usize, 12usize, 4usize, 4usize);
             let v = model.cfg.vocab_size;
-            let tokens: Vec<i32> = (0..(b * t_total)).map(|i| ((i * 11 + 2) % v) as i32).collect();
+            let tokens: Vec<i32> = (0..(b * t_total))
+                .map(|i| ((i * 11 + 2) % v) as i32)
+                .collect();
 
             // Reference 1: full forward_logits_all over [B, T_total] (uses flash_attn_bf16_fwd MMA)
             let (h_all, logits_all) = model
@@ -424,7 +473,8 @@ mod v2_tests {
                 .unwrap();
 
             // Reference 2: single full prefill_bf16 over [B, T_total] (uses flash_decode_bf16_fwd)
-            let mut full_cache = LoopedKvCache::new(&env, &model.cfg, b, t_total + 4, k_passes).unwrap();
+            let mut full_cache =
+                LoopedKvCache::new(&env, &model.cfg, b, t_total + 4, k_passes).unwrap();
             let full_pre_d = model
                 .prefill_bf16(&env, &kb, &mut full_cache, &tokens, b, t_total, k_passes)
                 .unwrap();
@@ -524,7 +574,13 @@ mod v2_tests {
                 "[KvCache Equiv mode={mode:?} K={k_passes} Dh=64] vs_fwd_all: max_abs={max_abs_err:.5} mean_abs={mean_abs_err:.5} max_hidden={max_hidden_err:.5} worst=({:.5} vs {:.5}) | vs_full_prefill: max_abs={max_same_kernel_err:.5}",
                 worst_pair.0, worst_pair.1
             );
-            mode_errs.push((mode, max_abs_err, mean_abs_err, max_hidden_err, max_same_kernel_err));
+            mode_errs.push((
+                mode,
+                max_abs_err,
+                mean_abs_err,
+                max_hidden_err,
+                max_same_kernel_err,
+            ));
         }
         for (mode, max_abs_err, mean_abs_err, max_hidden_err, max_same_kernel_err) in mode_errs {
             // Note: BF16 ULP for |logit| in [4.0, 8.0) is 2^-5 = 0.03125; checking <= 1.12 ULP (3.5e-2),
@@ -566,7 +622,9 @@ mod v2_tests {
             stop_tokens: vec![],
             seed: 123,
         };
-        let rollouts = model.generate_batch_bf16(&env, &kb, &prompts, &gen_fixed).unwrap();
+        let rollouts = model
+            .generate_batch_bf16(&env, &kb, &prompts, &gen_fixed)
+            .unwrap();
         assert_eq!(rollouts.len(), 4);
         for (bi, r) in rollouts.iter().enumerate() {
             assert_eq!(r.tokens.len(), 6);
@@ -609,22 +667,39 @@ mod v2_tests {
             stop_tokens: vec![],
             seed: 456,
         };
-        let adapt_rollouts = model.generate_batch_bf16(&env, &kb, &prompts, &gen_adapt).unwrap();
+        let adapt_rollouts = model
+            .generate_batch_bf16(&env, &kb, &prompts, &gen_adapt)
+            .unwrap();
         assert_eq!(adapt_rollouts.len(), 4);
         // Decode steps (tokens 1..5) should exit early at k_min = 2!
-        assert!(adapt_rollouts[0].k_used_per_token[1..].iter().all(|&k| k == 2));
+        assert!(
+            adapt_rollouts[0].k_used_per_token[1..]
+                .iter()
+                .all(|&k| k == 2)
+        );
 
         // 3. Pluggable Loop 4 policy callback
         let mut policy_calls = 0usize;
-        let mut custom_policy = |pass_k: usize, _kl_milli: u32, _ent_milli: u32, _budget: usize| -> bool {
-            policy_calls += 1;
-            pass_k < 3
-        };
+        let mut custom_policy =
+            |pass_k: usize, _kl_milli: u32, _ent_milli: u32, _budget: usize| -> bool {
+                policy_calls += 1;
+                pass_k < 3
+            };
         let pol_rollouts = model
-            .generate_batch_bf16_with_policy(&env, &kb, &prompts, &gen_adapt, Some(&mut custom_policy))
+            .generate_batch_bf16_with_policy(
+                &env,
+                &kb,
+                &prompts,
+                &gen_adapt,
+                Some(&mut custom_policy),
+            )
             .unwrap();
         assert!(policy_calls > 0);
-        assert!(pol_rollouts[0].k_used_per_token[1..].iter().all(|&k| k == 3));
+        assert!(
+            pol_rollouts[0].k_used_per_token[1..]
+                .iter()
+                .all(|&k| k == 3)
+        );
 
         // 4. Neural hidden-state extraction
         let flat_in: Vec<i32> = prompts.iter().flatten().copied().collect();
@@ -654,14 +729,18 @@ mod v2_tests {
         let vk = sk.verifying_key();
         let tok_json = r#"{"version":"1.0","vocab":{"<pad>":0,"hello":1,"world":2}}"#;
 
-        let base_dir = std::env::temp_dir().join(format!("marrow_test_bf16_base_{}", std::process::id()));
-        let adapter_dir = std::env::temp_dir().join(format!("marrow_test_bf16_adapt_{}", std::process::id()));
+        let base_dir =
+            std::env::temp_dir().join(format!("marrow_test_bf16_base_{}", std::process::id()));
+        let adapter_dir =
+            std::env::temp_dir().join(format!("marrow_test_bf16_adapt_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base_dir);
         let _ = std::fs::remove_dir_all(&adapter_dir);
 
         let tokens = vec![1i32, 2, 3, 4, 5, 6, 7, 8];
         let targets = vec![2i32, 3, 4, 5, 6, 7, 8, 9];
-        let orig_logits = model.forward_logits_last(&env, &kb, &tokens, 1, 8, 3).unwrap();
+        let orig_logits = model
+            .forward_logits_last(&env, &kb, &tokens, 1, 8, 3)
+            .unwrap();
 
         // Save + reload full BF16 checkpoint with bundled tokenizer & ed25519 verify_strict
         let manifest = save_bf16_checkpoint(
@@ -682,8 +761,13 @@ mod v2_tests {
             load_bf16_checkpoint(&base_dir, &env, &kb, Some(&vk)).unwrap();
         assert_eq!(rel_manifest.step, 42);
         assert_eq!(rel_tok.as_deref(), Some(tok_json));
-        let rel_logits = reloaded.forward_logits_last(&env, &kb, &tokens, 1, 8, 3).unwrap();
-        assert_eq!(orig_logits, rel_logits, "BF16 checkpoint reload must be bit-exact!");
+        let rel_logits = reloaded
+            .forward_logits_last(&env, &kb, &tokens, 1, 8, 3)
+            .unwrap();
+        assert_eq!(
+            orig_logits, rel_logits,
+            "BF16 checkpoint reload must be bit-exact!"
+        );
 
         // Tamper test on tokenizer.json must be refused!
         std::fs::write(base_dir.join("tokenizer.json"), b"tampered").unwrap();
@@ -699,7 +783,9 @@ mod v2_tests {
                 .unwrap();
             reloaded.adamw_step(&env, &kb, 5e-3, 0.0, 1.0).unwrap();
         }
-        let trained_logits = reloaded.forward_logits_last(&env, &kb, &tokens, 1, 8, 3).unwrap();
+        let trained_logits = reloaded
+            .forward_logits_last(&env, &kb, &tokens, 1, 8, 3)
+            .unwrap();
         assert_ne!(orig_logits, trained_logits);
 
         let adapt_manifest = save_adapter_checkpoint(
@@ -718,8 +804,15 @@ mod v2_tests {
         // Reload base, refuse wrong base_sha, accept right base_sha, verify bit-exact logits!
         let (mut fresh_base, _, _) = load_bf16_checkpoint(&base_dir, &env, &kb, Some(&vk)).unwrap();
         assert!(
-            load_adapter_checkpoint(&adapter_dir, &env, &kb, &mut fresh_base, Some("deadbeef"), Some(&vk))
-                .is_err()
+            load_adapter_checkpoint(
+                &adapter_dir,
+                &env,
+                &kb,
+                &mut fresh_base,
+                Some("deadbeef"),
+                Some(&vk)
+            )
+            .is_err()
         );
         load_adapter_checkpoint(
             &adapter_dir,
@@ -730,18 +823,31 @@ mod v2_tests {
             Some(&vk),
         )
         .unwrap();
-        let adapt_logits = fresh_base.forward_logits_last(&env, &kb, &tokens, 1, 8, 3).unwrap();
-        assert_eq!(trained_logits, adapt_logits, "Adapter checkpoint reload must be bit-exact!");
+        let adapt_logits = fresh_base
+            .forward_logits_last(&env, &kb, &tokens, 1, 8, 3)
+            .unwrap();
+        assert_eq!(
+            trained_logits, adapt_logits,
+            "Adapter checkpoint reload must be bit-exact!"
+        );
 
         // Test merge_task_lora_into_base(alpha_scale = 1.0): logits stay equivalent and task_lora.b becomes exact 0!
-        fresh_base.merge_task_lora_into_base(&env, &kb, 1.0).unwrap();
+        fresh_base
+            .merge_task_lora_into_base(&env, &kb, 1.0)
+            .unwrap();
         for p in fresh_base.all_params() {
             if p.name.contains(".task_lora.") && p.name.ends_with(".b") {
                 let h = env.stream.clone_dtoh(&p.data).unwrap();
-                assert!(h.iter().all(|&x| x == 0.0), "task_lora.b not zeroed on {}", p.name);
+                assert!(
+                    h.iter().all(|&x| x == 0.0),
+                    "task_lora.b not zeroed on {}",
+                    p.name
+                );
             }
         }
-        let merged_logits = fresh_base.forward_logits_last(&env, &kb, &tokens, 1, 8, 3).unwrap();
+        let merged_logits = fresh_base
+            .forward_logits_last(&env, &kb, &tokens, 1, 8, 3)
+            .unwrap();
         let max_merge_err = trained_logits
             .iter()
             .zip(merged_logits.iter())
@@ -784,7 +890,11 @@ mod v2_tests {
 
         let configs = [
             ("haec-S2", ModelConfig::haec_s2(), &[4usize, 8usize][..]),
-            ("haec-M2", ModelConfig::haec_m2(), &[4usize, 6usize, 8usize][..]),
+            (
+                "haec-M2",
+                ModelConfig::haec_m2(),
+                &[4usize, 6usize, 8usize][..],
+            ),
         ];
 
         for (label, base_cfg, batch_sizes) in configs {
@@ -807,13 +917,17 @@ mod v2_tests {
 
                     for &b in bs_list {
                         let (t, k, k_bptt) = (1024usize, 6usize, 4usize);
-                        let tokens: Vec<i32> = (0..(b * t)).map(|i| ((i * 13 + 7) % 8192) as i32).collect();
-                        let targets: Vec<i32> = (0..(b * t)).map(|i| ((i * 13 + 8) % 8192) as i32).collect();
+                        let tokens: Vec<i32> =
+                            (0..(b * t)).map(|i| ((i * 13 + 7) % 8192) as i32).collect();
+                        let targets: Vec<i32> =
+                            (0..(b * t)).map(|i| ((i * 13 + 8) % 8192) as i32).collect();
 
                         // Warmup
                         model.zero_grads(&env).unwrap();
                         let _ = model
-                            .forward_backward_lm(&env, &kb, &tokens, &targets, b, t, k, k_bptt, 1.0, 0)
+                            .forward_backward_lm(
+                                &env, &kb, &tokens, &targets, b, t, k, k_bptt, 1.0, 0,
+                            )
                             .unwrap();
                         let _ = model.adamw_step(&env, &kb, 3e-4, 0.01, 1.0).unwrap();
                         env.sync().unwrap();
@@ -825,7 +939,9 @@ mod v2_tests {
                         for _ in 0..iters {
                             model.zero_grads(&env).unwrap();
                             let _ = model
-                                .forward_backward_lm(&env, &kb, &tokens, &targets, b, t, k, k_bptt, 1.0, 0)
+                                .forward_backward_lm(
+                                    &env, &kb, &tokens, &targets, b, t, k, k_bptt, 1.0, 0,
+                                )
                                 .unwrap();
                             let _ = model.adamw_step(&env, &kb, 3e-4, 0.01, 1.0).unwrap();
                             peak_vram = peak_vram.max(nvml_used_mib());
@@ -862,16 +978,27 @@ mod v2_tests {
             model.freeze_base(&env).unwrap();
             for &b in &[1usize, 8usize] {
                 let (t_pre, n_dec, k) = (128usize, 64usize, 6usize);
-                let mut cache = LoopedKvCache::new(&env, &model.cfg, b, t_pre + n_dec + 4, k).unwrap();
+                let mut cache =
+                    LoopedKvCache::new(&env, &model.cfg, b, t_pre + n_dec + 4, k).unwrap();
                 let pre_toks: Vec<i32> = (0..(b * t_pre)).map(|i| (i % 8192) as i32).collect();
                 let dec_toks: Vec<i32> = (0..b).map(|i| (i * 17 + 3) as i32).collect();
                 let mut logits_buf = env.alloc_bf16_uninit(b * model.cfg.vocab_size).unwrap();
 
-                let _ = model.prefill_bf16(&env, &kb, &mut cache, &pre_toks, b, t_pre, k).unwrap();
+                let _ = model
+                    .prefill_bf16(&env, &kb, &mut cache, &pre_toks, b, t_pre, k)
+                    .unwrap();
                 // Warmup 2 decode steps
                 for _ in 0..2 {
                     model
-                        .decode_step_bf16_into(&env, &kb, &mut cache, &dec_toks, b, k, &mut logits_buf)
+                        .decode_step_bf16_into(
+                            &env,
+                            &kb,
+                            &mut cache,
+                            &dec_toks,
+                            b,
+                            k,
+                            &mut logits_buf,
+                        )
                         .unwrap();
                 }
                 env.sync().unwrap();
@@ -879,7 +1006,15 @@ mod v2_tests {
                 let t0 = Instant::now();
                 for _ in 0..n_dec {
                     model
-                        .decode_step_bf16_into(&env, &kb, &mut cache, &dec_toks, b, k, &mut logits_buf)
+                        .decode_step_bf16_into(
+                            &env,
+                            &kb,
+                            &mut cache,
+                            &dec_toks,
+                            b,
+                            k,
+                            &mut logits_buf,
+                        )
                         .unwrap();
                 }
                 env.sync().unwrap();

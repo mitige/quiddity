@@ -23,9 +23,7 @@ use marrow_loop::KlExitPolicy;
 use marrow_memory::{EpisodeRecord, EpisodicStore, KnowledgePartition, LocalRagEngine, RagQuery};
 use marrow_mirror::{MirrorActionCategory, NeuralMirrorInput, NeuralSelfMirror};
 use marrow_nn::{CheckpointManifest, LoopedKvCache, LoopedTransformer, load_bf16_checkpoint};
-use marrow_systemizer::{
-    CompileMode, HaecStdCrate, RustcWasmCompiler, check_rust_source_ks8,
-};
+use marrow_systemizer::{CompileMode, HaecStdCrate, RustcWasmCompiler, check_rust_source_ks8};
 use marrow_token::{
     BOS_ID, ByteBpeTokenizer, CODE_END_ID, CODE_START_ID, EOS_ID, EOT_ID, PAD_ID, REFUSE_ID,
     RESULT_END_ID, RETRIEVE_END_ID, RETRIEVE_START_ID, THINK_END_ID, THINK_START_ID,
@@ -142,7 +140,8 @@ pub fn spawn_engine(waker: Waker) -> EngineBridge {
     thread::Builder::new()
         .name("haec-gpu-engine".to_string())
         .spawn(move || {
-            let mut worker = EngineWorker::new(resolve_workspace_root(), ev_tx, waker, cancel_worker);
+            let mut worker =
+                EngineWorker::new(resolve_workspace_root(), ev_tx, waker, cancel_worker);
             worker.run(cmd_rx);
         })
         .expect("failed to spawn haec-gpu-engine thread");
@@ -301,8 +300,8 @@ impl EngineWorker {
         self.nvml = NvmlMonitor::init(0).ok();
 
         let episodic_path = self.root.join("results").join("harness_episodic.jsonl");
-        let episodic = EpisodicStore::open_jsonl(&episodic_path)
-            .unwrap_or_else(|_| EpisodicStore::new());
+        let episodic =
+            EpisodicStore::open_jsonl(&episodic_path).unwrap_or_else(|_| EpisodicStore::new());
         let mut rag_engine = LocalRagEngine::new(episodic);
         let kb_path = self.root.join("data").join("local_rust_kb.jsonl");
         if kb_path.exists()
@@ -386,11 +385,7 @@ impl EngineWorker {
         let params_m = manifest.num_params as f32 / 1_000_000.0;
         let signed = manifest.signature_hex.is_some();
 
-        self.loaded = Some(LoadedModel {
-            model,
-            tok,
-            mirror,
-        });
+        self.loaded = Some(LoadedModel { model, tok, mirror });
 
         let (vram_used, vram_total, power_w, temp_c) = self.nvml_metrics();
         let haec_std_mods = self.haec_std.as_ref().map_or(0, |c| c.module_names().len());
@@ -455,10 +450,7 @@ impl EngineWorker {
                 top_k: 3,
                 ..RagQuery::default()
             };
-            rag_engine
-                .retrieve(&q)
-                .first()
-                .map_or(0.0, |hit| hit.score)
+            rag_engine.retrieve(&q).first().map_or(0.0, |hit| hit.score)
         } else {
             0.0
         };
@@ -555,7 +547,9 @@ impl EngineWorker {
         }
 
         let d = loaded.model.cfg.d_model;
-        let k_probe = mode.k_max().clamp(1, loaded.model.cfg.max_lora_passes.max(1));
+        let k_probe = mode
+            .k_max()
+            .clamp(1, loaded.model.cfg.max_lora_passes.max(1));
         let max_t = prompt_u32.len() + 4;
         let mut cache = LoopedKvCache::new(env, &loaded.model.cfg, 1, max_t, k_probe)?;
         let prompt_i32: Vec<i32> = prompt_u32.iter().map(|&id| id as i32).collect();
@@ -576,8 +570,7 @@ impl EngineWorker {
             .map(|x| x.to_f32())
             .collect();
 
-        let (entropy, refusal_prob, code_prob, retrieve_prob) =
-            inspect_probe_logits(&logits_host);
+        let (entropy, refusal_prob, code_prob, retrieve_prob) = inspect_probe_logits(&logits_host);
 
         Ok(HaecProbeSignal {
             hidden_state,
@@ -766,7 +759,10 @@ impl EngineWorker {
                 (self.waker)();
 
                 // Feed retrieved local knowledge cleanly into continuation turn.
-                messages.push(("assistant".to_string(), format!("<retrieve>{query_text}</retrieve>")));
+                messages.push((
+                    "assistant".to_string(),
+                    format!("<retrieve>{query_text}</retrieve>"),
+                ));
                 messages.push((
                     "user".to_string(),
                     format!(
@@ -957,7 +953,11 @@ impl EngineWorker {
             let ccs = (1.0 - (probe.entropy / 4.5).clamp(0.0, 0.85))
                 .mul_add(0.65, (mean_k / 8.0).clamp(0.1, 1.0) * 0.35)
                 .clamp(0.0, 1.0);
-            (ccs, ant.craving.clamp(0.0, 1.0), ant.dom_hack_score.clamp(0.0, 1.0))
+            (
+                ccs,
+                ant.craving.clamp(0.0, 1.0),
+                ant.dom_hack_score.clamp(0.0, 1.0),
+            )
         } else {
             (0.5, 0.0, 0.0)
         };
@@ -1074,7 +1074,9 @@ impl EngineWorker {
 
         let d = loaded.model.cfg.d_model;
         let v = loaded.model.cfg.vocab_size;
-        let k_max = mode.k_max().clamp(1, loaded.model.cfg.max_lora_passes.max(1));
+        let k_max = mode
+            .k_max()
+            .clamp(1, loaded.model.cfg.max_lora_passes.max(1));
         let k_min = mode.k_min_adaptive();
         let use_adaptive = k_min >= 1 && k_min < k_max;
         let max_retrieve_turns = if rag_enabled { 2usize } else { 0usize };
@@ -1947,7 +1949,10 @@ mod tests {
                     ..
                 } => {
                     assert!(signed, "m6_final must verify ed25519 signature");
-                    assert!(rag_docs >= 1000, "expected local RAG KB docs, got {rag_docs}");
+                    assert!(
+                        rag_docs >= 1000,
+                        "expected local RAG KB docs, got {rag_docs}"
+                    );
                     assert!(
                         haec_std_mods >= 30,
                         "expected haec_std modules, got {haec_std_mods}"
@@ -1965,7 +1970,10 @@ mod tests {
                     ..
                 } => {
                     assert!(tokens_out > 0, "expected non-empty token output");
-                    assert!(!raw_text.trim().is_empty(), "expected non-empty decoded output");
+                    assert!(
+                        !raw_text.trim().is_empty(),
+                        "expected non-empty decoded output"
+                    );
                     assert!(tok_per_s > 1.0, "expected positive tok/s, got {tok_per_s}");
                     saw_done = true;
                 }
@@ -2003,7 +2011,10 @@ mod tests {
             while let Ok(ev) = ev_rx.try_recv() {
                 match ev {
                     EngineEvent::RouteSelected { expert_badge, .. } => {
-                        assert!(expert_badge.contains("moe"), "expected moe badge, got {expert_badge}");
+                        assert!(
+                            expert_badge.contains("moe"),
+                            "expected moe badge, got {expert_badge}"
+                        );
                         saw_route = true;
                     }
                     EngineEvent::GenerationDone {
@@ -2012,9 +2023,14 @@ mod tests {
                         tok_per_s,
                         ..
                     } => {
-                        eprintln!("[LIVE MOE TEST] badge={expert_badge} speed={tok_per_s:.1} tok/s\n{raw_text}");
+                        eprintln!(
+                            "[LIVE MOE TEST] badge={expert_badge} speed={tok_per_s:.1} tok/s\n{raw_text}"
+                        );
                         let blocks = extract_code_blocks(&raw_text);
-                        assert!(!blocks.is_empty(), "expected non-empty Rust code block in MoE reply: {raw_text}");
+                        assert!(
+                            !blocks.is_empty(),
+                            "expected non-empty Rust code block in MoE reply: {raw_text}"
+                        );
                         assert!(
                             blocks.iter().any(|(_, s)| s.contains("str_len")),
                             "expected str_len inside extracted Rust block: {blocks:?}"

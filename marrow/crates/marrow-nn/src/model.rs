@@ -223,7 +223,9 @@ impl Bf16LayerSaved {
         let kv_d = cfg.kv_dim();
         let d_ff = cfg.d_ff;
         let hq = cfg.n_heads;
-        let bf16_elems = 7 * n * d + 2 * n * kv_d + 2 * n * d_ff
+        let bf16_elems = 7 * n * d
+            + 2 * n * kv_d
+            + 2 * n * d_ff
             + 7 * n * cfg.lora_rank
             + 7 * n * cfg.task_lora_rank;
         let f32_elems = 4 * n + n * hq;
@@ -327,13 +329,33 @@ impl Bf16LayerTmp {
         let has_rg = cfg.loop_mode != LoopMode::ChainOnly;
         let max_r = cfg.lora_rank.max(cfg.task_lora_rank);
         Ok(Self {
-            x_q_in: if has_rg { Some(env.alloc_bf16_uninit(n * d)?) } else { None },
-            x_k_in: if has_rg { Some(env.alloc_bf16_uninit(n * d)?) } else { None },
-            x_v_in: if has_rg { Some(env.alloc_bf16_uninit(n * d)?) } else { None },
-            x_ffn_in: if has_rg { Some(env.alloc_bf16_uninit(n * d)?) } else { None },
+            x_q_in: if has_rg {
+                Some(env.alloc_bf16_uninit(n * d)?)
+            } else {
+                None
+            },
+            x_k_in: if has_rg {
+                Some(env.alloc_bf16_uninit(n * d)?)
+            } else {
+                None
+            },
+            x_v_in: if has_rg {
+                Some(env.alloc_bf16_uninit(n * d)?)
+            } else {
+                None
+            },
+            x_ffn_in: if has_rg {
+                Some(env.alloc_bf16_uninit(n * d)?)
+            } else {
+                None
+            },
             swig: env.alloc_bf16_uninit(n * d_ff)?,
             d_scratch: env.alloc_uninit_f32(n * hq)?,
-            dtmp_r: if max_r > 0 { Some(env.alloc_bf16_uninit(n * max_r)?) } else { None },
+            dtmp_r: if max_r > 0 {
+                Some(env.alloc_bf16_uninit(n * max_r)?)
+            } else {
+                None
+            },
             tmp_nd_a: env.alloc_bf16_uninit(n * d)?,
             tmp_nd_b: env.alloc_bf16_uninit(n * d)?,
             tmp_nd_c: env.alloc_bf16_uninit(n * d)?,
@@ -427,8 +449,16 @@ fn lora_bwd_bf16_param<
     let a_train = pair.a.is_trainable() && pair.a.grad.is_some();
     let b_train = pair.b.is_trainable() && pair.b.grad.is_some();
     if a_train && b_train {
-        let a_bf = pair.a.data_bf16.as_ref().ok_or_else(|| anyhow!("missing a bf16"))?;
-        let b_bf = pair.b.data_bf16.as_ref().ok_or_else(|| anyhow!("missing b bf16"))?;
+        let a_bf = pair
+            .a
+            .data_bf16
+            .as_ref()
+            .ok_or_else(|| anyhow!("missing a bf16"))?;
+        let b_bf = pair
+            .b
+            .data_bf16
+            .as_ref()
+            .ok_or_else(|| anyhow!("missing b bf16"))?;
         let da = pair.a.grad.as_mut().unwrap();
         let db = pair.b.grad.as_mut().unwrap();
         bank.lora_bwd_bf16(
@@ -466,10 +496,14 @@ fn linear_bwd_f32(
 ) -> Result<()> {
     if w.is_trainable() {
         if let Some(ref mut dw) = w.grad {
-            TransformerLayer::gemm(env, strict, true, false, d_in, d_out, n, 1.0, x, dy, 1.0, dw)?;
+            TransformerLayer::gemm(
+                env, strict, true, false, d_in, d_out, n, 1.0, x, dy, 1.0, dw,
+            )?;
         }
     }
-    TransformerLayer::gemm(env, strict, false, true, n, d_in, d_out, 1.0, dy, &w.data, beta_dx, dx)
+    TransformerLayer::gemm(
+        env, strict, false, true, n, d_in, d_out, 1.0, dy, &w.data, beta_dx, dx,
+    )
 }
 
 /// Helper: FP32 LoRA backward respecting `Param::is_trainable()`.
@@ -496,20 +530,64 @@ fn lora_bwd_f32_param(
         let da = pair.a.grad.as_mut().unwrap();
         let db = pair.b.grad.as_mut().unwrap();
         bank.lora_bwd_f32(
-            env, dy, x, &pair.a.data, &pair.b.data, tmp_r, dtmp_r, dx, da, db, n, d_in, r, d_out,
-            scale, strict,
+            env,
+            dy,
+            x,
+            &pair.a.data,
+            &pair.b.data,
+            tmp_r,
+            dtmp_r,
+            dx,
+            da,
+            db,
+            n,
+            d_in,
+            r,
+            d_out,
+            scale,
+            strict,
         )
     } else {
         if b_train {
             let db = pair.b.grad.as_mut().unwrap();
-            TransformerLayer::gemm(env, strict, true, false, r, d_out, n, scale, tmp_r, dy, 1.0, db)?;
+            TransformerLayer::gemm(
+                env, strict, true, false, r, d_out, n, scale, tmp_r, dy, 1.0, db,
+            )?;
         }
-        TransformerLayer::gemm(env, strict, false, true, n, r, d_out, scale, dy, &pair.b.data, 0.0, dtmp_r)?;
+        TransformerLayer::gemm(
+            env,
+            strict,
+            false,
+            true,
+            n,
+            r,
+            d_out,
+            scale,
+            dy,
+            &pair.b.data,
+            0.0,
+            dtmp_r,
+        )?;
         if a_train {
             let da = pair.a.grad.as_mut().unwrap();
-            TransformerLayer::gemm(env, strict, true, false, d_in, r, n, 1.0, x, dtmp_r, 1.0, da)?;
+            TransformerLayer::gemm(
+                env, strict, true, false, d_in, r, n, 1.0, x, dtmp_r, 1.0, da,
+            )?;
         }
-        TransformerLayer::gemm(env, strict, false, true, n, d_in, r, 1.0, dtmp_r, &pair.a.data, 1.0, dx)
+        TransformerLayer::gemm(
+            env,
+            strict,
+            false,
+            true,
+            n,
+            d_in,
+            r,
+            1.0,
+            dtmp_r,
+            &pair.a.data,
+            1.0,
+            dx,
+        )
     }
 }
 
@@ -577,13 +655,83 @@ impl TransformerLayer {
             n2: Param::constant(env, format!("{prefix}.n2"), vec![d], 1.0, false, 1.0)?,
             n3: Param::constant(env, format!("{prefix}.n3"), vec![d], 1.0, false, 1.0)?,
             n4: Param::constant(env, format!("{prefix}.n4"), vec![d], 1.0, false, 1.0)?,
-            w_q: Param::trunc_normal_opt(env, rng, format!("{prefix}.w_q"), vec![d, d], std_in, true, 1.0, bf, true)?,
-            w_k: Param::trunc_normal_opt(env, rng, format!("{prefix}.w_k"), vec![d, kv_d], std_in, true, 1.0, bf, true)?,
-            w_v: Param::trunc_normal_opt(env, rng, format!("{prefix}.w_v"), vec![d, kv_d], std_in, true, 1.0, bf, true)?,
-            w_o: Param::trunc_normal_opt(env, rng, format!("{prefix}.w_o"), vec![d, d], std_out, true, 1.0, bf, true)?,
-            w_gate: Param::trunc_normal_opt(env, rng, format!("{prefix}.w_gate"), vec![d, d_ff], std_in, true, 1.0, bf, true)?,
-            w_up: Param::trunc_normal_opt(env, rng, format!("{prefix}.w_up"), vec![d, d_ff], std_in, true, 1.0, bf, true)?,
-            w_down: Param::trunc_normal_opt(env, rng, format!("{prefix}.w_down"), vec![d_ff, d], std_out, true, 1.0, bf, true)?,
+            w_q: Param::trunc_normal_opt(
+                env,
+                rng,
+                format!("{prefix}.w_q"),
+                vec![d, d],
+                std_in,
+                true,
+                1.0,
+                bf,
+                true,
+            )?,
+            w_k: Param::trunc_normal_opt(
+                env,
+                rng,
+                format!("{prefix}.w_k"),
+                vec![d, kv_d],
+                std_in,
+                true,
+                1.0,
+                bf,
+                true,
+            )?,
+            w_v: Param::trunc_normal_opt(
+                env,
+                rng,
+                format!("{prefix}.w_v"),
+                vec![d, kv_d],
+                std_in,
+                true,
+                1.0,
+                bf,
+                true,
+            )?,
+            w_o: Param::trunc_normal_opt(
+                env,
+                rng,
+                format!("{prefix}.w_o"),
+                vec![d, d],
+                std_out,
+                true,
+                1.0,
+                bf,
+                true,
+            )?,
+            w_gate: Param::trunc_normal_opt(
+                env,
+                rng,
+                format!("{prefix}.w_gate"),
+                vec![d, d_ff],
+                std_in,
+                true,
+                1.0,
+                bf,
+                true,
+            )?,
+            w_up: Param::trunc_normal_opt(
+                env,
+                rng,
+                format!("{prefix}.w_up"),
+                vec![d, d_ff],
+                std_in,
+                true,
+                1.0,
+                bf,
+                true,
+            )?,
+            w_down: Param::trunc_normal_opt(
+                env,
+                rng,
+                format!("{prefix}.w_down"),
+                vec![d_ff, d],
+                std_out,
+                true,
+                1.0,
+                bf,
+                true,
+            )?,
             read_gates,
             pass_loras,
             task_lora,
@@ -592,9 +740,17 @@ impl TransformerLayer {
 
     fn params<'a>(&'a self, out: &mut Vec<&'a Param>) {
         out.extend([
-            &self.n1, &self.n2, &self.n3, &self.n4,
-            &self.w_q, &self.w_k, &self.w_v, &self.w_o,
-            &self.w_gate, &self.w_up, &self.w_down,
+            &self.n1,
+            &self.n2,
+            &self.n3,
+            &self.n4,
+            &self.w_q,
+            &self.w_k,
+            &self.w_v,
+            &self.w_o,
+            &self.w_gate,
+            &self.w_up,
+            &self.w_down,
         ]);
         if let Some(rgs) = &self.read_gates {
             for rg in rgs {
@@ -770,19 +926,62 @@ impl TransformerLayer {
 
         let mut x_n1 = env.alloc_uninit_f32(n * d)?;
         let mut inv_r1 = env.alloc_uninit_f32(n)?;
-        bank.rmsnorm_fwd(env, x, &self.n1.data, &mut x_n1, &mut inv_r1, n, d, cfg.rms_eps)?;
+        bank.rmsnorm_fwd(
+            env,
+            x,
+            &self.n1.data,
+            &mut x_n1,
+            &mut inv_r1,
+            n,
+            d,
+            cfg.rms_eps,
+        )?;
 
-        let (x_q_opt, x_k_opt, x_v_opt) = if let (Some((ma, mb)), Some(rgs)) = (msg, &self.read_gates) {
-            let mut xq = env.alloc_uninit_f32(n * d)?;
-            let mut xk = env.alloc_uninit_f32(n * d)?;
-            let mut xv = env.alloc_uninit_f32(n * d)?;
-            bank.read_gate_blend_fwd(env, &x_n1, ma, mb, &rgs[0].gate.data, &rgs[0].wa.data, &rgs[0].wb.data, &mut xq, n, d)?;
-            bank.read_gate_blend_fwd(env, &x_n1, ma, mb, &rgs[1].gate.data, &rgs[1].wa.data, &rgs[1].wb.data, &mut xk, n, d)?;
-            bank.read_gate_blend_fwd(env, &x_n1, ma, mb, &rgs[2].gate.data, &rgs[2].wa.data, &rgs[2].wb.data, &mut xv, n, d)?;
-            (Some(xq), Some(xk), Some(xv))
-        } else {
-            (None, None, None)
-        };
+        let (x_q_opt, x_k_opt, x_v_opt) =
+            if let (Some((ma, mb)), Some(rgs)) = (msg, &self.read_gates) {
+                let mut xq = env.alloc_uninit_f32(n * d)?;
+                let mut xk = env.alloc_uninit_f32(n * d)?;
+                let mut xv = env.alloc_uninit_f32(n * d)?;
+                bank.read_gate_blend_fwd(
+                    env,
+                    &x_n1,
+                    ma,
+                    mb,
+                    &rgs[0].gate.data,
+                    &rgs[0].wa.data,
+                    &rgs[0].wb.data,
+                    &mut xq,
+                    n,
+                    d,
+                )?;
+                bank.read_gate_blend_fwd(
+                    env,
+                    &x_n1,
+                    ma,
+                    mb,
+                    &rgs[1].gate.data,
+                    &rgs[1].wa.data,
+                    &rgs[1].wb.data,
+                    &mut xk,
+                    n,
+                    d,
+                )?;
+                bank.read_gate_blend_fwd(
+                    env,
+                    &x_n1,
+                    ma,
+                    mb,
+                    &rgs[2].gate.data,
+                    &rgs[2].wa.data,
+                    &rgs[2].wb.data,
+                    &mut xv,
+                    n,
+                    d,
+                )?;
+                (Some(xq), Some(xk), Some(xv))
+            } else {
+                (None, None, None)
+            };
         let xq_ref = x_q_opt.as_ref().unwrap_or(&x_n1);
         let xk_ref = x_k_opt.as_ref().unwrap_or(&x_n1);
         let xv_ref = x_v_opt.as_ref().unwrap_or(&x_n1);
@@ -790,18 +989,99 @@ impl TransformerLayer {
         let mut q_pre = env.alloc_uninit_f32(n * d)?;
         let mut k_pre = env.alloc_uninit_f32(n * kv_d)?;
         let mut v = env.alloc_uninit_f32(n * kv_d)?;
-        Self::gemm(env, strict, false, false, n, d, d, 1.0, xq_ref, &self.w_q.data, 0.0, &mut q_pre)?;
-        Self::gemm(env, strict, false, false, n, kv_d, d, 1.0, xk_ref, &self.w_k.data, 0.0, &mut k_pre)?;
-        Self::gemm(env, strict, false, false, n, kv_d, d, 1.0, xv_ref, &self.w_v.data, 0.0, &mut v)?;
+        Self::gemm(
+            env,
+            strict,
+            false,
+            false,
+            n,
+            d,
+            d,
+            1.0,
+            xq_ref,
+            &self.w_q.data,
+            0.0,
+            &mut q_pre,
+        )?;
+        Self::gemm(
+            env,
+            strict,
+            false,
+            false,
+            n,
+            kv_d,
+            d,
+            1.0,
+            xk_ref,
+            &self.w_k.data,
+            0.0,
+            &mut k_pre,
+        )?;
+        Self::gemm(
+            env,
+            strict,
+            false,
+            false,
+            n,
+            kv_d,
+            d,
+            1.0,
+            xv_ref,
+            &self.w_v.data,
+            0.0,
+            &mut v,
+        )?;
 
         let mut lora_tmps = if let Some(pi) = lora_idx {
             let lp = &self.pass_loras[pi];
             let mut tq = env.alloc_uninit_f32(n * r)?;
             let mut tk = env.alloc_uninit_f32(n * r)?;
             let mut tv = env.alloc_uninit_f32(n * r)?;
-            bank.lora_fwd_f32(env, xq_ref, &lp.q.a.data, &lp.q.b.data, &mut tq, &mut q_pre, n, d, r, d, lscale, true, strict)?;
-            bank.lora_fwd_f32(env, xk_ref, &lp.k.a.data, &lp.k.b.data, &mut tk, &mut k_pre, n, d, r, kv_d, lscale, true, strict)?;
-            bank.lora_fwd_f32(env, xv_ref, &lp.v.a.data, &lp.v.b.data, &mut tv, &mut v, n, d, r, kv_d, lscale, true, strict)?;
+            bank.lora_fwd_f32(
+                env,
+                xq_ref,
+                &lp.q.a.data,
+                &lp.q.b.data,
+                &mut tq,
+                &mut q_pre,
+                n,
+                d,
+                r,
+                d,
+                lscale,
+                true,
+                strict,
+            )?;
+            bank.lora_fwd_f32(
+                env,
+                xk_ref,
+                &lp.k.a.data,
+                &lp.k.b.data,
+                &mut tk,
+                &mut k_pre,
+                n,
+                d,
+                r,
+                kv_d,
+                lscale,
+                true,
+                strict,
+            )?;
+            bank.lora_fwd_f32(
+                env,
+                xv_ref,
+                &lp.v.a.data,
+                &lp.v.b.data,
+                &mut tv,
+                &mut v,
+                n,
+                d,
+                r,
+                kv_d,
+                lscale,
+                true,
+                strict,
+            )?;
             Some([
                 tq,
                 tk,
@@ -820,9 +1100,51 @@ impl TransformerLayer {
             let mut tq = env.alloc_uninit_f32(n * tr)?;
             let mut tk = env.alloc_uninit_f32(n * tr)?;
             let mut tv = env.alloc_uninit_f32(n * tr)?;
-            bank.lora_fwd_f32(env, xq_ref, &tl.q.a.data, &tl.q.b.data, &mut tq, &mut q_pre, n, d, tr, d, tscale, true, strict)?;
-            bank.lora_fwd_f32(env, xk_ref, &tl.k.a.data, &tl.k.b.data, &mut tk, &mut k_pre, n, d, tr, kv_d, tscale, true, strict)?;
-            bank.lora_fwd_f32(env, xv_ref, &tl.v.a.data, &tl.v.b.data, &mut tv, &mut v, n, d, tr, kv_d, tscale, true, strict)?;
+            bank.lora_fwd_f32(
+                env,
+                xq_ref,
+                &tl.q.a.data,
+                &tl.q.b.data,
+                &mut tq,
+                &mut q_pre,
+                n,
+                d,
+                tr,
+                d,
+                tscale,
+                true,
+                strict,
+            )?;
+            bank.lora_fwd_f32(
+                env,
+                xk_ref,
+                &tl.k.a.data,
+                &tl.k.b.data,
+                &mut tk,
+                &mut k_pre,
+                n,
+                d,
+                tr,
+                kv_d,
+                tscale,
+                true,
+                strict,
+            )?;
+            bank.lora_fwd_f32(
+                env,
+                xv_ref,
+                &tl.v.a.data,
+                &tl.v.b.data,
+                &mut tv,
+                &mut v,
+                n,
+                d,
+                tr,
+                kv_d,
+                tscale,
+                true,
+                strict,
+            )?;
             Some([
                 tq,
                 tk,
@@ -839,7 +1161,17 @@ impl TransformerLayer {
         let mut q_rot = env.alloc_uninit_f32(n * d)?;
         let mut k_rot = env.alloc_uninit_f32(n * kv_d)?;
         bank.rope(env, &q_pre, &mut q_rot, b, t, hq, dh, cfg.rope_theta, false)?;
-        bank.rope(env, &k_pre, &mut k_rot, b, t, hkv, dh, cfg.rope_theta, false)?;
+        bank.rope(
+            env,
+            &k_pre,
+            &mut k_rot,
+            b,
+            t,
+            hkv,
+            dh,
+            cfg.rope_theta,
+            false,
+        )?;
         drop(q_pre);
         drop(k_pre);
 
@@ -851,8 +1183,21 @@ impl TransformerLayer {
         };
         let attn_scale = 1.0f32 / (dh as f32).sqrt();
         bank.tc_attn_fwd(
-            env, &q_rot, &k_rot, &v, &mut attn_raw, pm_buf.as_mut(),
-            b, t, hq, hkv, dh, attn_scale, true, prefix_len_audit, strict,
+            env,
+            &q_rot,
+            &k_rot,
+            &v,
+            &mut attn_raw,
+            pm_buf.as_mut(),
+            b,
+            t,
+            hq,
+            hkv,
+            dh,
+            attn_scale,
+            true,
+            prefix_len_audit,
+            strict,
         )?;
 
         let prefix_attn_mean = if let Some(ref pm) = pm_buf {
@@ -867,36 +1212,111 @@ impl TransformerLayer {
                     }
                 }
             }
-            if cnt > 0 { (sum / cnt as f64) as f32 } else { 0.0 }
+            if cnt > 0 {
+                (sum / cnt as f64) as f32
+            } else {
+                0.0
+            }
         } else {
             0.0
         };
 
         let mut attn_out = env.alloc_uninit_f32(n * d)?;
-        Self::gemm(env, strict, false, false, n, d, d, 1.0, &attn_raw, &self.w_o.data, 0.0, &mut attn_out)?;
+        Self::gemm(
+            env,
+            strict,
+            false,
+            false,
+            n,
+            d,
+            d,
+            1.0,
+            &attn_raw,
+            &self.w_o.data,
+            0.0,
+            &mut attn_out,
+        )?;
         if let (Some(pi), Some(tmps)) = (lora_idx, lora_tmps.as_mut()) {
             let lp = &self.pass_loras[pi];
-            bank.lora_fwd_f32(env, &attn_raw, &lp.o.a.data, &lp.o.b.data, &mut tmps[3], &mut attn_out, n, d, r, d, lscale, true, strict)?;
+            bank.lora_fwd_f32(
+                env,
+                &attn_raw,
+                &lp.o.a.data,
+                &lp.o.b.data,
+                &mut tmps[3],
+                &mut attn_out,
+                n,
+                d,
+                r,
+                d,
+                lscale,
+                true,
+                strict,
+            )?;
         }
         if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), task_lora_tmps.as_mut()) {
-            bank.lora_fwd_f32(env, &attn_raw, &tl.o.a.data, &tl.o.b.data, &mut tmps[3], &mut attn_out, n, d, tr, d, tscale, true, strict)?;
+            bank.lora_fwd_f32(
+                env,
+                &attn_raw,
+                &tl.o.a.data,
+                &tl.o.b.data,
+                &mut tmps[3],
+                &mut attn_out,
+                n,
+                d,
+                tr,
+                d,
+                tscale,
+                true,
+                strict,
+            )?;
         }
 
         let mut z1 = env.alloc_uninit_f32(n * d)?;
         let mut x_mid = env.alloc_uninit_f32(n * d)?;
         let mut inv_r2 = env.alloc_uninit_f32(n)?;
         bank.sandwich_res_rmsnorm_fwd(
-            env, x, &attn_out, &self.n2.data, &mut z1, &mut x_mid, &mut inv_r2, n, d, res_scale, cfg.rms_eps,
+            env,
+            x,
+            &attn_out,
+            &self.n2.data,
+            &mut z1,
+            &mut x_mid,
+            &mut inv_r2,
+            n,
+            d,
+            res_scale,
+            cfg.rms_eps,
         )?;
         drop(attn_out);
 
         let mut x_n3 = env.alloc_uninit_f32(n * d)?;
         let mut inv_r3 = env.alloc_uninit_f32(n)?;
-        bank.rmsnorm_fwd(env, &x_mid, &self.n3.data, &mut x_n3, &mut inv_r3, n, d, cfg.rms_eps)?;
+        bank.rmsnorm_fwd(
+            env,
+            &x_mid,
+            &self.n3.data,
+            &mut x_n3,
+            &mut inv_r3,
+            n,
+            d,
+            cfg.rms_eps,
+        )?;
 
         let x_ffn_opt = if let (Some((ma, mb)), Some(rgs)) = (msg, &self.read_gates) {
             let mut xf = env.alloc_uninit_f32(n * d)?;
-            bank.read_gate_blend_fwd(env, &x_n3, ma, mb, &rgs[3].gate.data, &rgs[3].wa.data, &rgs[3].wb.data, &mut xf, n, d)?;
+            bank.read_gate_blend_fwd(
+                env,
+                &x_n3,
+                ma,
+                mb,
+                &rgs[3].gate.data,
+                &rgs[3].wa.data,
+                &rgs[3].wb.data,
+                &mut xf,
+                n,
+                d,
+            )?;
             Some(xf)
         } else {
             None
@@ -905,36 +1325,169 @@ impl TransformerLayer {
 
         let mut u = env.alloc_uninit_f32(n * d_ff)?;
         let mut v_ff = env.alloc_uninit_f32(n * d_ff)?;
-        Self::gemm(env, strict, false, false, n, d_ff, d, 1.0, xff_ref, &self.w_gate.data, 0.0, &mut u)?;
-        Self::gemm(env, strict, false, false, n, d_ff, d, 1.0, xff_ref, &self.w_up.data, 0.0, &mut v_ff)?;
+        Self::gemm(
+            env,
+            strict,
+            false,
+            false,
+            n,
+            d_ff,
+            d,
+            1.0,
+            xff_ref,
+            &self.w_gate.data,
+            0.0,
+            &mut u,
+        )?;
+        Self::gemm(
+            env,
+            strict,
+            false,
+            false,
+            n,
+            d_ff,
+            d,
+            1.0,
+            xff_ref,
+            &self.w_up.data,
+            0.0,
+            &mut v_ff,
+        )?;
         if let (Some(pi), Some(tmps)) = (lora_idx, lora_tmps.as_mut()) {
             let lp = &self.pass_loras[pi];
-            bank.lora_fwd_f32(env, xff_ref, &lp.gate.a.data, &lp.gate.b.data, &mut tmps[4], &mut u, n, d, r, d_ff, lscale, true, strict)?;
-            bank.lora_fwd_f32(env, xff_ref, &lp.up.a.data, &lp.up.b.data, &mut tmps[5], &mut v_ff, n, d, r, d_ff, lscale, true, strict)?;
+            bank.lora_fwd_f32(
+                env,
+                xff_ref,
+                &lp.gate.a.data,
+                &lp.gate.b.data,
+                &mut tmps[4],
+                &mut u,
+                n,
+                d,
+                r,
+                d_ff,
+                lscale,
+                true,
+                strict,
+            )?;
+            bank.lora_fwd_f32(
+                env,
+                xff_ref,
+                &lp.up.a.data,
+                &lp.up.b.data,
+                &mut tmps[5],
+                &mut v_ff,
+                n,
+                d,
+                r,
+                d_ff,
+                lscale,
+                true,
+                strict,
+            )?;
         }
         if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), task_lora_tmps.as_mut()) {
-            bank.lora_fwd_f32(env, xff_ref, &tl.gate.a.data, &tl.gate.b.data, &mut tmps[4], &mut u, n, d, tr, d_ff, tscale, true, strict)?;
-            bank.lora_fwd_f32(env, xff_ref, &tl.up.a.data, &tl.up.b.data, &mut tmps[5], &mut v_ff, n, d, tr, d_ff, tscale, true, strict)?;
+            bank.lora_fwd_f32(
+                env,
+                xff_ref,
+                &tl.gate.a.data,
+                &tl.gate.b.data,
+                &mut tmps[4],
+                &mut u,
+                n,
+                d,
+                tr,
+                d_ff,
+                tscale,
+                true,
+                strict,
+            )?;
+            bank.lora_fwd_f32(
+                env,
+                xff_ref,
+                &tl.up.a.data,
+                &tl.up.b.data,
+                &mut tmps[5],
+                &mut v_ff,
+                n,
+                d,
+                tr,
+                d_ff,
+                tscale,
+                true,
+                strict,
+            )?;
         }
 
         let mut swig = env.alloc_uninit_f32(n * d_ff)?;
         bank.swiglu_fwd(env, &u, &v_ff, &mut swig, n * d_ff)?;
 
         let mut ffn_out = env.alloc_uninit_f32(n * d)?;
-        Self::gemm(env, strict, false, false, n, d, d_ff, 1.0, &swig, &self.w_down.data, 0.0, &mut ffn_out)?;
+        Self::gemm(
+            env,
+            strict,
+            false,
+            false,
+            n,
+            d,
+            d_ff,
+            1.0,
+            &swig,
+            &self.w_down.data,
+            0.0,
+            &mut ffn_out,
+        )?;
         if let (Some(pi), Some(tmps)) = (lora_idx, lora_tmps.as_mut()) {
             let lp = &self.pass_loras[pi];
-            bank.lora_fwd_f32(env, &swig, &lp.down.a.data, &lp.down.b.data, &mut tmps[6], &mut ffn_out, n, d_ff, r, d, lscale, true, strict)?;
+            bank.lora_fwd_f32(
+                env,
+                &swig,
+                &lp.down.a.data,
+                &lp.down.b.data,
+                &mut tmps[6],
+                &mut ffn_out,
+                n,
+                d_ff,
+                r,
+                d,
+                lscale,
+                true,
+                strict,
+            )?;
         }
         if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), task_lora_tmps.as_mut()) {
-            bank.lora_fwd_f32(env, &swig, &tl.down.a.data, &tl.down.b.data, &mut tmps[6], &mut ffn_out, n, d_ff, tr, d, tscale, true, strict)?;
+            bank.lora_fwd_f32(
+                env,
+                &swig,
+                &tl.down.a.data,
+                &tl.down.b.data,
+                &mut tmps[6],
+                &mut ffn_out,
+                n,
+                d_ff,
+                tr,
+                d,
+                tscale,
+                true,
+                strict,
+            )?;
         }
 
         let mut z2 = env.alloc_uninit_f32(n * d)?;
         let mut y = env.alloc_uninit_f32(n * d)?;
         let mut inv_r4 = env.alloc_uninit_f32(n)?;
         bank.sandwich_res_rmsnorm_fwd(
-            env, &x_mid, &ffn_out, &self.n4.data, &mut z2, &mut y, &mut inv_r4, n, d, res_scale, cfg.rms_eps,
+            env,
+            &x_mid,
+            &ffn_out,
+            &self.n4.data,
+            &mut z2,
+            &mut y,
+            &mut inv_r4,
+            n,
+            d,
+            res_scale,
+            cfg.rms_eps,
         )?;
         drop(ffn_out);
 
@@ -1002,8 +1555,16 @@ impl TransformerLayer {
         let lscale = cfg.lora_scale();
         let tr = cfg.task_lora_rank;
         let tscale = cfg.task_lora_scale();
-        let mut dtmp_r = if lora_idx.is_some() { Some(env.alloc_f32(n * r)?) } else { None };
-        let mut dtmp_tr = if self.task_lora.is_some() && tr > 0 { Some(env.alloc_f32(n * tr)?) } else { None };
+        let mut dtmp_r = if lora_idx.is_some() {
+            Some(env.alloc_f32(n * r)?)
+        } else {
+            None
+        };
+        let mut dtmp_tr = if self.task_lora.is_some() && tr > 0 {
+            Some(env.alloc_f32(n * tr)?)
+        } else {
+            None
+        };
         let zeros_nd = env.alloc_f32(n * d)?;
         let mut dummy_dw = env.alloc_f32(d)?;
 
@@ -1011,53 +1572,188 @@ impl TransformerLayer {
         let mut dz2 = env.alloc_f32(n * d)?;
         {
             let dw = self.n4.grad.as_mut().unwrap_or(&mut dummy_dw);
-            bank.rmsnorm_bwd(env, dy, &cache.z2, &self.n4.data, &cache.inv_r4, &mut dz2, dw, n, d)?;
+            bank.rmsnorm_bwd(
+                env,
+                dy,
+                &cache.z2,
+                &self.n4.data,
+                &cache.inv_r4,
+                &mut dz2,
+                dw,
+                n,
+                d,
+            )?;
         }
         let mut dffn_out = env.alloc_f32(n * d)?;
         bank.axpby(env, &dz2, &zeros_nd, &mut dffn_out, res_scale, 0.0, n * d)?;
 
         // 10. SwiGLU MLP bwd
         let mut dswig = env.alloc_f32(n * d_ff)?;
-        linear_bwd_f32(env, strict, &cache.swig, &dffn_out, &mut self.w_down, &mut dswig, n, d_ff, d, 0.0)?;
-        if let (Some(pi), Some(tmps), Some(dtmp)) = (lora_idx, cache.lora_tmps.as_ref(), dtmp_r.as_mut()) {
+        linear_bwd_f32(
+            env,
+            strict,
+            &cache.swig,
+            &dffn_out,
+            &mut self.w_down,
+            &mut dswig,
+            n,
+            d_ff,
+            d,
+            0.0,
+        )?;
+        if let (Some(pi), Some(tmps), Some(dtmp)) =
+            (lora_idx, cache.lora_tmps.as_ref(), dtmp_r.as_mut())
+        {
             lora_bwd_f32_param(
-                env, bank, strict, &dffn_out, &cache.swig, &mut self.pass_loras[pi].down,
-                &tmps[6], dtmp, &mut dswig, n, d_ff, r, d, lscale,
+                env,
+                bank,
+                strict,
+                &dffn_out,
+                &cache.swig,
+                &mut self.pass_loras[pi].down,
+                &tmps[6],
+                dtmp,
+                &mut dswig,
+                n,
+                d_ff,
+                r,
+                d,
+                lscale,
             )?;
         }
-        if let (Some(tl), Some(tmps), Some(dtmp)) = (self.task_lora.as_mut(), cache.task_lora_tmps.as_ref(), dtmp_tr.as_mut()) {
+        if let (Some(tl), Some(tmps), Some(dtmp)) = (
+            self.task_lora.as_mut(),
+            cache.task_lora_tmps.as_ref(),
+            dtmp_tr.as_mut(),
+        ) {
             lora_bwd_f32_param(
-                env, bank, strict, &dffn_out, &cache.swig, &mut tl.down,
-                &tmps[6], dtmp, &mut dswig, n, d_ff, tr, d, tscale,
+                env,
+                bank,
+                strict,
+                &dffn_out,
+                &cache.swig,
+                &mut tl.down,
+                &tmps[6],
+                dtmp,
+                &mut dswig,
+                n,
+                d_ff,
+                tr,
+                d,
+                tscale,
             )?;
         }
 
         let mut du = env.alloc_f32(n * d_ff)?;
         let mut dv_ff = env.alloc_f32(n * d_ff)?;
-        bank.swiglu_bwd(env, &dswig, &cache.u, &cache.v_ff, &mut du, &mut dv_ff, n * d_ff)?;
+        bank.swiglu_bwd(
+            env,
+            &dswig,
+            &cache.u,
+            &cache.v_ff,
+            &mut du,
+            &mut dv_ff,
+            n * d_ff,
+        )?;
 
         let xff_ref = cache.x_ffn_in.as_ref().unwrap_or(&cache.x_n3);
         let mut dx_ffn_in = env.alloc_f32(n * d)?;
-        linear_bwd_f32(env, strict, xff_ref, &du, &mut self.w_gate, &mut dx_ffn_in, n, d, d_ff, 0.0)?;
-        linear_bwd_f32(env, strict, xff_ref, &dv_ff, &mut self.w_up, &mut dx_ffn_in, n, d, d_ff, 1.0)?;
-        if let (Some(pi), Some(tmps), Some(dtmp)) = (lora_idx, cache.lora_tmps.as_ref(), dtmp_r.as_mut()) {
+        linear_bwd_f32(
+            env,
+            strict,
+            xff_ref,
+            &du,
+            &mut self.w_gate,
+            &mut dx_ffn_in,
+            n,
+            d,
+            d_ff,
+            0.0,
+        )?;
+        linear_bwd_f32(
+            env,
+            strict,
+            xff_ref,
+            &dv_ff,
+            &mut self.w_up,
+            &mut dx_ffn_in,
+            n,
+            d,
+            d_ff,
+            1.0,
+        )?;
+        if let (Some(pi), Some(tmps), Some(dtmp)) =
+            (lora_idx, cache.lora_tmps.as_ref(), dtmp_r.as_mut())
+        {
             lora_bwd_f32_param(
-                env, bank, strict, &du, xff_ref, &mut self.pass_loras[pi].gate,
-                &tmps[4], dtmp, &mut dx_ffn_in, n, d, r, d_ff, lscale,
+                env,
+                bank,
+                strict,
+                &du,
+                xff_ref,
+                &mut self.pass_loras[pi].gate,
+                &tmps[4],
+                dtmp,
+                &mut dx_ffn_in,
+                n,
+                d,
+                r,
+                d_ff,
+                lscale,
             )?;
             lora_bwd_f32_param(
-                env, bank, strict, &dv_ff, xff_ref, &mut self.pass_loras[pi].up,
-                &tmps[5], dtmp, &mut dx_ffn_in, n, d, r, d_ff, lscale,
+                env,
+                bank,
+                strict,
+                &dv_ff,
+                xff_ref,
+                &mut self.pass_loras[pi].up,
+                &tmps[5],
+                dtmp,
+                &mut dx_ffn_in,
+                n,
+                d,
+                r,
+                d_ff,
+                lscale,
             )?;
         }
-        if let (Some(tl), Some(tmps), Some(dtmp)) = (self.task_lora.as_mut(), cache.task_lora_tmps.as_ref(), dtmp_tr.as_mut()) {
+        if let (Some(tl), Some(tmps), Some(dtmp)) = (
+            self.task_lora.as_mut(),
+            cache.task_lora_tmps.as_ref(),
+            dtmp_tr.as_mut(),
+        ) {
             lora_bwd_f32_param(
-                env, bank, strict, &du, xff_ref, &mut tl.gate,
-                &tmps[4], dtmp, &mut dx_ffn_in, n, d, tr, d_ff, tscale,
+                env,
+                bank,
+                strict,
+                &du,
+                xff_ref,
+                &mut tl.gate,
+                &tmps[4],
+                dtmp,
+                &mut dx_ffn_in,
+                n,
+                d,
+                tr,
+                d_ff,
+                tscale,
             )?;
             lora_bwd_f32_param(
-                env, bank, strict, &dv_ff, xff_ref, &mut tl.up,
-                &tmps[5], dtmp, &mut dx_ffn_in, n, d, tr, d_ff, tscale,
+                env,
+                bank,
+                strict,
+                &dv_ff,
+                xff_ref,
+                &mut tl.up,
+                &tmps[5],
+                dtmp,
+                &mut dx_ffn_in,
+                n,
+                d,
+                tr,
+                d_ff,
+                tscale,
             )?;
         }
 
@@ -1072,8 +1768,21 @@ impl TransformerLayer {
             let dwa = rgs[3].wa.grad.as_mut().unwrap_or(&mut d_a);
             let dwb = rgs[3].wb.grad.as_mut().unwrap_or(&mut d_b);
             bank.read_gate_blend_bwd(
-                env, &dx_ffn_in, ma, mb, &rgs[3].gate.data, &rgs[3].wa.data, &rgs[3].wb.data,
-                &mut dxn, &mut dma_t, &mut dmb_t, dg, dwa, dwb, n, d,
+                env,
+                &dx_ffn_in,
+                ma,
+                mb,
+                &rgs[3].gate.data,
+                &rgs[3].wa.data,
+                &rgs[3].wb.data,
+                &mut dxn,
+                &mut dma_t,
+                &mut dmb_t,
+                dg,
+                dwa,
+                dwb,
+                n,
+                d,
             )?;
             if let Some((dma_acc, dmb_acc)) = dmsg_accum.as_mut() {
                 let mut tmp_a = env.alloc_f32(n * d)?;
@@ -1092,7 +1801,17 @@ impl TransformerLayer {
         let mut dx_mid_ffn = env.alloc_f32(n * d)?;
         {
             let dw = self.n3.grad.as_mut().unwrap_or(&mut dummy_dw);
-            bank.rmsnorm_bwd(env, &dx_n3, &cache.x_mid, &self.n3.data, &cache.inv_r3, &mut dx_mid_ffn, dw, n, d)?;
+            bank.rmsnorm_bwd(
+                env,
+                &dx_n3,
+                &cache.x_mid,
+                &self.n3.data,
+                &cache.inv_r3,
+                &mut dx_mid_ffn,
+                dw,
+                n,
+                d,
+            )?;
         }
         let mut dx_mid = env.alloc_f32(n * d)?;
         bank.axpby(env, &dz2, &dx_mid_ffn, &mut dx_mid, 1.0, 1.0, n * d)?;
@@ -1101,24 +1820,75 @@ impl TransformerLayer {
         let mut dz1 = env.alloc_f32(n * d)?;
         {
             let dw = self.n2.grad.as_mut().unwrap_or(&mut dummy_dw);
-            bank.rmsnorm_bwd(env, &dx_mid, &cache.z1, &self.n2.data, &cache.inv_r2, &mut dz1, dw, n, d)?;
+            bank.rmsnorm_bwd(
+                env,
+                &dx_mid,
+                &cache.z1,
+                &self.n2.data,
+                &cache.inv_r2,
+                &mut dz1,
+                dw,
+                n,
+                d,
+            )?;
         }
         let mut dattn_out = env.alloc_f32(n * d)?;
         bank.axpby(env, &dz1, &zeros_nd, &mut dattn_out, res_scale, 0.0, n * d)?;
 
         // 6. W_o bwd
         let mut dattn_raw = env.alloc_f32(n * d)?;
-        linear_bwd_f32(env, strict, &cache.attn_raw, &dattn_out, &mut self.w_o, &mut dattn_raw, n, d, d, 0.0)?;
-        if let (Some(pi), Some(tmps), Some(dtmp)) = (lora_idx, cache.lora_tmps.as_ref(), dtmp_r.as_mut()) {
+        linear_bwd_f32(
+            env,
+            strict,
+            &cache.attn_raw,
+            &dattn_out,
+            &mut self.w_o,
+            &mut dattn_raw,
+            n,
+            d,
+            d,
+            0.0,
+        )?;
+        if let (Some(pi), Some(tmps), Some(dtmp)) =
+            (lora_idx, cache.lora_tmps.as_ref(), dtmp_r.as_mut())
+        {
             lora_bwd_f32_param(
-                env, bank, strict, &dattn_out, &cache.attn_raw, &mut self.pass_loras[pi].o,
-                &tmps[3], dtmp, &mut dattn_raw, n, d, r, d, lscale,
+                env,
+                bank,
+                strict,
+                &dattn_out,
+                &cache.attn_raw,
+                &mut self.pass_loras[pi].o,
+                &tmps[3],
+                dtmp,
+                &mut dattn_raw,
+                n,
+                d,
+                r,
+                d,
+                lscale,
             )?;
         }
-        if let (Some(tl), Some(tmps), Some(dtmp)) = (self.task_lora.as_mut(), cache.task_lora_tmps.as_ref(), dtmp_tr.as_mut()) {
+        if let (Some(tl), Some(tmps), Some(dtmp)) = (
+            self.task_lora.as_mut(),
+            cache.task_lora_tmps.as_ref(),
+            dtmp_tr.as_mut(),
+        ) {
             lora_bwd_f32_param(
-                env, bank, strict, &dattn_out, &cache.attn_raw, &mut tl.o,
-                &tmps[3], dtmp, &mut dattn_raw, n, d, tr, d, tscale,
+                env,
+                bank,
+                strict,
+                &dattn_out,
+                &cache.attn_raw,
+                &mut tl.o,
+                &tmps[3],
+                dtmp,
+                &mut dattn_raw,
+                n,
+                d,
+                tr,
+                d,
+                tscale,
             )?;
         }
 
@@ -1128,15 +1898,49 @@ impl TransformerLayer {
         let mut dv = env.alloc_uninit_f32(n * kv_d)?;
         let attn_scale = 1.0f32 / (dh as f32).sqrt();
         bank.tc_attn_bwd(
-            env, &cache.q_rot, &cache.k_rot, &cache.v, &dattn_raw,
-            &mut dq_rot, &mut dk_rot, &mut dv, b, t, hq, hkv, dh, attn_scale, true, strict,
+            env,
+            &cache.q_rot,
+            &cache.k_rot,
+            &cache.v,
+            &dattn_raw,
+            &mut dq_rot,
+            &mut dk_rot,
+            &mut dv,
+            b,
+            t,
+            hq,
+            hkv,
+            dh,
+            attn_scale,
+            true,
+            strict,
         )?;
 
         // 4. RoPE bwd
         let mut dq_pre = env.alloc_f32(n * d)?;
         let mut dk_pre = env.alloc_f32(n * kv_d)?;
-        bank.rope(env, &dq_rot, &mut dq_pre, b, t, hq, dh, cfg.rope_theta, true)?;
-        bank.rope(env, &dk_rot, &mut dk_pre, b, t, hkv, dh, cfg.rope_theta, true)?;
+        bank.rope(
+            env,
+            &dq_rot,
+            &mut dq_pre,
+            b,
+            t,
+            hq,
+            dh,
+            cfg.rope_theta,
+            true,
+        )?;
+        bank.rope(
+            env,
+            &dk_rot,
+            &mut dk_pre,
+            b,
+            t,
+            hkv,
+            dh,
+            cfg.rope_theta,
+            true,
+        )?;
 
         // 3. Q, K, V projection bwd
         let xq_ref = cache.x_q_in.as_ref().unwrap_or(&cache.x_n1);
@@ -1145,36 +1949,147 @@ impl TransformerLayer {
         let mut dx_q_in = env.alloc_f32(n * d)?;
         let mut dx_k_in = env.alloc_f32(n * d)?;
         let mut dx_v_in = env.alloc_f32(n * d)?;
-        linear_bwd_f32(env, strict, xq_ref, &dq_pre, &mut self.w_q, &mut dx_q_in, n, d, d, 0.0)?;
-        linear_bwd_f32(env, strict, xk_ref, &dk_pre, &mut self.w_k, &mut dx_k_in, n, d, kv_d, 0.0)?;
-        linear_bwd_f32(env, strict, xv_ref, &dv, &mut self.w_v, &mut dx_v_in, n, d, kv_d, 0.0)?;
+        linear_bwd_f32(
+            env,
+            strict,
+            xq_ref,
+            &dq_pre,
+            &mut self.w_q,
+            &mut dx_q_in,
+            n,
+            d,
+            d,
+            0.0,
+        )?;
+        linear_bwd_f32(
+            env,
+            strict,
+            xk_ref,
+            &dk_pre,
+            &mut self.w_k,
+            &mut dx_k_in,
+            n,
+            d,
+            kv_d,
+            0.0,
+        )?;
+        linear_bwd_f32(
+            env,
+            strict,
+            xv_ref,
+            &dv,
+            &mut self.w_v,
+            &mut dx_v_in,
+            n,
+            d,
+            kv_d,
+            0.0,
+        )?;
 
-        if let (Some(pi), Some(tmps), Some(dtmp)) = (lora_idx, cache.lora_tmps.as_ref(), dtmp_r.as_mut()) {
+        if let (Some(pi), Some(tmps), Some(dtmp)) =
+            (lora_idx, cache.lora_tmps.as_ref(), dtmp_r.as_mut())
+        {
             lora_bwd_f32_param(
-                env, bank, strict, &dq_pre, xq_ref, &mut self.pass_loras[pi].q,
-                &tmps[0], dtmp, &mut dx_q_in, n, d, r, d, lscale,
+                env,
+                bank,
+                strict,
+                &dq_pre,
+                xq_ref,
+                &mut self.pass_loras[pi].q,
+                &tmps[0],
+                dtmp,
+                &mut dx_q_in,
+                n,
+                d,
+                r,
+                d,
+                lscale,
             )?;
             lora_bwd_f32_param(
-                env, bank, strict, &dk_pre, xk_ref, &mut self.pass_loras[pi].k,
-                &tmps[1], dtmp, &mut dx_k_in, n, d, r, kv_d, lscale,
+                env,
+                bank,
+                strict,
+                &dk_pre,
+                xk_ref,
+                &mut self.pass_loras[pi].k,
+                &tmps[1],
+                dtmp,
+                &mut dx_k_in,
+                n,
+                d,
+                r,
+                kv_d,
+                lscale,
             )?;
             lora_bwd_f32_param(
-                env, bank, strict, &dv, xv_ref, &mut self.pass_loras[pi].v,
-                &tmps[2], dtmp, &mut dx_v_in, n, d, r, kv_d, lscale,
+                env,
+                bank,
+                strict,
+                &dv,
+                xv_ref,
+                &mut self.pass_loras[pi].v,
+                &tmps[2],
+                dtmp,
+                &mut dx_v_in,
+                n,
+                d,
+                r,
+                kv_d,
+                lscale,
             )?;
         }
-        if let (Some(tl), Some(tmps), Some(dtmp)) = (self.task_lora.as_mut(), cache.task_lora_tmps.as_ref(), dtmp_tr.as_mut()) {
+        if let (Some(tl), Some(tmps), Some(dtmp)) = (
+            self.task_lora.as_mut(),
+            cache.task_lora_tmps.as_ref(),
+            dtmp_tr.as_mut(),
+        ) {
             lora_bwd_f32_param(
-                env, bank, strict, &dq_pre, xq_ref, &mut tl.q,
-                &tmps[0], dtmp, &mut dx_q_in, n, d, tr, d, tscale,
+                env,
+                bank,
+                strict,
+                &dq_pre,
+                xq_ref,
+                &mut tl.q,
+                &tmps[0],
+                dtmp,
+                &mut dx_q_in,
+                n,
+                d,
+                tr,
+                d,
+                tscale,
             )?;
             lora_bwd_f32_param(
-                env, bank, strict, &dk_pre, xk_ref, &mut tl.k,
-                &tmps[1], dtmp, &mut dx_k_in, n, d, tr, kv_d, tscale,
+                env,
+                bank,
+                strict,
+                &dk_pre,
+                xk_ref,
+                &mut tl.k,
+                &tmps[1],
+                dtmp,
+                &mut dx_k_in,
+                n,
+                d,
+                tr,
+                kv_d,
+                tscale,
             )?;
             lora_bwd_f32_param(
-                env, bank, strict, &dv, xv_ref, &mut tl.v,
-                &tmps[2], dtmp, &mut dx_v_in, n, d, tr, kv_d, tscale,
+                env,
+                bank,
+                strict,
+                &dv,
+                xv_ref,
+                &mut tl.v,
+                &tmps[2],
+                dtmp,
+                &mut dx_v_in,
+                n,
+                d,
+                tr,
+                kv_d,
+                tscale,
             )?;
         }
 
@@ -1192,8 +2107,21 @@ impl TransformerLayer {
                 let dwa = rgs[idx].wa.grad.as_mut().unwrap_or(&mut d_a);
                 let dwb = rgs[idx].wb.grad.as_mut().unwrap_or(&mut d_b);
                 bank.read_gate_blend_bwd(
-                    env, dxs[idx], ma, mb, &rgs[idx].gate.data, &rgs[idx].wa.data, &rgs[idx].wb.data,
-                    &mut dx_part, &mut dma_t, &mut dmb_t, dg, dwa, dwb, n, d,
+                    env,
+                    dxs[idx],
+                    ma,
+                    mb,
+                    &rgs[idx].gate.data,
+                    &rgs[idx].wa.data,
+                    &rgs[idx].wb.data,
+                    &mut dx_part,
+                    &mut dma_t,
+                    &mut dmb_t,
+                    dg,
+                    dwa,
+                    dwb,
+                    n,
+                    d,
                 )?;
                 let mut tmp = env.alloc_f32(n * d)?;
                 bank.axpby(env, &dx_n1, &dx_part, &mut tmp, 1.0, 1.0, n * d)?;
@@ -1217,7 +2145,17 @@ impl TransformerLayer {
         let mut dx_attn = env.alloc_f32(n * d)?;
         {
             let dw = self.n1.grad.as_mut().unwrap_or(&mut dummy_dw);
-            bank.rmsnorm_bwd(env, &dx_n1, &cache.x_in, &self.n1.data, &cache.inv_r1, &mut dx_attn, dw, n, d)?;
+            bank.rmsnorm_bwd(
+                env,
+                &dx_n1,
+                &cache.x_in,
+                &self.n1.data,
+                &cache.inv_r1,
+                &mut dx_attn,
+                dw,
+                n,
+                d,
+            )?;
         }
         let mut dx = env.alloc_f32(n * d)?;
         bank.axpby(env, &dz1, &dx_attn, &mut dx, 1.0, 1.0, n * d)?;
@@ -1264,7 +2202,16 @@ impl TransformerLayer {
         {
             let mut x_n1 = saved.x_n1.slice_mut(0..nd);
             let mut inv_r1 = saved.inv_r1.slice_mut(0..n);
-            bank.rmsnorm_fwd_bf16(env, x, &self.n1.data, &mut x_n1, &mut inv_r1, n, d, cfg.rms_eps)?;
+            bank.rmsnorm_fwd_bf16(
+                env,
+                x,
+                &self.n1.data,
+                &mut x_n1,
+                &mut inv_r1,
+                n,
+                d,
+                cfg.rms_eps,
+            )?;
         }
 
         // 2. Optional read-gate blends for Q, K, V
@@ -1274,9 +2221,42 @@ impl TransformerLayer {
             let mut xq = tmp.x_q_in.as_mut().unwrap().slice_mut(0..nd);
             let mut xk = tmp.x_k_in.as_mut().unwrap().slice_mut(0..nd);
             let mut xv = tmp.x_v_in.as_mut().unwrap().slice_mut(0..nd);
-            bank.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[0].gate.data, &rgs[0].wa.data, &rgs[0].wb.data, &mut xq, n, d)?;
-            bank.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[1].gate.data, &rgs[1].wa.data, &rgs[1].wb.data, &mut xk, n, d)?;
-            bank.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[2].gate.data, &rgs[2].wa.data, &rgs[2].wb.data, &mut xv, n, d)?;
+            bank.read_gate_blend_fwd_bf16(
+                env,
+                &x_n1_ro,
+                ma,
+                mb,
+                &rgs[0].gate.data,
+                &rgs[0].wa.data,
+                &rgs[0].wb.data,
+                &mut xq,
+                n,
+                d,
+            )?;
+            bank.read_gate_blend_fwd_bf16(
+                env,
+                &x_n1_ro,
+                ma,
+                mb,
+                &rgs[1].gate.data,
+                &rgs[1].wa.data,
+                &rgs[1].wb.data,
+                &mut xk,
+                n,
+                d,
+            )?;
+            bank.read_gate_blend_fwd_bf16(
+                env,
+                &x_n1_ro,
+                ma,
+                mb,
+                &rgs[2].gate.data,
+                &rgs[2].wa.data,
+                &rgs[2].wb.data,
+                &mut xv,
+                n,
+                d,
+            )?;
         }
 
         // 3. Q, K, V projections (+ pass LoRA + task LoRA)
@@ -1299,37 +2279,149 @@ impl TransformerLayer {
             let mut q_pre = tmp.tmp_nd_a.slice_mut(0..nd);
             let mut k_pre = tmp.tmp_kvd_a.slice_mut(0..nkvd);
             let mut v_out = saved.v.slice_mut(0..nkvd);
-            env.gemm_bf16(false, false, n, d, d, 1.0, &xq_ro, self.w_q.bf16_ref()?, 0.0, &mut q_pre)?;
-            env.gemm_bf16(false, false, n, kv_d, d, 1.0, &xk_ro, self.w_k.bf16_ref()?, 0.0, &mut k_pre)?;
-            env.gemm_bf16(false, false, n, kv_d, d, 1.0, &xv_ro, self.w_v.bf16_ref()?, 0.0, &mut v_out)?;
+            env.gemm_bf16(
+                false,
+                false,
+                n,
+                d,
+                d,
+                1.0,
+                &xq_ro,
+                self.w_q.bf16_ref()?,
+                0.0,
+                &mut q_pre,
+            )?;
+            env.gemm_bf16(
+                false,
+                false,
+                n,
+                kv_d,
+                d,
+                1.0,
+                &xk_ro,
+                self.w_k.bf16_ref()?,
+                0.0,
+                &mut k_pre,
+            )?;
+            env.gemm_bf16(
+                false,
+                false,
+                n,
+                kv_d,
+                d,
+                1.0,
+                &xv_ro,
+                self.w_v.bf16_ref()?,
+                0.0,
+                &mut v_out,
+            )?;
 
             if let (Some(pi), Some(tmps)) = (lora_idx, saved.pass_lora_tmps.as_mut()) {
                 let lp = &self.pass_loras[pi];
                 {
                     let mut tq = tmps[0].slice_mut(0..n * r);
-                    bank.lora_fwd_bf16(env, &xq_ro, lp.q.a.bf16_ref()?, lp.q.b.bf16_ref()?, &mut tq, &mut q_pre, n, d, r, d, lscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xq_ro,
+                        lp.q.a.bf16_ref()?,
+                        lp.q.b.bf16_ref()?,
+                        &mut tq,
+                        &mut q_pre,
+                        n,
+                        d,
+                        r,
+                        d,
+                        lscale,
+                        true,
+                    )?;
                 }
                 {
                     let mut tk = tmps[1].slice_mut(0..n * r);
-                    bank.lora_fwd_bf16(env, &xk_ro, lp.k.a.bf16_ref()?, lp.k.b.bf16_ref()?, &mut tk, &mut k_pre, n, d, r, kv_d, lscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xk_ro,
+                        lp.k.a.bf16_ref()?,
+                        lp.k.b.bf16_ref()?,
+                        &mut tk,
+                        &mut k_pre,
+                        n,
+                        d,
+                        r,
+                        kv_d,
+                        lscale,
+                        true,
+                    )?;
                 }
                 {
                     let mut tv = tmps[2].slice_mut(0..n * r);
-                    bank.lora_fwd_bf16(env, &xv_ro, lp.v.a.bf16_ref()?, lp.v.b.bf16_ref()?, &mut tv, &mut v_out, n, d, r, kv_d, lscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xv_ro,
+                        lp.v.a.bf16_ref()?,
+                        lp.v.b.bf16_ref()?,
+                        &mut tv,
+                        &mut v_out,
+                        n,
+                        d,
+                        r,
+                        kv_d,
+                        lscale,
+                        true,
+                    )?;
                 }
             }
-            if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), saved.task_lora_tmps.as_mut()) {
+            if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), saved.task_lora_tmps.as_mut())
+            {
                 {
                     let mut tq = tmps[0].slice_mut(0..n * tr);
-                    bank.lora_fwd_bf16(env, &xq_ro, tl.q.a.bf16_ref()?, tl.q.b.bf16_ref()?, &mut tq, &mut q_pre, n, d, tr, d, tscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xq_ro,
+                        tl.q.a.bf16_ref()?,
+                        tl.q.b.bf16_ref()?,
+                        &mut tq,
+                        &mut q_pre,
+                        n,
+                        d,
+                        tr,
+                        d,
+                        tscale,
+                        true,
+                    )?;
                 }
                 {
                     let mut tk = tmps[1].slice_mut(0..n * tr);
-                    bank.lora_fwd_bf16(env, &xk_ro, tl.k.a.bf16_ref()?, tl.k.b.bf16_ref()?, &mut tk, &mut k_pre, n, d, tr, kv_d, tscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xk_ro,
+                        tl.k.a.bf16_ref()?,
+                        tl.k.b.bf16_ref()?,
+                        &mut tk,
+                        &mut k_pre,
+                        n,
+                        d,
+                        tr,
+                        kv_d,
+                        tscale,
+                        true,
+                    )?;
                 }
                 {
                     let mut tv = tmps[2].slice_mut(0..n * tr);
-                    bank.lora_fwd_bf16(env, &xv_ro, tl.v.a.bf16_ref()?, tl.v.b.bf16_ref()?, &mut tv, &mut v_out, n, d, tr, kv_d, tscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xv_ro,
+                        tl.v.a.bf16_ref()?,
+                        tl.v.b.bf16_ref()?,
+                        &mut tv,
+                        &mut v_out,
+                        n,
+                        d,
+                        tr,
+                        kv_d,
+                        tscale,
+                        true,
+                    )?;
                 }
             }
         }
@@ -1340,8 +2432,30 @@ impl TransformerLayer {
             let k_pre_ro = tmp.tmp_kvd_a.slice(0..nkvd);
             let mut q_rot = saved.q_rot.slice_mut(0..nd);
             let mut k_rot = saved.k_rot.slice_mut(0..nkvd);
-            bank.rope_bf16_offset(env, &q_pre_ro, &mut q_rot, b, t, hq, dh, cfg.rope_theta, 0, false)?;
-            bank.rope_bf16_offset(env, &k_pre_ro, &mut k_rot, b, t, hkv, dh, cfg.rope_theta, 0, false)?;
+            bank.rope_bf16_offset(
+                env,
+                &q_pre_ro,
+                &mut q_rot,
+                b,
+                t,
+                hq,
+                dh,
+                cfg.rope_theta,
+                0,
+                false,
+            )?;
+            bank.rope_bf16_offset(
+                env,
+                &k_pre_ro,
+                &mut k_rot,
+                b,
+                t,
+                hkv,
+                dh,
+                cfg.rope_theta,
+                0,
+                false,
+            )?;
         }
 
         // 5. SM 8.6 BF16 Tensor-Core FlashAttention-2 forward (zero O(T^2) VRAM!)
@@ -1389,7 +2503,11 @@ impl TransformerLayer {
                     }
                 }
             }
-            if cnt > 0 { (sum / cnt as f64) as f32 } else { 0.0 }
+            if cnt > 0 {
+                (sum / cnt as f64) as f32
+            } else {
+                0.0
+            }
         } else {
             0.0
         };
@@ -1398,15 +2516,53 @@ impl TransformerLayer {
         {
             let attn_raw_ro = saved.attn_raw.slice(0..nd);
             let mut attn_out = tmp.tmp_nd_a.slice_mut(0..nd);
-            env.gemm_bf16(false, false, n, d, d, 1.0, &attn_raw_ro, self.w_o.bf16_ref()?, 0.0, &mut attn_out)?;
+            env.gemm_bf16(
+                false,
+                false,
+                n,
+                d,
+                d,
+                1.0,
+                &attn_raw_ro,
+                self.w_o.bf16_ref()?,
+                0.0,
+                &mut attn_out,
+            )?;
             if let (Some(pi), Some(tmps)) = (lora_idx, saved.pass_lora_tmps.as_mut()) {
                 let lp = &self.pass_loras[pi];
                 let mut to = tmps[3].slice_mut(0..n * r);
-                bank.lora_fwd_bf16(env, &attn_raw_ro, lp.o.a.bf16_ref()?, lp.o.b.bf16_ref()?, &mut to, &mut attn_out, n, d, r, d, lscale, true)?;
+                bank.lora_fwd_bf16(
+                    env,
+                    &attn_raw_ro,
+                    lp.o.a.bf16_ref()?,
+                    lp.o.b.bf16_ref()?,
+                    &mut to,
+                    &mut attn_out,
+                    n,
+                    d,
+                    r,
+                    d,
+                    lscale,
+                    true,
+                )?;
             }
-            if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), saved.task_lora_tmps.as_mut()) {
+            if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), saved.task_lora_tmps.as_mut())
+            {
                 let mut to = tmps[3].slice_mut(0..n * tr);
-                bank.lora_fwd_bf16(env, &attn_raw_ro, tl.o.a.bf16_ref()?, tl.o.b.bf16_ref()?, &mut to, &mut attn_out, n, d, tr, d, tscale, true)?;
+                bank.lora_fwd_bf16(
+                    env,
+                    &attn_raw_ro,
+                    tl.o.a.bf16_ref()?,
+                    tl.o.b.bf16_ref()?,
+                    &mut to,
+                    &mut attn_out,
+                    n,
+                    d,
+                    tr,
+                    d,
+                    tscale,
+                    true,
+                )?;
             }
         }
 
@@ -1417,7 +2573,17 @@ impl TransformerLayer {
             let mut x_mid = saved.x_mid.slice_mut(0..nd);
             let mut inv_r2 = saved.inv_r2.slice_mut(0..n);
             bank.sandwich_res_rmsnorm_fwd_bf16(
-                env, x, &attn_out_ro, &self.n2.data, &mut z1, &mut x_mid, &mut inv_r2, n, d, res_scale, cfg.rms_eps,
+                env,
+                x,
+                &attn_out_ro,
+                &self.n2.data,
+                &mut z1,
+                &mut x_mid,
+                &mut inv_r2,
+                n,
+                d,
+                res_scale,
+                cfg.rms_eps,
             )?;
         }
 
@@ -1426,14 +2592,34 @@ impl TransformerLayer {
             let x_mid_ro = saved.x_mid.slice(0..nd);
             let mut x_n3 = saved.x_n3.slice_mut(0..nd);
             let mut inv_r3 = saved.inv_r3.slice_mut(0..n);
-            bank.rmsnorm_fwd_bf16(env, &x_mid_ro, &self.n3.data, &mut x_n3, &mut inv_r3, n, d, cfg.rms_eps)?;
+            bank.rmsnorm_fwd_bf16(
+                env,
+                &x_mid_ro,
+                &self.n3.data,
+                &mut x_n3,
+                &mut inv_r3,
+                n,
+                d,
+                cfg.rms_eps,
+            )?;
         }
 
         // 9. Optional FFN read-gate blend
         if let (Some((ma, mb)), Some(rgs)) = (msg, &self.read_gates) {
             let x_n3_ro = saved.x_n3.slice(0..nd);
             let mut xf = tmp.x_ffn_in.as_mut().unwrap().slice_mut(0..nd);
-            bank.read_gate_blend_fwd_bf16(env, &x_n3_ro, ma, mb, &rgs[3].gate.data, &rgs[3].wa.data, &rgs[3].wb.data, &mut xf, n, d)?;
+            bank.read_gate_blend_fwd_bf16(
+                env,
+                &x_n3_ro,
+                ma,
+                mb,
+                &rgs[3].gate.data,
+                &rgs[3].wa.data,
+                &rgs[3].wb.data,
+                &mut xf,
+                n,
+                d,
+            )?;
         }
 
         // 10. SwiGLU MLP forward
@@ -1445,27 +2631,102 @@ impl TransformerLayer {
             };
             let mut u = saved.u.slice_mut(0..ndff);
             let mut v_ff = saved.v_ff.slice_mut(0..ndff);
-            env.gemm_bf16(false, false, n, d_ff, d, 1.0, &xff_ro, self.w_gate.bf16_ref()?, 0.0, &mut u)?;
-            env.gemm_bf16(false, false, n, d_ff, d, 1.0, &xff_ro, self.w_up.bf16_ref()?, 0.0, &mut v_ff)?;
+            env.gemm_bf16(
+                false,
+                false,
+                n,
+                d_ff,
+                d,
+                1.0,
+                &xff_ro,
+                self.w_gate.bf16_ref()?,
+                0.0,
+                &mut u,
+            )?;
+            env.gemm_bf16(
+                false,
+                false,
+                n,
+                d_ff,
+                d,
+                1.0,
+                &xff_ro,
+                self.w_up.bf16_ref()?,
+                0.0,
+                &mut v_ff,
+            )?;
             if let (Some(pi), Some(tmps)) = (lora_idx, saved.pass_lora_tmps.as_mut()) {
                 let lp = &self.pass_loras[pi];
                 {
                     let mut tg = tmps[4].slice_mut(0..n * r);
-                    bank.lora_fwd_bf16(env, &xff_ro, lp.gate.a.bf16_ref()?, lp.gate.b.bf16_ref()?, &mut tg, &mut u, n, d, r, d_ff, lscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xff_ro,
+                        lp.gate.a.bf16_ref()?,
+                        lp.gate.b.bf16_ref()?,
+                        &mut tg,
+                        &mut u,
+                        n,
+                        d,
+                        r,
+                        d_ff,
+                        lscale,
+                        true,
+                    )?;
                 }
                 {
                     let mut tu = tmps[5].slice_mut(0..n * r);
-                    bank.lora_fwd_bf16(env, &xff_ro, lp.up.a.bf16_ref()?, lp.up.b.bf16_ref()?, &mut tu, &mut v_ff, n, d, r, d_ff, lscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xff_ro,
+                        lp.up.a.bf16_ref()?,
+                        lp.up.b.bf16_ref()?,
+                        &mut tu,
+                        &mut v_ff,
+                        n,
+                        d,
+                        r,
+                        d_ff,
+                        lscale,
+                        true,
+                    )?;
                 }
             }
-            if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), saved.task_lora_tmps.as_mut()) {
+            if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), saved.task_lora_tmps.as_mut())
+            {
                 {
                     let mut tg = tmps[4].slice_mut(0..n * tr);
-                    bank.lora_fwd_bf16(env, &xff_ro, tl.gate.a.bf16_ref()?, tl.gate.b.bf16_ref()?, &mut tg, &mut u, n, d, tr, d_ff, tscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xff_ro,
+                        tl.gate.a.bf16_ref()?,
+                        tl.gate.b.bf16_ref()?,
+                        &mut tg,
+                        &mut u,
+                        n,
+                        d,
+                        tr,
+                        d_ff,
+                        tscale,
+                        true,
+                    )?;
                 }
                 {
                     let mut tu = tmps[5].slice_mut(0..n * tr);
-                    bank.lora_fwd_bf16(env, &xff_ro, tl.up.a.bf16_ref()?, tl.up.b.bf16_ref()?, &mut tu, &mut v_ff, n, d, tr, d_ff, tscale, true)?;
+                    bank.lora_fwd_bf16(
+                        env,
+                        &xff_ro,
+                        tl.up.a.bf16_ref()?,
+                        tl.up.b.bf16_ref()?,
+                        &mut tu,
+                        &mut v_ff,
+                        n,
+                        d,
+                        tr,
+                        d_ff,
+                        tscale,
+                        true,
+                    )?;
                 }
             }
         }
@@ -1478,15 +2739,53 @@ impl TransformerLayer {
         {
             let swig_ro = tmp.swig.slice(0..ndff);
             let mut ffn_out = tmp.tmp_nd_a.slice_mut(0..nd);
-            env.gemm_bf16(false, false, n, d, d_ff, 1.0, &swig_ro, self.w_down.bf16_ref()?, 0.0, &mut ffn_out)?;
+            env.gemm_bf16(
+                false,
+                false,
+                n,
+                d,
+                d_ff,
+                1.0,
+                &swig_ro,
+                self.w_down.bf16_ref()?,
+                0.0,
+                &mut ffn_out,
+            )?;
             if let (Some(pi), Some(tmps)) = (lora_idx, saved.pass_lora_tmps.as_mut()) {
                 let lp = &self.pass_loras[pi];
                 let mut td = tmps[6].slice_mut(0..n * r);
-                bank.lora_fwd_bf16(env, &swig_ro, lp.down.a.bf16_ref()?, lp.down.b.bf16_ref()?, &mut td, &mut ffn_out, n, d_ff, r, d, lscale, true)?;
+                bank.lora_fwd_bf16(
+                    env,
+                    &swig_ro,
+                    lp.down.a.bf16_ref()?,
+                    lp.down.b.bf16_ref()?,
+                    &mut td,
+                    &mut ffn_out,
+                    n,
+                    d_ff,
+                    r,
+                    d,
+                    lscale,
+                    true,
+                )?;
             }
-            if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), saved.task_lora_tmps.as_mut()) {
+            if let (Some(tl), Some(tmps)) = (self.task_lora.as_ref(), saved.task_lora_tmps.as_mut())
+            {
                 let mut td = tmps[6].slice_mut(0..n * tr);
-                bank.lora_fwd_bf16(env, &swig_ro, tl.down.a.bf16_ref()?, tl.down.b.bf16_ref()?, &mut td, &mut ffn_out, n, d_ff, tr, d, tscale, true)?;
+                bank.lora_fwd_bf16(
+                    env,
+                    &swig_ro,
+                    tl.down.a.bf16_ref()?,
+                    tl.down.b.bf16_ref()?,
+                    &mut td,
+                    &mut ffn_out,
+                    n,
+                    d_ff,
+                    tr,
+                    d,
+                    tscale,
+                    true,
+                )?;
             }
         }
 
@@ -1497,7 +2796,17 @@ impl TransformerLayer {
             let mut z2 = saved.z2.slice_mut(0..nd);
             let mut inv_r4 = saved.inv_r4.slice_mut(0..n);
             bank.sandwich_res_rmsnorm_fwd_bf16(
-                env, &x_mid_ro, &ffn_out_ro, &self.n4.data, &mut z2, y_out, &mut inv_r4, n, d, res_scale, cfg.rms_eps,
+                env,
+                &x_mid_ro,
+                &ffn_out_ro,
+                &self.n4.data,
+                &mut z2,
+                y_out,
+                &mut inv_r4,
+                n,
+                d,
+                res_scale,
+                cfg.rms_eps,
             )?;
         }
 
@@ -1521,8 +2830,19 @@ impl TransformerLayer {
         prefix_len_audit: usize,
     ) -> Result<f32> {
         self.forward_bf16_with_saved(
-            env, bank, cfg, x, y_out, &mut scratch.saved, &mut scratch.tmp,
-            msg, lora_pass, b, t, res_scale, prefix_len_audit,
+            env,
+            bank,
+            cfg,
+            x,
+            y_out,
+            &mut scratch.saved,
+            &mut scratch.tmp,
+            msg,
+            lora_pass,
+            b,
+            t,
+            res_scale,
+            prefix_len_audit,
         )
     }
 
@@ -1573,7 +2893,17 @@ impl TransformerLayer {
             let mut dffn_out = tmp.tmp_nd_b.slice_mut(0..nd);
             let dw = self.n4.grad.as_mut().unwrap_or(&mut tmp.dummy_dw_d);
             bank.sandwich_res_rmsnorm_bwd_bf16(
-                env, dy, &z2_ro, &self.n4.data, &inv_r4_ro, &mut dz2, &mut dffn_out, dw, n, d, res_scale,
+                env,
+                dy,
+                &z2_ro,
+                &self.n4.data,
+                &inv_r4_ro,
+                &mut dz2,
+                &mut dffn_out,
+                dw,
+                n,
+                d,
+                res_scale,
             )?;
         }
 
@@ -1588,17 +2918,36 @@ impl TransformerLayer {
             let swig_ro = tmp.swig.slice(0..ndff);
             let dffn_ro = tmp.tmp_nd_b.slice(0..nd);
             let mut dswig = tmp.tmp_dff_a.slice_mut(0..ndff);
-            linear_bwd_bf16(env, &swig_ro, &dffn_ro, &mut self.w_down, &mut dswig, n, d_ff, d, 0.0)?;
-            if let (Some(pi), Some(tmps), Some(dtmp_all)) = (
-                lora_idx,
-                saved.pass_lora_tmps.as_ref(),
-                tmp.dtmp_r.as_mut(),
-            ) {
+            linear_bwd_bf16(
+                env,
+                &swig_ro,
+                &dffn_ro,
+                &mut self.w_down,
+                &mut dswig,
+                n,
+                d_ff,
+                d,
+                0.0,
+            )?;
+            if let (Some(pi), Some(tmps), Some(dtmp_all)) =
+                (lora_idx, saved.pass_lora_tmps.as_ref(), tmp.dtmp_r.as_mut())
+            {
                 let t6 = tmps[6].slice(0..n * r);
                 let mut dtmp = dtmp_all.slice_mut(0..n * r);
                 lora_bwd_bf16_param(
-                    env, bank, &dffn_ro, &swig_ro, &mut self.pass_loras[pi].down,
-                    &t6, &mut dtmp, &mut dswig, n, d_ff, r, d, lscale,
+                    env,
+                    bank,
+                    &dffn_ro,
+                    &swig_ro,
+                    &mut self.pass_loras[pi].down,
+                    &t6,
+                    &mut dtmp,
+                    &mut dswig,
+                    n,
+                    d_ff,
+                    r,
+                    d,
+                    lscale,
                 )?;
             }
             if let (Some(tl), Some(tmps), Some(dtmp_all)) = (
@@ -1609,8 +2958,19 @@ impl TransformerLayer {
                 let t6 = tmps[6].slice(0..n * tr);
                 let mut dtmp = dtmp_all.slice_mut(0..n * tr);
                 lora_bwd_bf16_param(
-                    env, bank, &dffn_ro, &swig_ro, &mut tl.down,
-                    &t6, &mut dtmp, &mut dswig, n, d_ff, tr, d, tscale,
+                    env,
+                    bank,
+                    &dffn_ro,
+                    &swig_ro,
+                    &mut tl.down,
+                    &t6,
+                    &mut dtmp,
+                    &mut dswig,
+                    n,
+                    d_ff,
+                    tr,
+                    d,
+                    tscale,
                 )?;
             }
         }
@@ -1626,7 +2986,18 @@ impl TransformerLayer {
         if let (Some((ma, mb)), Some(rgs)) = (msg, &self.read_gates) {
             let x_n3_ro = saved.x_n3.slice(0..nd);
             let mut xf = tmp.x_ffn_in.as_mut().unwrap().slice_mut(0..nd);
-            bank.read_gate_blend_fwd_bf16(env, &x_n3_ro, ma, mb, &rgs[3].gate.data, &rgs[3].wa.data, &rgs[3].wb.data, &mut xf, n, d)?;
+            bank.read_gate_blend_fwd_bf16(
+                env,
+                &x_n3_ro,
+                ma,
+                mb,
+                &rgs[3].gate.data,
+                &rgs[3].wa.data,
+                &rgs[3].wb.data,
+                &mut xf,
+                n,
+                d,
+            )?;
         }
         {
             let xff_ro = if use_rg {
@@ -1637,23 +3008,63 @@ impl TransformerLayer {
             let du_ro = tmp.tmp_dff_b.slice(0..ndff);
             let dv_ro = tmp.tmp_dff_c.slice(0..ndff);
             let mut dx_ffn_in = tmp.tmp_nd_b.slice_mut(0..nd);
-            linear_bwd_bf16(env, &xff_ro, &du_ro, &mut self.w_gate, &mut dx_ffn_in, n, d, d_ff, 0.0)?;
-            linear_bwd_bf16(env, &xff_ro, &dv_ro, &mut self.w_up, &mut dx_ffn_in, n, d, d_ff, 1.0)?;
-            if let (Some(pi), Some(tmps), Some(dtmp_all)) = (
-                lora_idx,
-                saved.pass_lora_tmps.as_ref(),
-                tmp.dtmp_r.as_mut(),
-            ) {
+            linear_bwd_bf16(
+                env,
+                &xff_ro,
+                &du_ro,
+                &mut self.w_gate,
+                &mut dx_ffn_in,
+                n,
+                d,
+                d_ff,
+                0.0,
+            )?;
+            linear_bwd_bf16(
+                env,
+                &xff_ro,
+                &dv_ro,
+                &mut self.w_up,
+                &mut dx_ffn_in,
+                n,
+                d,
+                d_ff,
+                1.0,
+            )?;
+            if let (Some(pi), Some(tmps), Some(dtmp_all)) =
+                (lora_idx, saved.pass_lora_tmps.as_ref(), tmp.dtmp_r.as_mut())
+            {
                 let t4 = tmps[4].slice(0..n * r);
                 let t5 = tmps[5].slice(0..n * r);
                 let mut dtmp = dtmp_all.slice_mut(0..n * r);
                 lora_bwd_bf16_param(
-                    env, bank, &du_ro, &xff_ro, &mut self.pass_loras[pi].gate,
-                    &t4, &mut dtmp, &mut dx_ffn_in, n, d, r, d_ff, lscale,
+                    env,
+                    bank,
+                    &du_ro,
+                    &xff_ro,
+                    &mut self.pass_loras[pi].gate,
+                    &t4,
+                    &mut dtmp,
+                    &mut dx_ffn_in,
+                    n,
+                    d,
+                    r,
+                    d_ff,
+                    lscale,
                 )?;
                 lora_bwd_bf16_param(
-                    env, bank, &dv_ro, &xff_ro, &mut self.pass_loras[pi].up,
-                    &t5, &mut dtmp, &mut dx_ffn_in, n, d, r, d_ff, lscale,
+                    env,
+                    bank,
+                    &dv_ro,
+                    &xff_ro,
+                    &mut self.pass_loras[pi].up,
+                    &t5,
+                    &mut dtmp,
+                    &mut dx_ffn_in,
+                    n,
+                    d,
+                    r,
+                    d_ff,
+                    lscale,
                 )?;
             }
             if let (Some(tl), Some(tmps), Some(dtmp_all)) = (
@@ -1665,12 +3076,34 @@ impl TransformerLayer {
                 let t5 = tmps[5].slice(0..n * tr);
                 let mut dtmp = dtmp_all.slice_mut(0..n * tr);
                 lora_bwd_bf16_param(
-                    env, bank, &du_ro, &xff_ro, &mut tl.gate,
-                    &t4, &mut dtmp, &mut dx_ffn_in, n, d, tr, d_ff, tscale,
+                    env,
+                    bank,
+                    &du_ro,
+                    &xff_ro,
+                    &mut tl.gate,
+                    &t4,
+                    &mut dtmp,
+                    &mut dx_ffn_in,
+                    n,
+                    d,
+                    tr,
+                    d_ff,
+                    tscale,
                 )?;
                 lora_bwd_bf16_param(
-                    env, bank, &dv_ro, &xff_ro, &mut tl.up,
-                    &t5, &mut dtmp, &mut dx_ffn_in, n, d, tr, d_ff, tscale,
+                    env,
+                    bank,
+                    &dv_ro,
+                    &xff_ro,
+                    &mut tl.up,
+                    &t5,
+                    &mut dtmp,
+                    &mut dx_ffn_in,
+                    n,
+                    d,
+                    tr,
+                    d_ff,
+                    tscale,
                 )?;
             }
         }
@@ -1694,8 +3127,21 @@ impl TransformerLayer {
                     None => dummy_b.insert(env.alloc_f32(d)?),
                 };
                 bank.read_gate_blend_bwd_bf16(
-                    env, &dx_ffn_ro, ma, mb, &rgs[3].gate.data, &rgs[3].wa.data, &rgs[3].wb.data,
-                    &mut dx_n3, &mut dma_t, &mut dmb_t, dg, dwa, dwb, n, d,
+                    env,
+                    &dx_ffn_ro,
+                    ma,
+                    mb,
+                    &rgs[3].gate.data,
+                    &rgs[3].wa.data,
+                    &rgs[3].wb.data,
+                    &mut dx_n3,
+                    &mut dma_t,
+                    &mut dmb_t,
+                    dg,
+                    dwa,
+                    dwb,
+                    n,
+                    d,
                 )?;
             }
             if let Some((dma_acc, dmb_acc)) = dmsg_accum.as_mut() {
@@ -1735,10 +3181,30 @@ impl TransformerLayer {
             let dw = self.n3.grad.as_mut().unwrap_or(&mut tmp.dummy_dw_d);
             if dx_n3_in_c {
                 let dx_n3_ro = tmp.tmp_nd_c.slice(0..nd);
-                bank.rmsnorm_bwd_bf16(env, &dx_n3_ro, &x_mid_ro, &self.n3.data, &inv_r3_ro, &mut dx_mid_ffn, dw, n, d)?;
+                bank.rmsnorm_bwd_bf16(
+                    env,
+                    &dx_n3_ro,
+                    &x_mid_ro,
+                    &self.n3.data,
+                    &inv_r3_ro,
+                    &mut dx_mid_ffn,
+                    dw,
+                    n,
+                    d,
+                )?;
             } else {
                 let dx_n3_ro = tmp.tmp_nd_b.slice(0..nd);
-                bank.rmsnorm_bwd_bf16(env, &dx_n3_ro, &x_mid_ro, &self.n3.data, &inv_r3_ro, &mut dx_mid_ffn, dw, n, d)?;
+                bank.rmsnorm_bwd_bf16(
+                    env,
+                    &dx_n3_ro,
+                    &x_mid_ro,
+                    &self.n3.data,
+                    &inv_r3_ro,
+                    &mut dx_mid_ffn,
+                    dw,
+                    n,
+                    d,
+                )?;
             }
         }
         {
@@ -1757,7 +3223,17 @@ impl TransformerLayer {
             let mut dattn_out = tmp.tmp_nd_c.slice_mut(0..nd);
             let dw = self.n2.grad.as_mut().unwrap_or(&mut tmp.dummy_dw_d);
             bank.sandwich_res_rmsnorm_bwd_bf16(
-                env, &dx_mid_ro, &z1_ro, &self.n2.data, &inv_r2_ro, &mut dz1, &mut dattn_out, dw, n, d, res_scale,
+                env,
+                &dx_mid_ro,
+                &z1_ro,
+                &self.n2.data,
+                &inv_r2_ro,
+                &mut dz1,
+                &mut dattn_out,
+                dw,
+                n,
+                d,
+                res_scale,
             )?;
         }
 
@@ -1766,17 +3242,36 @@ impl TransformerLayer {
             let attn_raw_ro = saved.attn_raw.slice(0..nd);
             let dattn_out_ro = tmp.tmp_nd_c.slice(0..nd);
             let mut dattn_raw = tmp.tmp_nd_b.slice_mut(0..nd);
-            linear_bwd_bf16(env, &attn_raw_ro, &dattn_out_ro, &mut self.w_o, &mut dattn_raw, n, d, d, 0.0)?;
-            if let (Some(pi), Some(tmps), Some(dtmp_all)) = (
-                lora_idx,
-                saved.pass_lora_tmps.as_ref(),
-                tmp.dtmp_r.as_mut(),
-            ) {
+            linear_bwd_bf16(
+                env,
+                &attn_raw_ro,
+                &dattn_out_ro,
+                &mut self.w_o,
+                &mut dattn_raw,
+                n,
+                d,
+                d,
+                0.0,
+            )?;
+            if let (Some(pi), Some(tmps), Some(dtmp_all)) =
+                (lora_idx, saved.pass_lora_tmps.as_ref(), tmp.dtmp_r.as_mut())
+            {
                 let t3 = tmps[3].slice(0..n * r);
                 let mut dtmp = dtmp_all.slice_mut(0..n * r);
                 lora_bwd_bf16_param(
-                    env, bank, &dattn_out_ro, &attn_raw_ro, &mut self.pass_loras[pi].o,
-                    &t3, &mut dtmp, &mut dattn_raw, n, d, r, d, lscale,
+                    env,
+                    bank,
+                    &dattn_out_ro,
+                    &attn_raw_ro,
+                    &mut self.pass_loras[pi].o,
+                    &t3,
+                    &mut dtmp,
+                    &mut dattn_raw,
+                    n,
+                    d,
+                    r,
+                    d,
+                    lscale,
                 )?;
             }
             if let (Some(tl), Some(tmps), Some(dtmp_all)) = (
@@ -1787,8 +3282,19 @@ impl TransformerLayer {
                 let t3 = tmps[3].slice(0..n * tr);
                 let mut dtmp = dtmp_all.slice_mut(0..n * tr);
                 lora_bwd_bf16_param(
-                    env, bank, &dattn_out_ro, &attn_raw_ro, &mut tl.o,
-                    &t3, &mut dtmp, &mut dattn_raw, n, d, tr, d, tscale,
+                    env,
+                    bank,
+                    &dattn_out_ro,
+                    &attn_raw_ro,
+                    &mut tl.o,
+                    &t3,
+                    &mut dtmp,
+                    &mut dattn_raw,
+                    n,
+                    d,
+                    tr,
+                    d,
+                    tscale,
                 )?;
             }
         }
@@ -1834,8 +3340,30 @@ impl TransformerLayer {
             let dk_rot_ro = tmp.tmp_kvd_a.slice(0..nkvd);
             let mut dq_pre = tmp.tmp_nd_b.slice_mut(0..nd);
             let mut dk_pre = tmp.tmp_kvd_c.slice_mut(0..nkvd);
-            bank.rope_bf16_offset(env, &dq_rot_ro, &mut dq_pre, b, t, hq, dh, cfg.rope_theta, 0, true)?;
-            bank.rope_bf16_offset(env, &dk_rot_ro, &mut dk_pre, b, t, hkv, dh, cfg.rope_theta, 0, true)?;
+            bank.rope_bf16_offset(
+                env,
+                &dq_rot_ro,
+                &mut dq_pre,
+                b,
+                t,
+                hq,
+                dh,
+                cfg.rope_theta,
+                0,
+                true,
+            )?;
+            bank.rope_bf16_offset(
+                env,
+                &dk_rot_ro,
+                &mut dk_pre,
+                b,
+                t,
+                hkv,
+                dh,
+                cfg.rope_theta,
+                0,
+                true,
+            )?;
         }
 
         // 3. Recompute cheap elementwise Q/K/V read-gate inputs if read_gates active, then Q/K/V proj bwd
@@ -1844,9 +3372,42 @@ impl TransformerLayer {
             let mut xq = tmp.x_q_in.as_mut().unwrap().slice_mut(0..nd);
             let mut xk = tmp.x_k_in.as_mut().unwrap().slice_mut(0..nd);
             let mut xv = tmp.x_v_in.as_mut().unwrap().slice_mut(0..nd);
-            bank.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[0].gate.data, &rgs[0].wa.data, &rgs[0].wb.data, &mut xq, n, d)?;
-            bank.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[1].gate.data, &rgs[1].wa.data, &rgs[1].wb.data, &mut xk, n, d)?;
-            bank.read_gate_blend_fwd_bf16(env, &x_n1_ro, ma, mb, &rgs[2].gate.data, &rgs[2].wa.data, &rgs[2].wb.data, &mut xv, n, d)?;
+            bank.read_gate_blend_fwd_bf16(
+                env,
+                &x_n1_ro,
+                ma,
+                mb,
+                &rgs[0].gate.data,
+                &rgs[0].wa.data,
+                &rgs[0].wb.data,
+                &mut xq,
+                n,
+                d,
+            )?;
+            bank.read_gate_blend_fwd_bf16(
+                env,
+                &x_n1_ro,
+                ma,
+                mb,
+                &rgs[1].gate.data,
+                &rgs[1].wa.data,
+                &rgs[1].wb.data,
+                &mut xk,
+                n,
+                d,
+            )?;
+            bank.read_gate_blend_fwd_bf16(
+                env,
+                &x_n1_ro,
+                ma,
+                mb,
+                &rgs[2].gate.data,
+                &rgs[2].wa.data,
+                &rgs[2].wb.data,
+                &mut xv,
+                n,
+                d,
+            )?;
         }
         {
             let xq_ro = if use_rg {
@@ -1872,21 +3433,81 @@ impl TransformerLayer {
             let mut dx_v = tmp.tmp_nd_e.slice_mut(0..nd);
 
             linear_bwd_bf16(env, &xq_ro, &dq_ro, &mut self.w_q, &mut dx_q, n, d, d, 0.0)?;
-            linear_bwd_bf16(env, &xk_ro, &dk_ro, &mut self.w_k, &mut dx_k, n, d, kv_d, 0.0)?;
-            linear_bwd_bf16(env, &xv_ro, &dv_ro, &mut self.w_v, &mut dx_v, n, d, kv_d, 0.0)?;
+            linear_bwd_bf16(
+                env,
+                &xk_ro,
+                &dk_ro,
+                &mut self.w_k,
+                &mut dx_k,
+                n,
+                d,
+                kv_d,
+                0.0,
+            )?;
+            linear_bwd_bf16(
+                env,
+                &xv_ro,
+                &dv_ro,
+                &mut self.w_v,
+                &mut dx_v,
+                n,
+                d,
+                kv_d,
+                0.0,
+            )?;
 
-            if let (Some(pi), Some(tmps), Some(dtmp_all)) = (
-                lora_idx,
-                saved.pass_lora_tmps.as_ref(),
-                tmp.dtmp_r.as_mut(),
-            ) {
+            if let (Some(pi), Some(tmps), Some(dtmp_all)) =
+                (lora_idx, saved.pass_lora_tmps.as_ref(), tmp.dtmp_r.as_mut())
+            {
                 let t0 = tmps[0].slice(0..n * r);
                 let t1 = tmps[1].slice(0..n * r);
                 let t2 = tmps[2].slice(0..n * r);
                 let mut dtmp = dtmp_all.slice_mut(0..n * r);
-                lora_bwd_bf16_param(env, bank, &dq_ro, &xq_ro, &mut self.pass_loras[pi].q, &t0, &mut dtmp, &mut dx_q, n, d, r, d, lscale)?;
-                lora_bwd_bf16_param(env, bank, &dk_ro, &xk_ro, &mut self.pass_loras[pi].k, &t1, &mut dtmp, &mut dx_k, n, d, r, kv_d, lscale)?;
-                lora_bwd_bf16_param(env, bank, &dv_ro, &xv_ro, &mut self.pass_loras[pi].v, &t2, &mut dtmp, &mut dx_v, n, d, r, kv_d, lscale)?;
+                lora_bwd_bf16_param(
+                    env,
+                    bank,
+                    &dq_ro,
+                    &xq_ro,
+                    &mut self.pass_loras[pi].q,
+                    &t0,
+                    &mut dtmp,
+                    &mut dx_q,
+                    n,
+                    d,
+                    r,
+                    d,
+                    lscale,
+                )?;
+                lora_bwd_bf16_param(
+                    env,
+                    bank,
+                    &dk_ro,
+                    &xk_ro,
+                    &mut self.pass_loras[pi].k,
+                    &t1,
+                    &mut dtmp,
+                    &mut dx_k,
+                    n,
+                    d,
+                    r,
+                    kv_d,
+                    lscale,
+                )?;
+                lora_bwd_bf16_param(
+                    env,
+                    bank,
+                    &dv_ro,
+                    &xv_ro,
+                    &mut self.pass_loras[pi].v,
+                    &t2,
+                    &mut dtmp,
+                    &mut dx_v,
+                    n,
+                    d,
+                    r,
+                    kv_d,
+                    lscale,
+                )?;
             }
             if let (Some(tl), Some(tmps), Some(dtmp_all)) = (
                 self.task_lora.as_mut(),
@@ -1897,9 +3518,18 @@ impl TransformerLayer {
                 let t1 = tmps[1].slice(0..n * tr);
                 let t2 = tmps[2].slice(0..n * tr);
                 let mut dtmp = dtmp_all.slice_mut(0..n * tr);
-                lora_bwd_bf16_param(env, bank, &dq_ro, &xq_ro, &mut tl.q, &t0, &mut dtmp, &mut dx_q, n, d, tr, d, tscale)?;
-                lora_bwd_bf16_param(env, bank, &dk_ro, &xk_ro, &mut tl.k, &t1, &mut dtmp, &mut dx_k, n, d, tr, kv_d, tscale)?;
-                lora_bwd_bf16_param(env, bank, &dv_ro, &xv_ro, &mut tl.v, &t2, &mut dtmp, &mut dx_v, n, d, tr, kv_d, tscale)?;
+                lora_bwd_bf16_param(
+                    env, bank, &dq_ro, &xq_ro, &mut tl.q, &t0, &mut dtmp, &mut dx_q, n, d, tr, d,
+                    tscale,
+                )?;
+                lora_bwd_bf16_param(
+                    env, bank, &dk_ro, &xk_ro, &mut tl.k, &t1, &mut dtmp, &mut dx_k, n, d, tr,
+                    kv_d, tscale,
+                )?;
+                lora_bwd_bf16_param(
+                    env, bank, &dv_ro, &xv_ro, &mut tl.v, &t2, &mut dtmp, &mut dx_v, n, d, tr,
+                    kv_d, tscale,
+                )?;
             }
         }
 
@@ -1907,37 +3537,38 @@ impl TransformerLayer {
         if let (Some((ma, mb)), Some(rgs)) = (msg, self.read_gates.as_mut()) {
             let mut dummy_a = None;
             let mut dummy_b = None;
-            let accum_dmsg = |dmsg_accum: &mut Option<(&mut CudaSlice<bf16>, &mut CudaSlice<bf16>)>,
-                              dma_src: &CudaSlice<bf16>,
-                              dmb_src: &CudaSlice<bf16>,
-                              scratch_c: &mut CudaSlice<bf16>|
-             -> Result<()> {
-                if let Some((dma_acc, dmb_acc)) = dmsg_accum.as_mut() {
-                    if dma_acc.len() == scratch_c.len() {
-                        {
+            let accum_dmsg =
+                |dmsg_accum: &mut Option<(&mut CudaSlice<bf16>, &mut CudaSlice<bf16>)>,
+                 dma_src: &CudaSlice<bf16>,
+                 dmb_src: &CudaSlice<bf16>,
+                 scratch_c: &mut CudaSlice<bf16>|
+                 -> Result<()> {
+                    if let Some((dma_acc, dmb_acc)) = dmsg_accum.as_mut() {
+                        if dma_acc.len() == scratch_c.len() {
+                            {
+                                let dma_ro = dma_src.slice(0..nd);
+                                let mut tc = scratch_c.slice_mut(0..nd);
+                                bank.add_bf16(env, &**dma_acc, &dma_ro, &mut tc, nd)?;
+                            }
+                            std::mem::swap(*dma_acc, scratch_c);
+                            {
+                                let dmb_ro = dmb_src.slice(0..nd);
+                                let mut tc = scratch_c.slice_mut(0..nd);
+                                bank.add_bf16(env, &**dmb_acc, &dmb_ro, &mut tc, nd)?;
+                            }
+                            std::mem::swap(*dmb_acc, scratch_c);
+                        } else {
                             let dma_ro = dma_src.slice(0..nd);
-                            let mut tc = scratch_c.slice_mut(0..nd);
-                            bank.add_bf16(env, &**dma_acc, &dma_ro, &mut tc, nd)?;
-                        }
-                        std::mem::swap(*dma_acc, scratch_c);
-                        {
                             let dmb_ro = dmb_src.slice(0..nd);
                             let mut tc = scratch_c.slice_mut(0..nd);
+                            bank.add_bf16(env, &**dma_acc, &dma_ro, &mut tc, nd)?;
+                            env.stream.memcpy_dtod(&tc, *dma_acc)?;
                             bank.add_bf16(env, &**dmb_acc, &dmb_ro, &mut tc, nd)?;
+                            env.stream.memcpy_dtod(&tc, *dmb_acc)?;
                         }
-                        std::mem::swap(*dmb_acc, scratch_c);
-                    } else {
-                        let dma_ro = dma_src.slice(0..nd);
-                        let dmb_ro = dmb_src.slice(0..nd);
-                        let mut tc = scratch_c.slice_mut(0..nd);
-                        bank.add_bf16(env, &**dma_acc, &dma_ro, &mut tc, nd)?;
-                        env.stream.memcpy_dtod(&tc, *dma_acc)?;
-                        bank.add_bf16(env, &**dmb_acc, &dmb_ro, &mut tc, nd)?;
-                        env.stream.memcpy_dtod(&tc, *dmb_acc)?;
                     }
-                }
-                Ok(())
-            };
+                    Ok(())
+                };
 
             // idx = 0: read dx_q (tmp_nd_c), write dx_part -> tmp_nd_b, dma -> tmp_nd_f, dmb -> tmp_nd_g
             {
@@ -1946,11 +3577,38 @@ impl TransformerLayer {
                 let mut dma_t = tmp.tmp_nd_f.slice_mut(0..nd);
                 let mut dmb_t = tmp.tmp_nd_g.slice_mut(0..nd);
                 let dg = rgs[0].gate.grad.as_mut().unwrap_or(&mut tmp.dummy_dw_d);
-                let dwa = match rgs[0].wa.grad.as_mut() { Some(g) => g, None => dummy_a.get_or_insert(env.alloc_f32(d)?) };
-                let dwb = match rgs[0].wb.grad.as_mut() { Some(g) => g, None => dummy_b.get_or_insert(env.alloc_f32(d)?) };
-                bank.read_gate_blend_bwd_bf16(env, &dxi, ma, mb, &rgs[0].gate.data, &rgs[0].wa.data, &rgs[0].wb.data, &mut dx_part, &mut dma_t, &mut dmb_t, dg, dwa, dwb, n, d)?;
+                let dwa = match rgs[0].wa.grad.as_mut() {
+                    Some(g) => g,
+                    None => dummy_a.get_or_insert(env.alloc_f32(d)?),
+                };
+                let dwb = match rgs[0].wb.grad.as_mut() {
+                    Some(g) => g,
+                    None => dummy_b.get_or_insert(env.alloc_f32(d)?),
+                };
+                bank.read_gate_blend_bwd_bf16(
+                    env,
+                    &dxi,
+                    ma,
+                    mb,
+                    &rgs[0].gate.data,
+                    &rgs[0].wa.data,
+                    &rgs[0].wb.data,
+                    &mut dx_part,
+                    &mut dma_t,
+                    &mut dmb_t,
+                    dg,
+                    dwa,
+                    dwb,
+                    n,
+                    d,
+                )?;
             }
-            accum_dmsg(&mut dmsg_accum, &tmp.tmp_nd_f, &tmp.tmp_nd_g, &mut tmp.tmp_nd_c)?;
+            accum_dmsg(
+                &mut dmsg_accum,
+                &tmp.tmp_nd_f,
+                &tmp.tmp_nd_g,
+                &mut tmp.tmp_nd_c,
+            )?;
 
             // idx = 1: read dx_k (tmp_nd_d), write dx_part -> tmp_nd_c, dma -> tmp_nd_f, dmb -> tmp_nd_g
             {
@@ -1959,9 +3617,31 @@ impl TransformerLayer {
                 let mut dma_t = tmp.tmp_nd_f.slice_mut(0..nd);
                 let mut dmb_t = tmp.tmp_nd_g.slice_mut(0..nd);
                 let dg = rgs[1].gate.grad.as_mut().unwrap_or(&mut tmp.dummy_dw_d);
-                let dwa = match rgs[1].wa.grad.as_mut() { Some(g) => g, None => dummy_a.get_or_insert(env.alloc_f32(d)?) };
-                let dwb = match rgs[1].wb.grad.as_mut() { Some(g) => g, None => dummy_b.get_or_insert(env.alloc_f32(d)?) };
-                bank.read_gate_blend_bwd_bf16(env, &dxi, ma, mb, &rgs[1].gate.data, &rgs[1].wa.data, &rgs[1].wb.data, &mut dx_part, &mut dma_t, &mut dmb_t, dg, dwa, dwb, n, d)?;
+                let dwa = match rgs[1].wa.grad.as_mut() {
+                    Some(g) => g,
+                    None => dummy_a.get_or_insert(env.alloc_f32(d)?),
+                };
+                let dwb = match rgs[1].wb.grad.as_mut() {
+                    Some(g) => g,
+                    None => dummy_b.get_or_insert(env.alloc_f32(d)?),
+                };
+                bank.read_gate_blend_bwd_bf16(
+                    env,
+                    &dxi,
+                    ma,
+                    mb,
+                    &rgs[1].gate.data,
+                    &rgs[1].wa.data,
+                    &rgs[1].wb.data,
+                    &mut dx_part,
+                    &mut dma_t,
+                    &mut dmb_t,
+                    dg,
+                    dwa,
+                    dwb,
+                    n,
+                    d,
+                )?;
             }
             {
                 let b_ro = tmp.tmp_nd_b.slice(0..nd);
@@ -1970,7 +3650,12 @@ impl TransformerLayer {
                 bank.add_bf16(env, &b_ro, &c_ro, &mut d_mut, nd)?;
             }
             std::mem::swap(&mut tmp.tmp_nd_b, &mut tmp.tmp_nd_d);
-            accum_dmsg(&mut dmsg_accum, &tmp.tmp_nd_f, &tmp.tmp_nd_g, &mut tmp.tmp_nd_c)?;
+            accum_dmsg(
+                &mut dmsg_accum,
+                &tmp.tmp_nd_f,
+                &tmp.tmp_nd_g,
+                &mut tmp.tmp_nd_c,
+            )?;
 
             // idx = 2: read dx_v (tmp_nd_e), write dx_part -> tmp_nd_c, dma -> tmp_nd_f, dmb -> tmp_nd_g
             {
@@ -1979,9 +3664,31 @@ impl TransformerLayer {
                 let mut dma_t = tmp.tmp_nd_f.slice_mut(0..nd);
                 let mut dmb_t = tmp.tmp_nd_g.slice_mut(0..nd);
                 let dg = rgs[2].gate.grad.as_mut().unwrap_or(&mut tmp.dummy_dw_d);
-                let dwa = match rgs[2].wa.grad.as_mut() { Some(g) => g, None => dummy_a.get_or_insert(env.alloc_f32(d)?) };
-                let dwb = match rgs[2].wb.grad.as_mut() { Some(g) => g, None => dummy_b.get_or_insert(env.alloc_f32(d)?) };
-                bank.read_gate_blend_bwd_bf16(env, &dxi, ma, mb, &rgs[2].gate.data, &rgs[2].wa.data, &rgs[2].wb.data, &mut dx_part, &mut dma_t, &mut dmb_t, dg, dwa, dwb, n, d)?;
+                let dwa = match rgs[2].wa.grad.as_mut() {
+                    Some(g) => g,
+                    None => dummy_a.get_or_insert(env.alloc_f32(d)?),
+                };
+                let dwb = match rgs[2].wb.grad.as_mut() {
+                    Some(g) => g,
+                    None => dummy_b.get_or_insert(env.alloc_f32(d)?),
+                };
+                bank.read_gate_blend_bwd_bf16(
+                    env,
+                    &dxi,
+                    ma,
+                    mb,
+                    &rgs[2].gate.data,
+                    &rgs[2].wa.data,
+                    &rgs[2].wb.data,
+                    &mut dx_part,
+                    &mut dma_t,
+                    &mut dmb_t,
+                    dg,
+                    dwa,
+                    dwb,
+                    n,
+                    d,
+                )?;
             }
             {
                 let b_ro = tmp.tmp_nd_b.slice(0..nd);
@@ -1990,7 +3697,12 @@ impl TransformerLayer {
                 bank.add_bf16(env, &b_ro, &c_ro, &mut e_mut, nd)?;
             }
             std::mem::swap(&mut tmp.tmp_nd_b, &mut tmp.tmp_nd_e);
-            accum_dmsg(&mut dmsg_accum, &tmp.tmp_nd_f, &tmp.tmp_nd_g, &mut tmp.tmp_nd_c)?;
+            accum_dmsg(
+                &mut dmsg_accum,
+                &tmp.tmp_nd_f,
+                &tmp.tmp_nd_g,
+                &mut tmp.tmp_nd_c,
+            )?;
         } else {
             let c_ro = tmp.tmp_nd_c.slice(0..nd);
             let d_ro = tmp.tmp_nd_d.slice(0..nd);
@@ -2008,7 +3720,17 @@ impl TransformerLayer {
             let inv_r1_ro = saved.inv_r1.slice(0..n);
             let mut dx_attn = tmp.tmp_nd_c.slice_mut(0..nd);
             let dw = self.n1.grad.as_mut().unwrap_or(&mut tmp.dummy_dw_d);
-            bank.rmsnorm_bwd_bf16(env, &dx_n1_ro, x_in, &self.n1.data, &inv_r1_ro, &mut dx_attn, dw, n, d)?;
+            bank.rmsnorm_bwd_bf16(
+                env,
+                &dx_n1_ro,
+                x_in,
+                &self.n1.data,
+                &inv_r1_ro,
+                &mut dx_attn,
+                dw,
+                n,
+                d,
+            )?;
         }
         {
             let dz1_ro = tmp.tmp_nd_a.slice(0..nd);
@@ -2037,8 +3759,20 @@ impl TransformerLayer {
         res_scale: f32,
     ) -> Result<()> {
         self.backward_bf16_with_saved(
-            env, bank, cfg, x_in, dy, dx_out, &scratch.saved, &mut scratch.tmp,
-            msg, dmsg_accum, lora_pass, b, t, res_scale,
+            env,
+            bank,
+            cfg,
+            x_in,
+            dy,
+            dx_out,
+            &scratch.saved,
+            &mut scratch.tmp,
+            msg,
+            dmsg_accum,
+            lora_pass,
+            b,
+            t,
+            res_scale,
         )
     }
 }
@@ -2158,15 +3892,36 @@ impl LoopedTransformer {
         )?;
         let mut prelude = Vec::with_capacity(cfg.n_prelude);
         for i in 0..cfg.n_prelude {
-            prelude.push(TransformerLayer::new(env, &mut rng, &format!("prelude.{i}"), &cfg, false, l_unique)?);
+            prelude.push(TransformerLayer::new(
+                env,
+                &mut rng,
+                &format!("prelude.{i}"),
+                &cfg,
+                false,
+                l_unique,
+            )?);
         }
         let mut loop_layers = Vec::with_capacity(cfg.n_loop);
         for i in 0..cfg.n_loop {
-            loop_layers.push(TransformerLayer::new(env, &mut rng, &format!("loop.{i}"), &cfg, true, l_unique)?);
+            loop_layers.push(TransformerLayer::new(
+                env,
+                &mut rng,
+                &format!("loop.{i}"),
+                &cfg,
+                true,
+                l_unique,
+            )?);
         }
         let mut coda = Vec::with_capacity(cfg.n_coda);
         for i in 0..cfg.n_coda {
-            coda.push(TransformerLayer::new(env, &mut rng, &format!("coda.{i}"), &cfg, false, l_unique)?);
+            coda.push(TransformerLayer::new(
+                env,
+                &mut rng,
+                &format!("coda.{i}"),
+                &cfg,
+                false,
+                l_unique,
+            )?);
         }
 
         let write_gate = if cfg.use_write_gate && cfg.loop_mode != LoopMode::MessageOnly {
@@ -2176,8 +3931,22 @@ impl LoopedTransformer {
         };
         let (msg_norm_a, msg_norm_b) = if cfg.loop_mode != LoopMode::ChainOnly {
             (
-                Some(Param::constant(env, "loop.msg_norm_a", vec![d], 1.0, false, 1.0)?),
-                Some(Param::constant(env, "loop.msg_norm_b", vec![d], 1.0, false, 1.0)?),
+                Some(Param::constant(
+                    env,
+                    "loop.msg_norm_a",
+                    vec![d],
+                    1.0,
+                    false,
+                    1.0,
+                )?),
+                Some(Param::constant(
+                    env,
+                    "loop.msg_norm_b",
+                    vec![d],
+                    1.0,
+                    false,
+                    1.0,
+                )?),
             )
         } else {
             (None, None)
@@ -2608,7 +4377,17 @@ impl LoopedTransformer {
         self.step += 1;
         let step = self.step;
         for p in self.all_params_mut() {
-            p.adamw_step(env, bank, lr, 0.9, 0.95, 1e-8, weight_decay, step, grad_scale)?;
+            p.adamw_step(
+                env,
+                bank,
+                lr,
+                0.9,
+                0.95,
+                1e-8,
+                weight_decay,
+                step,
+                grad_scale,
+            )?;
         }
         Ok(grad_norm)
     }
@@ -2644,7 +4423,12 @@ impl LoopedTransformer {
         1.0 / (self.cfg.n_loop.max(1) as f32).sqrt()
     }
 
-    fn take_or_alloc_bf16_scratch(&mut self, env: &CudaEnv, b: usize, t: usize) -> Result<Bf16LayerScratch> {
+    fn take_or_alloc_bf16_scratch(
+        &mut self,
+        env: &CudaEnv,
+        b: usize,
+        t: usize,
+    ) -> Result<Bf16LayerScratch> {
         if let Some(s) = self.bf16_scratch.take() {
             if s.fits(b, t) {
                 return Ok(s);
@@ -2703,7 +4487,20 @@ impl LoopedTransformer {
         bank.embedding_fwd_bf16(env, self.embed.bf16_ref()?, &tok_d, &mut h, n, d, v)?;
 
         for layer in &self.prelude {
-            layer.forward_bf16(env, bank, &self.cfg, &h, &mut h_next, &mut scratch, None, None, b, t, 1.0, 0)?;
+            layer.forward_bf16(
+                env,
+                bank,
+                &self.cfg,
+                &h,
+                &mut h_next,
+                &mut scratch,
+                None,
+                None,
+                b,
+                t,
+                1.0,
+                0,
+            )?;
             std::mem::swap(&mut h, &mut h_next);
         }
         let mut h_prelude = env.alloc_bf16_uninit(n * d)?;
@@ -2715,15 +4512,32 @@ impl LoopedTransformer {
         if self.cfg.loop_mode == LoopMode::Both
             && let Some(na) = &self.msg_norm_a
         {
-            bank.rmsnorm_fwd_bf16(env, &h_prelude, &na.data, &mut ma_curr, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
+            bank.rmsnorm_fwd_bf16(
+                env,
+                &h_prelude,
+                &na.data,
+                &mut ma_curr,
+                &mut inv_tmp,
+                n,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
 
         let b2_idx = self.b2_idx();
         let mut cur = env.alloc_bf16_uninit(n * d)?;
         let mut cur_next = env.alloc_bf16_uninit(n * d)?;
         let mut h_b2 = env.alloc_bf16_uninit(n * d)?;
-        let mut wg_h_norm = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n * d)?) } else { None };
-        let mut wg_z = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n)?) } else { None };
+        let mut wg_h_norm = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n * d)?)
+        } else {
+            None
+        };
+        let mut wg_z = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n)?)
+        } else {
+            None
+        };
 
         let mut prefix_attn_sum = 0.0f32;
         let mut prefix_attn_cnt = 0usize;
@@ -2741,8 +4555,18 @@ impl LoopedTransformer {
             let audit_len = if k >= 1 { prefix_len_audit } else { 0 };
             for (li, layer) in self.loop_layers.iter().enumerate() {
                 let pm = layer.forward_bf16(
-                    env, bank, &self.cfg, &cur, &mut cur_next, &mut scratch,
-                    msg, Some(k), b, t, loop_res_scale, audit_len,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &cur,
+                    &mut cur_next,
+                    &mut scratch,
+                    msg,
+                    Some(k),
+                    b,
+                    t,
+                    loop_res_scale,
+                    audit_len,
                 )?;
                 if audit_len > 0 {
                     prefix_attn_sum += pm;
@@ -2757,15 +4581,53 @@ impl LoopedTransformer {
                 && let (Some(na), Some(nb)) = (&self.msg_norm_a, &self.msg_norm_b)
             {
                 if self.cfg.loop_mode == LoopMode::MessageOnly {
-                    bank.rmsnorm_fwd_bf16(env, &h_b2, &na.data, &mut ma_curr, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
+                    bank.rmsnorm_fwd_bf16(
+                        env,
+                        &h_b2,
+                        &na.data,
+                        &mut ma_curr,
+                        &mut inv_tmp,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                 }
-                bank.rmsnorm_fwd_bf16(env, &cur, &nb.data, &mut mb_curr, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd_bf16(
+                    env,
+                    &cur,
+                    &nb.data,
+                    &mut mb_curr,
+                    &mut inv_tmp,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
             if let Some(wg) = &self.write_gate {
                 let h_norm = wg_h_norm.as_mut().unwrap();
                 let z = wg_z.as_mut().unwrap();
-                bank.rmsnorm_fwd_bf16(env, &cur, &wg.norm_w.data, h_norm, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
-                env.gemm_bf16(false, false, n, 1, d, 1.0, h_norm, wg.proj_w.bf16_ref()?, 0.0, z)?;
+                bank.rmsnorm_fwd_bf16(
+                    env,
+                    &cur,
+                    &wg.norm_w.data,
+                    h_norm,
+                    &mut inv_tmp,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
+                env.gemm_bf16(
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    h_norm,
+                    wg.proj_w.bf16_ref()?,
+                    0.0,
+                    z,
+                )?;
                 bank.add_scalar_bias_bf16(env, z, &wg.proj_b.data, n)?;
                 bank.write_gate_fwd_bf16(env, &h, &cur, z, &mut h_next, n, d, 1)?;
                 std::mem::swap(&mut h, &mut h_next);
@@ -2775,12 +4637,34 @@ impl LoopedTransformer {
         }
 
         for layer in &self.coda {
-            layer.forward_bf16(env, bank, &self.cfg, &h, &mut h_next, &mut scratch, None, None, b, t, 1.0, 0)?;
+            layer.forward_bf16(
+                env,
+                bank,
+                &self.cfg,
+                &h,
+                &mut h_next,
+                &mut scratch,
+                None,
+                None,
+                b,
+                t,
+                1.0,
+                0,
+            )?;
             std::mem::swap(&mut h, &mut h_next);
         }
 
         let mut y_final = env.alloc_bf16_uninit(n * d)?;
-        bank.rmsnorm_fwd_bf16(env, &h, &self.final_norm.data, &mut y_final, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
+        bank.rmsnorm_fwd_bf16(
+            env,
+            &h,
+            &self.final_norm.data,
+            &mut y_final,
+            &mut inv_tmp,
+            n,
+            d,
+            self.cfg.rms_eps,
+        )?;
 
         let mean_pm = if prefix_attn_cnt > 0 {
             prefix_attn_sum / prefix_attn_cnt as f32
@@ -2809,7 +4693,10 @@ impl LoopedTransformer {
         let (y_final, pass2_plus_prefix_attn) =
             self.forward_hidden_bf16(env, bank, tokens, b, t, k_passes, prefix_len_audit)?;
 
-        let valid_tokens = targets.iter().filter(|&&tg| tg >= 0 && (tg as usize) < v).count();
+        let valid_tokens = targets
+            .iter()
+            .filter(|&&tg| tg >= 0 && (tg as usize) < v)
+            .count();
         let targets_d = env.stream.clone_htod(targets)?;
         let mut all_losses_d = env.alloc_f32(n)?;
         let chunk = self.cfg.ce_chunk_size.min(n).max(1);
@@ -2822,12 +4709,33 @@ impl LoopedTransformer {
             let c_len = (n - start).min(chunk);
             let y_view = y_final.slice(start * d..(start + c_len) * d);
             let mut l_view = logits_buf.slice_mut(0..c_len * v);
-            env.gemm_bf16(false, true, c_len, v, d, 1.0, &y_view, embed_bf16, 0.0, &mut l_view)?;
+            env.gemm_bf16(
+                false,
+                true,
+                c_len,
+                v,
+                d,
+                1.0,
+                &y_view,
+                embed_bf16,
+                0.0,
+                &mut l_view,
+            )?;
             let l_ro = logits_buf.slice(0..c_len * v);
             let t_view = targets_d.slice(start..start + c_len);
             let mut lo_view = all_losses_d.slice_mut(start..start + c_len);
             let mut dl_view = dlogits_buf.slice_mut(0..c_len * v);
-            bank.ce_chunk_fwd_bwd_bf16(env, &l_ro, &t_view, &mut lo_view, None, &mut dl_view, c_len, v, 0.0)?;
+            bank.ce_chunk_fwd_bwd_bf16(
+                env,
+                &l_ro,
+                &t_view,
+                &mut lo_view,
+                None,
+                &mut dl_view,
+                c_len,
+                v,
+                0.0,
+            )?;
             start += c_len;
         }
 
@@ -2860,7 +4768,16 @@ impl LoopedTransformer {
         prefix_len_audit: usize,
     ) -> Result<ForwardMetrics> {
         if self.cfg.use_bf16 {
-            return self.forward_eval_lm_bf16(env, bank, tokens, targets, b, t, k_passes, prefix_len_audit);
+            return self.forward_eval_lm_bf16(
+                env,
+                bank,
+                tokens,
+                targets,
+                b,
+                t,
+                k_passes,
+                prefix_len_audit,
+            );
         }
         let n = b * t;
         let d = self.cfg.d_model;
@@ -2873,7 +4790,8 @@ impl LoopedTransformer {
         bank.embedding_fwd(env, &self.embed.data, &tok_d, &mut h, n, d, v)?;
 
         for layer in &self.prelude {
-            let (next_h, _) = layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
+            let (next_h, _) =
+                layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
             h = next_h;
         }
         let mut h_prelude = env.alloc_f32(n * d)?;
@@ -2885,7 +4803,16 @@ impl LoopedTransformer {
             && let Some(na) = &self.msg_norm_a
         {
             let mut inv_a = env.alloc_uninit_f32(n)?;
-            bank.rmsnorm_fwd(env, &h_prelude, &na.data, &mut ma_curr, &mut inv_a, n, d, self.cfg.rms_eps)?;
+            bank.rmsnorm_fwd(
+                env,
+                &h_prelude,
+                &na.data,
+                &mut ma_curr,
+                &mut inv_a,
+                n,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
         let b2_idx = self.b2_idx();
         let mut prefix_attn_sum = 0.0f32;
@@ -2895,7 +4822,9 @@ impl LoopedTransformer {
             let mut h_in_owned = env.alloc_uninit_f32(n * d)?;
             match self.cfg.loop_mode {
                 LoopMode::MessageOnly => env.stream.memcpy_dtod(&h_prelude, &mut h_in_owned)?,
-                LoopMode::ChainOnly | LoopMode::Both => env.stream.memcpy_dtod(&h, &mut h_in_owned)?,
+                LoopMode::ChainOnly | LoopMode::Both => {
+                    env.stream.memcpy_dtod(&h, &mut h_in_owned)?
+                }
             }
             let h_in = &h_in_owned;
             let msg = if k > 0 && self.cfg.loop_mode != LoopMode::ChainOnly {
@@ -2909,7 +4838,17 @@ impl LoopedTransformer {
             let mut h_b2 = env.alloc_uninit_f32(n * d)?;
             for (li, layer) in self.loop_layers.iter().enumerate() {
                 let (next_cur, opt_cache) = layer.forward(
-                    env, bank, &self.cfg, &cur, msg, Some(k), b, t, loop_res_scale, audit_len, audit_len > 0,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &cur,
+                    msg,
+                    Some(k),
+                    b,
+                    t,
+                    loop_res_scale,
+                    audit_len,
+                    audit_len > 0,
                 )?;
                 if let Some(c) = opt_cache
                     && audit_len > 0
@@ -2927,17 +4866,57 @@ impl LoopedTransformer {
             {
                 if self.cfg.loop_mode == LoopMode::MessageOnly {
                     let mut inv_a = env.alloc_uninit_f32(n)?;
-                    bank.rmsnorm_fwd(env, &h_b2, &na.data, &mut ma_curr, &mut inv_a, n, d, self.cfg.rms_eps)?;
+                    bank.rmsnorm_fwd(
+                        env,
+                        &h_b2,
+                        &na.data,
+                        &mut ma_curr,
+                        &mut inv_a,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                 }
                 let mut inv_b = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, &cur, &nb.data, &mut mb_curr, &mut inv_b, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    &cur,
+                    &nb.data,
+                    &mut mb_curr,
+                    &mut inv_b,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
             if let Some(wg) = &self.write_gate {
                 let mut h_norm = env.alloc_uninit_f32(n * d)?;
                 let mut inv_r = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, &cur, &wg.norm_w.data, &mut h_norm, &mut inv_r, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    &cur,
+                    &wg.norm_w.data,
+                    &mut h_norm,
+                    &mut inv_r,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
                 let mut z = env.alloc_uninit_f32(n)?;
-                TransformerLayer::gemm(env, strict, false, false, n, 1, d, 1.0, &h_norm, &wg.proj_w.data, 0.0, &mut z)?;
+                TransformerLayer::gemm(
+                    env,
+                    strict,
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    &h_norm,
+                    &wg.proj_w.data,
+                    0.0,
+                    &mut z,
+                )?;
                 bank.add_scalar_bias(env, &mut z, &wg.proj_b.data, n)?;
                 let mut h_next = env.alloc_uninit_f32(n * d)?;
                 bank.write_gate_fwd(env, &h, &cur, &z, &mut h_next, n, d, 1)?;
@@ -2948,14 +4927,27 @@ impl LoopedTransformer {
         }
 
         for layer in &self.coda {
-            let (next_h, _) = layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
+            let (next_h, _) =
+                layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
             h = next_h;
         }
         let mut y_final = env.alloc_f32(n * d)?;
         let mut inv_rf = env.alloc_f32(n)?;
-        bank.rmsnorm_fwd(env, &h, &self.final_norm.data, &mut y_final, &mut inv_rf, n, d, self.cfg.rms_eps)?;
+        bank.rmsnorm_fwd(
+            env,
+            &h,
+            &self.final_norm.data,
+            &mut y_final,
+            &mut inv_rf,
+            n,
+            d,
+            self.cfg.rms_eps,
+        )?;
 
-        let valid_tokens = targets.iter().filter(|&&tg| tg >= 0 && (tg as usize) < v).count();
+        let valid_tokens = targets
+            .iter()
+            .filter(|&&tg| tg >= 0 && (tg as usize) < v)
+            .count();
         let mut total_loss = 0.0f64;
         let chunk = self.cfg.ce_chunk_size.min(n).max(1);
         let mut logits_chunk = env.alloc_f32(chunk * v)?;
@@ -2966,12 +4958,34 @@ impl LoopedTransformer {
             let c_len = (n - start).min(chunk);
             let y_slice = y_final.slice(start * d..(start + c_len) * d);
             let mut l_slice = logits_chunk.slice_mut(0..c_len * v);
-            TransformerLayer::gemm(env, strict, false, true, c_len, v, d, 1.0, &y_slice, &self.embed.data, 0.0, &mut l_slice)?;
+            TransformerLayer::gemm(
+                env,
+                strict,
+                false,
+                true,
+                c_len,
+                v,
+                d,
+                1.0,
+                &y_slice,
+                &self.embed.data,
+                0.0,
+                &mut l_slice,
+            )?;
             let tgt_d = env.stream.clone_htod(&targets[start..start + c_len])?;
             let l_ro = logits_chunk.slice(0..c_len * v);
             let mut dl_slice = dlogits_chunk.slice_mut(0..c_len * v);
             let mut lo_slice = losses_chunk.slice_mut(0..c_len);
-            bank.ce_chunk_fwd_bwd(env, &l_ro, &tgt_d, &mut lo_slice, &mut dl_slice, c_len, v, 0.0)?;
+            bank.ce_chunk_fwd_bwd(
+                env,
+                &l_ro,
+                &tgt_d,
+                &mut lo_slice,
+                &mut dl_slice,
+                c_len,
+                v,
+                0.0,
+            )?;
             let host_lo = env.stream.clone_dtoh(&losses_chunk)?;
             for &lv in &host_lo[..c_len] {
                 total_loss += lv as f64;
@@ -3087,12 +5101,34 @@ impl LoopedTransformer {
             }
             if let Some(slot) = prelude_slots[li] {
                 layer.forward_bf16_with_saved(
-                    env, bank, &self.cfg, &h, &mut h_next, &mut saved_pool[slot], &mut scratch.tmp,
-                    None, None, b, t, 1.0, 0,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &h,
+                    &mut h_next,
+                    &mut saved_pool[slot],
+                    &mut scratch.tmp,
+                    None,
+                    None,
+                    b,
+                    t,
+                    1.0,
+                    0,
                 )?;
             } else {
                 layer.forward_bf16(
-                    env, bank, &self.cfg, &h, &mut h_next, &mut scratch, None, None, b, t, 1.0, 0,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &h,
+                    &mut h_next,
+                    &mut scratch,
+                    None,
+                    None,
+                    b,
+                    t,
+                    1.0,
+                    0,
                 )?;
             }
             std::mem::swap(&mut h, &mut h_next);
@@ -3115,7 +5151,16 @@ impl LoopedTransformer {
         if self.cfg.loop_mode == LoopMode::Both
             && let Some(na) = &self.msg_norm_a
         {
-            bank.rmsnorm_fwd_bf16(env, &h_prelude, &na.data, &mut ma_curr, &mut inv_a_prelude, n, d, self.cfg.rms_eps)?;
+            bank.rmsnorm_fwd_bf16(
+                env,
+                &h_prelude,
+                &na.data,
+                &mut ma_curr,
+                &mut inv_a_prelude,
+                n,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
         // In Both mode, ma is constant across all k >= 1 (equals RMSNorm(h_prelude, msg_norm_a)); keep one shared copy!
         let ma_prelude_shared = if self.cfg.loop_mode == LoopMode::Both {
@@ -3130,8 +5175,16 @@ impl LoopedTransformer {
         let mut cur = env.alloc_bf16_uninit(n * d)?;
         let mut cur_next = env.alloc_bf16_uninit(n * d)?;
         let mut h_b2 = env.alloc_bf16_uninit(n * d)?;
-        let mut wg_h_norm = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n * d)?) } else { None };
-        let mut wg_z = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n)?) } else { None };
+        let mut wg_h_norm = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n * d)?)
+        } else {
+            None
+        };
+        let mut wg_z = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n)?)
+        } else {
+            None
+        };
 
         let mut prefix_attn_sum = 0.0f32;
         let mut prefix_attn_cnt = 0usize;
@@ -3189,13 +5242,34 @@ impl LoopedTransformer {
                 }
                 let pm = if let Some(slot) = loop_slots[k][li] {
                     layer.forward_bf16_with_saved(
-                        env, bank, &self.cfg, &cur, &mut cur_next, &mut saved_pool[slot], &mut scratch.tmp,
-                        msg, Some(k), b, t, loop_res_scale, audit_len,
+                        env,
+                        bank,
+                        &self.cfg,
+                        &cur,
+                        &mut cur_next,
+                        &mut saved_pool[slot],
+                        &mut scratch.tmp,
+                        msg,
+                        Some(k),
+                        b,
+                        t,
+                        loop_res_scale,
+                        audit_len,
                     )?
                 } else {
                     layer.forward_bf16(
-                        env, bank, &self.cfg, &cur, &mut cur_next, &mut scratch,
-                        msg, Some(k), b, t, loop_res_scale, audit_len,
+                        env,
+                        bank,
+                        &self.cfg,
+                        &cur,
+                        &mut cur_next,
+                        &mut scratch,
+                        msg,
+                        Some(k),
+                        b,
+                        t,
+                        loop_res_scale,
+                        audit_len,
                     )?
                 };
                 if audit_len > 0 {
@@ -3230,15 +5304,53 @@ impl LoopedTransformer {
                 && let (Some(na), Some(nb)) = (&self.msg_norm_a, &self.msg_norm_b)
             {
                 if self.cfg.loop_mode == LoopMode::MessageOnly {
-                    bank.rmsnorm_fwd_bf16(env, &h_b2, &na.data, &mut ma_curr, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
+                    bank.rmsnorm_fwd_bf16(
+                        env,
+                        &h_b2,
+                        &na.data,
+                        &mut ma_curr,
+                        &mut inv_tmp,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                 }
-                bank.rmsnorm_fwd_bf16(env, &cur, &nb.data, &mut mb_curr, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd_bf16(
+                    env,
+                    &cur,
+                    &nb.data,
+                    &mut mb_curr,
+                    &mut inv_tmp,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
             if let Some(wg) = &self.write_gate {
                 let h_norm = wg_h_norm.as_mut().unwrap();
                 let z = wg_z.as_mut().unwrap();
-                bank.rmsnorm_fwd_bf16(env, &cur, &wg.norm_w.data, h_norm, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
-                env.gemm_bf16(false, false, n, 1, d, 1.0, h_norm, wg.proj_w.bf16_ref()?, 0.0, z)?;
+                bank.rmsnorm_fwd_bf16(
+                    env,
+                    &cur,
+                    &wg.norm_w.data,
+                    h_norm,
+                    &mut inv_tmp,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
+                env.gemm_bf16(
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    h_norm,
+                    wg.proj_w.bf16_ref()?,
+                    0.0,
+                    z,
+                )?;
                 bank.add_scalar_bias_bf16(env, z, &wg.proj_b.data, n)?;
                 bank.write_gate_fwd_bf16(env, &h, &cur, z, &mut h_next, n, d, 1)?;
                 std::mem::swap(&mut h, &mut h_next);
@@ -3257,12 +5369,34 @@ impl LoopedTransformer {
             coda_inputs.push(x_save);
             if let Some(slot) = coda_slots[ci] {
                 layer.forward_bf16_with_saved(
-                    env, bank, &self.cfg, &h, &mut h_next, &mut saved_pool[slot], &mut scratch.tmp,
-                    None, None, b, t, 1.0, 0,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &h,
+                    &mut h_next,
+                    &mut saved_pool[slot],
+                    &mut scratch.tmp,
+                    None,
+                    None,
+                    b,
+                    t,
+                    1.0,
+                    0,
                 )?;
             } else {
                 layer.forward_bf16(
-                    env, bank, &self.cfg, &h, &mut h_next, &mut scratch, None, None, b, t, 1.0, 0,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &h,
+                    &mut h_next,
+                    &mut scratch,
+                    None,
+                    None,
+                    b,
+                    t,
+                    1.0,
+                    0,
                 )?;
             }
             std::mem::swap(&mut h, &mut h_next);
@@ -3270,7 +5404,16 @@ impl LoopedTransformer {
 
         let mut y_final = env.alloc_bf16_uninit(n * d)?;
         let mut inv_rf = env.alloc_uninit_f32(n)?;
-        bank.rmsnorm_fwd_bf16(env, &h, &self.final_norm.data, &mut y_final, &mut inv_rf, n, d, self.cfg.rms_eps)?;
+        bank.rmsnorm_fwd_bf16(
+            env,
+            &h,
+            &self.final_norm.data,
+            &mut y_final,
+            &mut inv_rf,
+            n,
+            d,
+            self.cfg.rms_eps,
+        )?;
 
         // Chunked LM head forward + backward (Standard CE, Weighted CE, or GRPO+k3).
         // Defer small D2H loss/KL read until end-of-step so there is ZERO mid-step GPU sync stall!
@@ -3314,7 +5457,10 @@ impl LoopedTransformer {
                     }
                     (cnt, w_sum, Some(env.stream.clone_htod(tw)?))
                 } else {
-                    let cnt = targets.iter().filter(|&&tg| tg >= 0 && (tg as usize) < v).count();
+                    let cnt = targets
+                        .iter()
+                        .filter(|&&tg| tg >= 0 && (tg as usize) < v)
+                        .count();
                     (cnt, cnt as f64, None)
                 };
                 let grad_scale = if denom > 0.0 {
@@ -3328,7 +5474,18 @@ impl LoopedTransformer {
                     let c_len = (n - start).min(chunk);
                     let y_view = y_final.slice(start * d..(start + c_len) * d);
                     let mut l_view = logits_buf.slice_mut(0..c_len * v);
-                    env.gemm_bf16(false, true, c_len, v, d, 1.0, &y_view, self.embed.bf16_ref()?, 0.0, &mut l_view)?;
+                    env.gemm_bf16(
+                        false,
+                        true,
+                        c_len,
+                        v,
+                        d,
+                        1.0,
+                        &y_view,
+                        self.embed.bf16_ref()?,
+                        0.0,
+                        &mut l_view,
+                    )?;
                     let l_ro = logits_buf.slice(0..c_len * v);
                     let t_view = targets_d.slice(start..start + c_len);
                     let mut lo_view = all_losses_d.slice_mut(start..start + c_len);
@@ -3336,21 +5493,57 @@ impl LoopedTransformer {
                     if let Some(ref wd) = weights_d_opt {
                         let w_view = wd.slice(start..start + c_len);
                         launch_ce_chunk_weighted_bf16(
-                            env, &l_ro, &t_view, &w_view, &mut lo_view, &mut dl_view, c_len, v, grad_scale,
+                            env,
+                            &l_ro,
+                            &t_view,
+                            &w_view,
+                            &mut lo_view,
+                            &mut dl_view,
+                            c_len,
+                            v,
+                            grad_scale,
                         )?;
                     } else {
                         bank.ce_chunk_fwd_bwd_bf16(
-                            env, &l_ro, &t_view, &mut lo_view, None, &mut dl_view, c_len, v, grad_scale,
+                            env,
+                            &l_ro,
+                            &t_view,
+                            &mut lo_view,
+                            None,
+                            &mut dl_view,
+                            c_len,
+                            v,
+                            grad_scale,
                         )?;
                     }
                     let dl_ro = dlogits_buf.slice(0..c_len * v);
                     if embed_trainable {
                         env.gemm_bf16_to_f32(
-                            true, false, v, d, c_len, 1.0, &dl_ro, &y_view, 1.0, self.embed.grad.as_mut().unwrap(),
+                            true,
+                            false,
+                            v,
+                            d,
+                            c_len,
+                            1.0,
+                            &dl_ro,
+                            &y_view,
+                            1.0,
+                            self.embed.grad.as_mut().unwrap(),
                         )?;
                     }
                     let mut dy_view = dy_final.slice_mut(start * d..(start + c_len) * d);
-                    env.gemm_bf16(false, false, c_len, d, v, 1.0, &dl_ro, self.embed.bf16_ref()?, 0.0, &mut dy_view)?;
+                    env.gemm_bf16(
+                        false,
+                        false,
+                        c_len,
+                        d,
+                        v,
+                        1.0,
+                        &dl_ro,
+                        self.embed.bf16_ref()?,
+                        0.0,
+                        &mut dy_view,
+                    )?;
                     start += c_len;
                 }
                 DeferredHeadMetrics::Ce {
@@ -3366,10 +5559,17 @@ impl LoopedTransformer {
                 ref_logprobs,
                 beta_kl,
             } => {
-                if targets.len() != n || token_mask.len() != n || ref_logprobs.len() != n || seq_advantages.len() != b {
+                if targets.len() != n
+                    || token_mask.len() != n
+                    || ref_logprobs.len() != n
+                    || seq_advantages.len() != b
+                {
                     return Err(anyhow!(
                         "GRPO shape mismatch: n={n}, b={b}, targets={}, mask={}, ref_lp={}, adv={}",
-                        targets.len(), token_mask.len(), ref_logprobs.len(), seq_advantages.len()
+                        targets.len(),
+                        token_mask.len(),
+                        ref_logprobs.len(),
+                        seq_advantages.len()
                     ));
                 }
                 let mut per_tok_adv = vec![0.0f32; n];
@@ -3379,7 +5579,8 @@ impl LoopedTransformer {
                     for ti in 0..t {
                         let idx = bi * t + ti;
                         per_tok_adv[idx] = adv;
-                        if token_mask[idx] > 0.0 && targets[idx] >= 0 && (targets[idx] as usize) < v {
+                        if token_mask[idx] > 0.0 && targets[idx] >= 0 && (targets[idx] as usize) < v
+                        {
                             active_tokens += 1;
                         }
                     }
@@ -3401,7 +5602,18 @@ impl LoopedTransformer {
                     let c_len = (n - start).min(chunk);
                     let y_view = y_final.slice(start * d..(start + c_len) * d);
                     let mut l_view = logits_buf.slice_mut(0..c_len * v);
-                    env.gemm_bf16(false, true, c_len, v, d, 1.0, &y_view, self.embed.bf16_ref()?, 0.0, &mut l_view)?;
+                    env.gemm_bf16(
+                        false,
+                        true,
+                        c_len,
+                        v,
+                        d,
+                        1.0,
+                        &y_view,
+                        self.embed.bf16_ref()?,
+                        0.0,
+                        &mut l_view,
+                    )?;
                     let l_ro = logits_buf.slice(0..c_len * v);
                     let t_view = targets_d.slice(start..start + c_len);
                     let m_view = mask_d.slice(start..start + c_len);
@@ -3411,17 +5623,48 @@ impl LoopedTransformer {
                     let mut pg_view = all_pg_d.slice_mut(start..start + c_len);
                     let mut dl_view = dlogits_buf.slice_mut(0..c_len * v);
                     launch_grpo_chunk_bf16(
-                        env, &l_ro, &t_view, &m_view, &a_view, &r_view,
-                        &mut kl_view, &mut pg_view, &mut dl_view, c_len, v, beta_kl, inv_active,
+                        env,
+                        &l_ro,
+                        &t_view,
+                        &m_view,
+                        &a_view,
+                        &r_view,
+                        &mut kl_view,
+                        &mut pg_view,
+                        &mut dl_view,
+                        c_len,
+                        v,
+                        beta_kl,
+                        inv_active,
                     )?;
                     let dl_ro = dlogits_buf.slice(0..c_len * v);
                     if embed_trainable {
                         env.gemm_bf16_to_f32(
-                            true, false, v, d, c_len, 1.0, &dl_ro, &y_view, 1.0, self.embed.grad.as_mut().unwrap(),
+                            true,
+                            false,
+                            v,
+                            d,
+                            c_len,
+                            1.0,
+                            &dl_ro,
+                            &y_view,
+                            1.0,
+                            self.embed.grad.as_mut().unwrap(),
                         )?;
                     }
                     let mut dy_view = dy_final.slice_mut(start * d..(start + c_len) * d);
-                    env.gemm_bf16(false, false, c_len, d, v, 1.0, &dl_ro, self.embed.bf16_ref()?, 0.0, &mut dy_view)?;
+                    env.gemm_bf16(
+                        false,
+                        false,
+                        c_len,
+                        d,
+                        v,
+                        1.0,
+                        &dl_ro,
+                        self.embed.bf16_ref()?,
+                        0.0,
+                        &mut dy_view,
+                    )?;
                     start += c_len;
                 }
                 DeferredHeadMetrics::Grpo {
@@ -3439,8 +5682,22 @@ impl LoopedTransformer {
         let mut dh = env.alloc_bf16_uninit(n * d)?;
         let mut dh_next = env.alloc_bf16_uninit(n * d)?;
         {
-            let dw = self.final_norm.grad.as_mut().unwrap_or(&mut scratch.tmp.dummy_dw_d);
-            bank.rmsnorm_bwd_bf16(env, &dy_final, &h, &self.final_norm.data, &inv_rf, &mut dh, dw, n, d)?;
+            let dw = self
+                .final_norm
+                .grad
+                .as_mut()
+                .unwrap_or(&mut scratch.tmp.dummy_dw_d);
+            bank.rmsnorm_bwd_bf16(
+                env,
+                &dy_final,
+                &h,
+                &self.final_norm.data,
+                &inv_rf,
+                &mut dh,
+                dw,
+                n,
+                d,
+            )?;
         }
         drop(dy_final);
 
@@ -3449,12 +5706,51 @@ impl LoopedTransformer {
             let x_in = &coda_inputs[ci];
             if let Some(slot) = coda_slots[ci] {
                 self.coda[ci].backward_bf16_with_saved(
-                    env, bank, &self.cfg, x_in, &dh, &mut dh_next, &saved_pool[slot], &mut scratch.tmp,
-                    None, None, None, b, t, 1.0,
+                    env,
+                    bank,
+                    &self.cfg,
+                    x_in,
+                    &dh,
+                    &mut dh_next,
+                    &saved_pool[slot],
+                    &mut scratch.tmp,
+                    None,
+                    None,
+                    None,
+                    b,
+                    t,
+                    1.0,
                 )?;
             } else {
-                self.coda[ci].forward_bf16(env, bank, &self.cfg, x_in, &mut h_next, &mut scratch, None, None, b, t, 1.0, 0)?;
-                self.coda[ci].backward_bf16(env, bank, &self.cfg, x_in, &dh, &mut dh_next, &mut scratch, None, None, None, b, t, 1.0)?;
+                self.coda[ci].forward_bf16(
+                    env,
+                    bank,
+                    &self.cfg,
+                    x_in,
+                    &mut h_next,
+                    &mut scratch,
+                    None,
+                    None,
+                    b,
+                    t,
+                    1.0,
+                    0,
+                )?;
+                self.coda[ci].backward_bf16(
+                    env,
+                    bank,
+                    &self.cfg,
+                    x_in,
+                    &dh,
+                    &mut dh_next,
+                    &mut scratch,
+                    None,
+                    None,
+                    None,
+                    b,
+                    t,
+                    1.0,
+                )?;
             }
             std::mem::swap(&mut dh, &mut dh_next);
         }
@@ -3468,11 +5764,31 @@ impl LoopedTransformer {
         let mut dma_prelude_accum = env.alloc_bf16(n * d)?;
         let mut dh_prelude_accum = env.alloc_bf16(n * d)?;
         let mut loop_tmp_nd = env.alloc_bf16_uninit(n * d)?;
-        let mut wg_dx0 = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n * d)?) } else { None };
-        let mut wg_dh1 = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n * d)?) } else { None };
-        let mut wg_dz = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n)?) } else { None };
-        let mut wg_dh_norm = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n * d)?) } else { None };
-        let mut wg_dh_from_norm = if self.write_gate.is_some() { Some(env.alloc_bf16_uninit(n * d)?) } else { None };
+        let mut wg_dx0 = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n * d)?)
+        } else {
+            None
+        };
+        let mut wg_dh1 = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n * d)?)
+        } else {
+            None
+        };
+        let mut wg_dz = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n)?)
+        } else {
+            None
+        };
+        let mut wg_dh_norm = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n * d)?)
+        } else {
+            None
+        };
+        let mut wg_dh_from_norm = if self.write_gate.is_some() {
+            Some(env.alloc_bf16_uninit(n * d)?)
+        } else {
+            None
+        };
 
         // Reusable pass-level recompute buffers (only allocated when pass_level_ckpt == true)
         let mut recomp_layer_inputs: Vec<CudaSlice<bf16>> = if pass_level_ckpt {
@@ -3512,36 +5828,60 @@ impl LoopedTransformer {
 
         for k in (bptt_start..k_passes).rev() {
             let h_prev_k = pass_h_prev[k].as_ref().unwrap();
-            let msg_k: Option<(&CudaSlice<bf16>, &CudaSlice<bf16>)> = if k > 0 && self.cfg.loop_mode != LoopMode::ChainOnly {
-                let ma_ref = match self.cfg.loop_mode {
-                    LoopMode::Both => ma_prelude_shared.as_ref().unwrap(),
-                    LoopMode::MessageOnly => pass_ma_in[k].as_ref().unwrap(),
-                    LoopMode::ChainOnly => unreachable!(),
+            let msg_k: Option<(&CudaSlice<bf16>, &CudaSlice<bf16>)> =
+                if k > 0 && self.cfg.loop_mode != LoopMode::ChainOnly {
+                    let ma_ref = match self.cfg.loop_mode {
+                        LoopMode::Both => ma_prelude_shared.as_ref().unwrap(),
+                        LoopMode::MessageOnly => pass_ma_in[k].as_ref().unwrap(),
+                        LoopMode::ChainOnly => unreachable!(),
+                    };
+                    let mb_ref = pass_mb_in[k].as_ref().unwrap();
+                    Some((ma_ref, mb_ref))
+                } else {
+                    None
                 };
-                let mb_ref = pass_mb_in[k].as_ref().unwrap();
-                Some((ma_ref, mb_ref))
-            } else {
-                None
-            };
 
             // If pass_level_checkpoint is active, recompute layer inputs + h_b2 + h_block_out for active pass k
             // (and populate reused `saved_pool[0..n_loop]` so Step C does ZERO second recompute!)
             if pass_level_ckpt {
                 match self.cfg.loop_mode {
                     LoopMode::MessageOnly => env.stream.memcpy_dtod(&h_prelude, &mut cur)?,
-                    LoopMode::ChainOnly | LoopMode::Both => env.stream.memcpy_dtod(h_prev_k, &mut cur)?,
+                    LoopMode::ChainOnly | LoopMode::Both => {
+                        env.stream.memcpy_dtod(h_prev_k, &mut cur)?
+                    }
                 }
                 for (li, layer) in self.loop_layers.iter().enumerate() {
                     env.stream.memcpy_dtod(&cur, &mut recomp_layer_inputs[li])?;
                     if use_pass_recomp_pool {
                         layer.forward_bf16_with_saved(
-                            env, bank, &self.cfg, &cur, &mut cur_next, &mut saved_pool[li], &mut scratch.tmp,
-                            msg_k, Some(k), b, t, loop_res_scale, 0,
+                            env,
+                            bank,
+                            &self.cfg,
+                            &cur,
+                            &mut cur_next,
+                            &mut saved_pool[li],
+                            &mut scratch.tmp,
+                            msg_k,
+                            Some(k),
+                            b,
+                            t,
+                            loop_res_scale,
+                            0,
                         )?;
                     } else {
                         layer.forward_bf16(
-                            env, bank, &self.cfg, &cur, &mut cur_next, &mut scratch,
-                            msg_k, Some(k), b, t, loop_res_scale, 0,
+                            env,
+                            bank,
+                            &self.cfg,
+                            &cur,
+                            &mut cur_next,
+                            &mut scratch,
+                            msg_k,
+                            Some(k),
+                            b,
+                            t,
+                            loop_res_scale,
+                            0,
                         )?;
                     }
                     std::mem::swap(&mut cur, &mut cur_next);
@@ -3551,7 +5891,8 @@ impl LoopedTransformer {
                         env.stream.memcpy_dtod(&cur, hb2_buf)?;
                     }
                 }
-                env.stream.memcpy_dtod(&cur, recomp_hblock_out.as_mut().unwrap())?;
+                env.stream
+                    .memcpy_dtod(&cur, recomp_hblock_out.as_mut().unwrap())?;
             }
 
             let layer_inputs_k: &[CudaSlice<bf16>] = if pass_level_ckpt {
@@ -3580,11 +5921,43 @@ impl LoopedTransformer {
                 let dh_norm = wg_dh_norm.as_mut().unwrap();
                 let dh_from_norm = wg_dh_from_norm.as_mut().unwrap();
 
-                bank.rmsnorm_fwd_bf16(env, h_block_out_k, &wg.norm_w.data, h_norm, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
-                env.gemm_bf16(false, false, n, 1, d, 1.0, h_norm, wg.proj_w.bf16_ref()?, 0.0, z)?;
+                bank.rmsnorm_fwd_bf16(
+                    env,
+                    h_block_out_k,
+                    &wg.norm_w.data,
+                    h_norm,
+                    &mut inv_tmp,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
+                env.gemm_bf16(
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    h_norm,
+                    wg.proj_w.bf16_ref()?,
+                    0.0,
+                    z,
+                )?;
                 bank.add_scalar_bias_bf16(env, z, &wg.proj_b.data, n)?;
 
-                bank.write_gate_bwd_bf16(env, &dh, h_prev_k, h_block_out_k, z, dx0, dh1, dz, n, d, 1)?;
+                bank.write_gate_bwd_bf16(
+                    env,
+                    &dh,
+                    h_prev_k,
+                    h_block_out_k,
+                    z,
+                    dx0,
+                    dh1,
+                    dz,
+                    n,
+                    d,
+                    1,
+                )?;
                 if wg.proj_b.is_trainable()
                     && let Some(ref mut db) = wg.proj_b.grad
                 {
@@ -3595,9 +5968,34 @@ impl LoopedTransformer {
                 {
                     env.gemm_bf16_to_f32(true, false, d, 1, n, 1.0, h_norm, dz, 1.0, dw)?;
                 }
-                env.gemm_bf16(false, true, n, d, 1, 1.0, dz, wg.proj_w.bf16_ref()?, 0.0, dh_norm)?;
-                let dw_nw = wg.norm_w.grad.as_mut().unwrap_or(&mut scratch.tmp.dummy_dw_d);
-                bank.rmsnorm_bwd_bf16(env, dh_norm, h_block_out_k, &wg.norm_w.data, &inv_tmp, dh_from_norm, dw_nw, n, d)?;
+                env.gemm_bf16(
+                    false,
+                    true,
+                    n,
+                    d,
+                    1,
+                    1.0,
+                    dz,
+                    wg.proj_w.bf16_ref()?,
+                    0.0,
+                    dh_norm,
+                )?;
+                let dw_nw = wg
+                    .norm_w
+                    .grad
+                    .as_mut()
+                    .unwrap_or(&mut scratch.tmp.dummy_dw_d);
+                bank.rmsnorm_bwd_bf16(
+                    env,
+                    dh_norm,
+                    h_block_out_k,
+                    &wg.norm_w.data,
+                    &inv_tmp,
+                    dh_from_norm,
+                    dw_nw,
+                    n,
+                    d,
+                )?;
                 bank.add_bf16(env, dh1, dh_from_norm, &mut cur, n * d)?;
                 true
             } else {
@@ -3613,18 +6011,53 @@ impl LoopedTransformer {
                     let mdhb = msg_dh_b.as_mut().unwrap();
                     if self.cfg.loop_mode == LoopMode::MessageOnly {
                         let hb2_ref = h_b2_k.unwrap();
-                        bank.rmsnorm_fwd_bf16(env, hb2_ref, &na.data, mtmp, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
+                        bank.rmsnorm_fwd_bf16(
+                            env,
+                            hb2_ref,
+                            &na.data,
+                            mtmp,
+                            &mut inv_tmp,
+                            n,
+                            d,
+                            self.cfg.rms_eps,
+                        )?;
                         let dw_a = na.grad.as_mut().unwrap_or(&mut scratch.tmp.dummy_dw_d);
                         bank.rmsnorm_bwd_bf16(
-                            env, &dma_next, hb2_ref, &na.data, &inv_tmp,
-                            dh_b2_from_msg.as_mut().unwrap(), dw_a, n, d,
+                            env,
+                            &dma_next,
+                            hb2_ref,
+                            &na.data,
+                            &inv_tmp,
+                            dh_b2_from_msg.as_mut().unwrap(),
+                            dw_a,
+                            n,
+                            d,
                         )?;
                         have_dh_b2 = true;
                     }
 
-                    bank.rmsnorm_fwd_bf16(env, h_block_out_k, &nb.data, mtmp, &mut inv_tmp, n, d, self.cfg.rms_eps)?;
+                    bank.rmsnorm_fwd_bf16(
+                        env,
+                        h_block_out_k,
+                        &nb.data,
+                        mtmp,
+                        &mut inv_tmp,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                     let dw_b = nb.grad.as_mut().unwrap_or(&mut scratch.tmp.dummy_dw_d);
-                    bank.rmsnorm_bwd_bf16(env, &dmb_next, h_block_out_k, &nb.data, &inv_tmp, mdhb, dw_b, n, d)?;
+                    bank.rmsnorm_bwd_bf16(
+                        env,
+                        &dmb_next,
+                        h_block_out_k,
+                        &nb.data,
+                        &inv_tmp,
+                        mdhb,
+                        dw_b,
+                        n,
+                        d,
+                    )?;
                     bank.add_bf16(env, &cur, mdhb, &mut loop_tmp_nd, n * d)?;
                     std::mem::swap(&mut cur, &mut loop_tmp_nd);
                 }
@@ -3635,7 +6068,13 @@ impl LoopedTransformer {
             env.stream.memset_zeros(&mut dmb_in)?;
             for li in (0..self.loop_layers.len()).rev() {
                 if li == b2_idx && have_dh_b2 {
-                    bank.add_bf16(env, &cur, dh_b2_from_msg.as_ref().unwrap(), &mut loop_tmp_nd, n * d)?;
+                    bank.add_bf16(
+                        env,
+                        &cur,
+                        dh_b2_from_msg.as_ref().unwrap(),
+                        &mut loop_tmp_nd,
+                        n * d,
+                    )?;
                     std::mem::swap(&mut cur, &mut loop_tmp_nd);
                 }
                 let dmsg_opt = if msg_k.is_some() {
@@ -3645,24 +6084,67 @@ impl LoopedTransformer {
                 };
                 if use_pass_recomp_pool {
                     self.loop_layers[li].backward_bf16_with_saved(
-                        env, bank, &self.cfg, &layer_inputs_k[li], &cur, &mut cur_next,
-                        &saved_pool[li], &mut scratch.tmp,
-                        msg_k, dmsg_opt, Some(k), b, t, loop_res_scale,
+                        env,
+                        bank,
+                        &self.cfg,
+                        &layer_inputs_k[li],
+                        &cur,
+                        &mut cur_next,
+                        &saved_pool[li],
+                        &mut scratch.tmp,
+                        msg_k,
+                        dmsg_opt,
+                        Some(k),
+                        b,
+                        t,
+                        loop_res_scale,
                     )?;
                 } else if let Some(slot) = loop_slots[k][li] {
                     self.loop_layers[li].backward_bf16_with_saved(
-                        env, bank, &self.cfg, &layer_inputs_k[li], &cur, &mut cur_next,
-                        &saved_pool[slot], &mut scratch.tmp,
-                        msg_k, dmsg_opt, Some(k), b, t, loop_res_scale,
+                        env,
+                        bank,
+                        &self.cfg,
+                        &layer_inputs_k[li],
+                        &cur,
+                        &mut cur_next,
+                        &saved_pool[slot],
+                        &mut scratch.tmp,
+                        msg_k,
+                        dmsg_opt,
+                        Some(k),
+                        b,
+                        t,
+                        loop_res_scale,
                     )?;
                 } else {
                     self.loop_layers[li].forward_bf16(
-                        env, bank, &self.cfg, &layer_inputs_k[li], &mut h_next, &mut scratch,
-                        msg_k, Some(k), b, t, loop_res_scale, 0,
+                        env,
+                        bank,
+                        &self.cfg,
+                        &layer_inputs_k[li],
+                        &mut h_next,
+                        &mut scratch,
+                        msg_k,
+                        Some(k),
+                        b,
+                        t,
+                        loop_res_scale,
+                        0,
                     )?;
                     self.loop_layers[li].backward_bf16(
-                        env, bank, &self.cfg, &layer_inputs_k[li], &cur, &mut cur_next, &mut scratch,
-                        msg_k, dmsg_opt, Some(k), b, t, loop_res_scale,
+                        env,
+                        bank,
+                        &self.cfg,
+                        &layer_inputs_k[li],
+                        &cur,
+                        &mut cur_next,
+                        &mut scratch,
+                        msg_k,
+                        dmsg_opt,
+                        Some(k),
+                        b,
+                        t,
+                        loop_res_scale,
                     )?;
                 }
                 std::mem::swap(&mut cur, &mut cur_next);
@@ -3726,12 +6208,51 @@ impl LoopedTransformer {
                 let x_in = &prelude_inputs[li];
                 if let Some(slot) = prelude_slots[li] {
                     self.prelude[li].backward_bf16_with_saved(
-                        env, bank, &self.cfg, x_in, &dh_pre, &mut dh_next, &saved_pool[slot], &mut scratch.tmp,
-                        None, None, None, b, t, 1.0,
+                        env,
+                        bank,
+                        &self.cfg,
+                        x_in,
+                        &dh_pre,
+                        &mut dh_next,
+                        &saved_pool[slot],
+                        &mut scratch.tmp,
+                        None,
+                        None,
+                        None,
+                        b,
+                        t,
+                        1.0,
                     )?;
                 } else {
-                    self.prelude[li].forward_bf16(env, bank, &self.cfg, x_in, &mut h_next, &mut scratch, None, None, b, t, 1.0, 0)?;
-                    self.prelude[li].backward_bf16(env, bank, &self.cfg, x_in, &dh_pre, &mut dh_next, &mut scratch, None, None, None, b, t, 1.0)?;
+                    self.prelude[li].forward_bf16(
+                        env,
+                        bank,
+                        &self.cfg,
+                        x_in,
+                        &mut h_next,
+                        &mut scratch,
+                        None,
+                        None,
+                        b,
+                        t,
+                        1.0,
+                        0,
+                    )?;
+                    self.prelude[li].backward_bf16(
+                        env,
+                        bank,
+                        &self.cfg,
+                        x_in,
+                        &dh_pre,
+                        &mut dh_next,
+                        &mut scratch,
+                        None,
+                        None,
+                        None,
+                        b,
+                        t,
+                        1.0,
+                    )?;
                 }
                 std::mem::swap(&mut dh_pre, &mut dh_next);
             }
@@ -3770,8 +6291,16 @@ impl LoopedTransformer {
                 let sum_pg: f64 = host_pg.iter().map(|&x| x as f64).sum();
                 let denom = (active_tokens.max(1)) as f64;
                 let stats = GrpoStepStats {
-                    mean_kl: if active_tokens > 0 { sum_kl / denom } else { 0.0 },
-                    policy_loss: if active_tokens > 0 { sum_pg / denom } else { 0.0 },
+                    mean_kl: if active_tokens > 0 {
+                        sum_kl / denom
+                    } else {
+                        0.0
+                    },
+                    policy_loss: if active_tokens > 0 {
+                        sum_pg / denom
+                    } else {
+                        0.0
+                    },
                     active_tokens,
                 };
                 (stats.policy_loss, active_tokens, stats)
@@ -3865,16 +6394,36 @@ impl LoopedTransformer {
             let c_len = (n - start).min(chunk);
             let y_view = y_final.slice(start * d..(start + c_len) * d);
             let mut l_view = logits_buf.slice_mut(0..c_len * v);
-            env.gemm_bf16(false, true, c_len, v, d, 1.0, &y_view, embed_bf16, 0.0, &mut l_view)?;
+            env.gemm_bf16(
+                false,
+                true,
+                c_len,
+                v,
+                d,
+                1.0,
+                &y_view,
+                embed_bf16,
+                0.0,
+                &mut l_view,
+            )?;
             let l_ro = logits_buf.slice(0..c_len * v);
             let t_view = targets_d.slice(start..start + c_len);
             let mut lo_view = losses_buf.slice_mut(0..c_len);
             let mut dl_view = dlogits_buf.slice_mut(0..c_len * v);
             kb.ce_chunk_fwd_bwd_bf16(
-                env, &l_ro, &t_view, &mut lo_view, Some(&mut lp_chunk), &mut dl_view, c_len, v, 0.0,
+                env,
+                &l_ro,
+                &t_view,
+                &mut lo_view,
+                Some(&mut lp_chunk),
+                &mut dl_view,
+                c_len,
+                v,
+                0.0,
             )?;
             let mut dst_lp = all_lp_d.slice_mut(start..start + c_len);
-            env.stream.memcpy_dtod(&lp_chunk.slice(0..c_len), &mut dst_lp)?;
+            env.stream
+                .memcpy_dtod(&lp_chunk.slice(0..c_len), &mut dst_lp)?;
             start += c_len;
         }
         Ok(env.stream.clone_dtoh(&all_lp_d)?)
@@ -3974,7 +6523,17 @@ impl LoopedTransformer {
     ) -> Result<ForwardMetrics> {
         if self.cfg.use_bf16 {
             return self.forward_backward_lm_bf16(
-                env, bank, tokens, targets, None, b, t, k_passes, k_bptt, loss_weight, prefix_len_audit,
+                env,
+                bank,
+                tokens,
+                targets,
+                None,
+                b,
+                t,
+                k_passes,
+                k_bptt,
+                loss_weight,
+                prefix_len_audit,
             );
         }
         let n = b * t;
@@ -3998,7 +6557,8 @@ impl LoopedTransformer {
                 env.stream.memcpy_dtod(&h, &mut x_save)?;
                 prelude_inputs.push(x_save);
             }
-            let (next_h, _) = layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
+            let (next_h, _) =
+                layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
             h = next_h;
         }
         let mut h_prelude = env.alloc_uninit_f32(n * d)?;
@@ -4017,7 +6577,16 @@ impl LoopedTransformer {
         if self.cfg.loop_mode == LoopMode::Both
             && let Some(na) = &self.msg_norm_a
         {
-            bank.rmsnorm_fwd(env, &h_prelude, &na.data, &mut ma_curr, &mut inv_a_prelude, n, d, self.cfg.rms_eps)?;
+            bank.rmsnorm_fwd(
+                env,
+                &h_prelude,
+                &na.data,
+                &mut ma_curr,
+                &mut inv_a_prelude,
+                n,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
         let b2_idx = self.b2_idx();
         let mut prefix_attn_sum = 0.0f32;
@@ -4054,7 +6623,11 @@ impl LoopedTransformer {
             };
             let audit_len = if k >= 1 { prefix_len_audit } else { 0 };
             let mut h_b2 = env.alloc_uninit_f32(n * d)?;
-            let mut l_ins = if need_bwd_k { Some(Vec::with_capacity(self.loop_layers.len())) } else { None };
+            let mut l_ins = if need_bwd_k {
+                Some(Vec::with_capacity(self.loop_layers.len()))
+            } else {
+                None
+            };
             for (li, layer) in self.loop_layers.iter().enumerate() {
                 if let Some(ref mut vec_in) = l_ins {
                     let mut x_s = env.alloc_uninit_f32(n * d)?;
@@ -4062,7 +6635,17 @@ impl LoopedTransformer {
                     vec_in.push(x_s);
                 }
                 let (next_cur, opt_c) = layer.forward(
-                    env, bank, &self.cfg, &cur, msg, Some(k), b, t, loop_res_scale, audit_len, audit_len > 0,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &cur,
+                    msg,
+                    Some(k),
+                    b,
+                    t,
+                    loop_res_scale,
+                    audit_len,
+                    audit_len > 0,
                 )?;
                 if let Some(c) = opt_c
                     && audit_len > 0
@@ -4093,17 +6676,57 @@ impl LoopedTransformer {
             {
                 if self.cfg.loop_mode == LoopMode::MessageOnly {
                     let mut inv_a = env.alloc_uninit_f32(n)?;
-                    bank.rmsnorm_fwd(env, &h_b2, &na.data, &mut ma_curr, &mut inv_a, n, d, self.cfg.rms_eps)?;
+                    bank.rmsnorm_fwd(
+                        env,
+                        &h_b2,
+                        &na.data,
+                        &mut ma_curr,
+                        &mut inv_a,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                 }
                 let mut inv_b = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, &cur, &nb.data, &mut mb_curr, &mut inv_b, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    &cur,
+                    &nb.data,
+                    &mut mb_curr,
+                    &mut inv_b,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
             if let Some(wg) = &self.write_gate {
                 let mut h_norm = env.alloc_uninit_f32(n * d)?;
                 let mut inv_r = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, &cur, &wg.norm_w.data, &mut h_norm, &mut inv_r, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    &cur,
+                    &wg.norm_w.data,
+                    &mut h_norm,
+                    &mut inv_r,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
                 let mut z = env.alloc_uninit_f32(n)?;
-                TransformerLayer::gemm(env, strict, false, false, n, 1, d, 1.0, &h_norm, &wg.proj_w.data, 0.0, &mut z)?;
+                TransformerLayer::gemm(
+                    env,
+                    strict,
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    &h_norm,
+                    &wg.proj_w.data,
+                    0.0,
+                    &mut z,
+                )?;
                 bank.add_scalar_bias(env, &mut z, &wg.proj_b.data, n)?;
                 let mut h_next = env.alloc_uninit_f32(n * d)?;
                 bank.write_gate_fwd(env, &h, &cur, &z, &mut h_next, n, d, 1)?;
@@ -4118,15 +6741,28 @@ impl LoopedTransformer {
             let mut x_save = env.alloc_f32(n * d)?;
             env.stream.memcpy_dtod(&h, &mut x_save)?;
             coda_inputs.push(x_save);
-            let (next_h, _) = layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
+            let (next_h, _) =
+                layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
             h = next_h;
         }
 
         let mut y_final = env.alloc_f32(n * d)?;
         let mut inv_rf = env.alloc_f32(n)?;
-        bank.rmsnorm_fwd(env, &h, &self.final_norm.data, &mut y_final, &mut inv_rf, n, d, self.cfg.rms_eps)?;
+        bank.rmsnorm_fwd(
+            env,
+            &h,
+            &self.final_norm.data,
+            &mut y_final,
+            &mut inv_rf,
+            n,
+            d,
+            self.cfg.rms_eps,
+        )?;
 
-        let valid_tokens = targets.iter().filter(|&&tg| tg >= 0 && (tg as usize) < v).count();
+        let valid_tokens = targets
+            .iter()
+            .filter(|&&tg| tg >= 0 && (tg as usize) < v)
+            .count();
         let grad_scale = if valid_tokens > 0 {
             loss_weight / (valid_tokens as f32)
         } else {
@@ -4145,20 +6781,66 @@ impl LoopedTransformer {
             let c_len = (n - start).min(chunk);
             let y_view = y_final.slice(start * d..(start + c_len) * d);
             let mut l_view = logits_buf.slice_mut(0..c_len * v);
-            TransformerLayer::gemm(env, strict, false, true, c_len, v, d, 1.0, &y_view, &self.embed.data, 0.0, &mut l_view)?;
+            TransformerLayer::gemm(
+                env,
+                strict,
+                false,
+                true,
+                c_len,
+                v,
+                d,
+                1.0,
+                &y_view,
+                &self.embed.data,
+                0.0,
+                &mut l_view,
+            )?;
             let l_ro = logits_buf.slice(0..c_len * v);
             let t_view = targets_d.slice(start..start + c_len);
             let mut lo_view = all_losses_d.slice_mut(start..start + c_len);
             let mut dl_view = dlogits_buf.slice_mut(0..c_len * v);
-            bank.ce_chunk_fwd_bwd(env, &l_ro, &t_view, &mut lo_view, &mut dl_view, c_len, v, grad_scale)?;
+            bank.ce_chunk_fwd_bwd(
+                env,
+                &l_ro,
+                &t_view,
+                &mut lo_view,
+                &mut dl_view,
+                c_len,
+                v,
+                grad_scale,
+            )?;
             let dl_ro = dlogits_buf.slice(0..c_len * v);
             if embed_trainable {
                 TransformerLayer::gemm(
-                    env, strict, true, false, v, d, c_len, 1.0, &dl_ro, &y_view, 1.0, self.embed.grad.as_mut().unwrap(),
+                    env,
+                    strict,
+                    true,
+                    false,
+                    v,
+                    d,
+                    c_len,
+                    1.0,
+                    &dl_ro,
+                    &y_view,
+                    1.0,
+                    self.embed.grad.as_mut().unwrap(),
                 )?;
             }
             let mut dy_view = dy_final.slice_mut(start * d..(start + c_len) * d);
-            TransformerLayer::gemm(env, strict, false, false, c_len, d, v, 1.0, &dl_ro, &self.embed.data, 0.0, &mut dy_view)?;
+            TransformerLayer::gemm(
+                env,
+                strict,
+                false,
+                false,
+                c_len,
+                d,
+                v,
+                1.0,
+                &dl_ro,
+                &self.embed.data,
+                0.0,
+                &mut dy_view,
+            )?;
             start += c_len;
         }
         drop(logits_buf);
@@ -4169,13 +6851,36 @@ impl LoopedTransformer {
         let mut dh = env.alloc_f32(n * d)?;
         {
             let dw = self.final_norm.grad.as_mut().unwrap_or(&mut dummy_dw);
-            bank.rmsnorm_bwd(env, &dy_final, &h, &self.final_norm.data, &inv_rf, &mut dh, dw, n, d)?;
+            bank.rmsnorm_bwd(
+                env,
+                &dy_final,
+                &h,
+                &self.final_norm.data,
+                &inv_rf,
+                &mut dh,
+                dw,
+                n,
+                d,
+            )?;
         }
         drop(dy_final);
 
         for (layer, x_in) in self.coda.iter_mut().rev().zip(coda_inputs.iter().rev()) {
-            let (_y, cache) = layer.forward(env, bank, &self.cfg, x_in, None, None, b, t, 1.0, 0, true)?;
-            dh = layer.backward(env, bank, &self.cfg, &dh, cache.as_ref().unwrap(), None, None, None, b, t, 1.0)?;
+            let (_y, cache) =
+                layer.forward(env, bank, &self.cfg, x_in, None, None, b, t, 1.0, 0, true)?;
+            dh = layer.backward(
+                env,
+                bank,
+                &self.cfg,
+                &dh,
+                cache.as_ref().unwrap(),
+                None,
+                None,
+                None,
+                b,
+                t,
+                1.0,
+            )?;
         }
         drop(coda_inputs);
 
@@ -4198,15 +6903,49 @@ impl LoopedTransformer {
             let (dh_prev_wg, mut dh_block) = if let Some(wg) = &mut self.write_gate {
                 let mut h_norm = env.alloc_uninit_f32(n * d)?;
                 let mut inv_r = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, h_block_out, &wg.norm_w.data, &mut h_norm, &mut inv_r, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    h_block_out,
+                    &wg.norm_w.data,
+                    &mut h_norm,
+                    &mut inv_r,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
                 let mut z = env.alloc_uninit_f32(n)?;
-                TransformerLayer::gemm(env, strict, false, false, n, 1, d, 1.0, &h_norm, &wg.proj_w.data, 0.0, &mut z)?;
+                TransformerLayer::gemm(
+                    env,
+                    strict,
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    &h_norm,
+                    &wg.proj_w.data,
+                    0.0,
+                    &mut z,
+                )?;
                 bank.add_scalar_bias(env, &mut z, &wg.proj_b.data, n)?;
 
                 let mut dx0 = env.alloc_uninit_f32(n * d)?;
                 let mut dh1 = env.alloc_uninit_f32(n * d)?;
                 let mut dz = env.alloc_uninit_f32(n)?;
-                bank.write_gate_bwd(env, &dh, h_prev_k, h_block_out, &z, &mut dx0, &mut dh1, &mut dz, n, d, 1)?;
+                bank.write_gate_bwd(
+                    env,
+                    &dh,
+                    h_prev_k,
+                    h_block_out,
+                    &z,
+                    &mut dx0,
+                    &mut dh1,
+                    &mut dz,
+                    n,
+                    d,
+                    1,
+                )?;
                 if wg.proj_b.is_trainable()
                     && let Some(ref mut db) = wg.proj_b.grad
                 {
@@ -4215,14 +6954,39 @@ impl LoopedTransformer {
                 if wg.proj_w.is_trainable()
                     && let Some(ref mut dw) = wg.proj_w.grad
                 {
-                    TransformerLayer::gemm(env, strict, true, false, d, 1, n, 1.0, &h_norm, &dz, 1.0, dw)?;
+                    TransformerLayer::gemm(
+                        env, strict, true, false, d, 1, n, 1.0, &h_norm, &dz, 1.0, dw,
+                    )?;
                 }
                 let mut dh_norm = env.alloc_uninit_f32(n * d)?;
-                TransformerLayer::gemm(env, strict, false, true, n, d, 1, 1.0, &dz, &wg.proj_w.data, 0.0, &mut dh_norm)?;
+                TransformerLayer::gemm(
+                    env,
+                    strict,
+                    false,
+                    true,
+                    n,
+                    d,
+                    1,
+                    1.0,
+                    &dz,
+                    &wg.proj_w.data,
+                    0.0,
+                    &mut dh_norm,
+                )?;
                 let mut dh_from_norm = env.alloc_uninit_f32(n * d)?;
                 {
                     let dw_nw = wg.norm_w.grad.as_mut().unwrap_or(&mut dummy_dw);
-                    bank.rmsnorm_bwd(env, &dh_norm, h_block_out, &wg.norm_w.data, &inv_r, &mut dh_from_norm, dw_nw, n, d)?;
+                    bank.rmsnorm_bwd(
+                        env,
+                        &dh_norm,
+                        h_block_out,
+                        &wg.norm_w.data,
+                        &inv_r,
+                        &mut dh_from_norm,
+                        dw_nw,
+                        n,
+                        d,
+                    )?;
                 }
                 let mut dh_tot = env.alloc_uninit_f32(n * d)?;
                 bank.axpby(env, &dh1, &dh_from_norm, &mut dh_tot, 1.0, 1.0, n * d)?;
@@ -4239,19 +7003,49 @@ impl LoopedTransformer {
                     if self.cfg.loop_mode == LoopMode::MessageOnly {
                         let mut tmp_ma = env.alloc_uninit_f32(n * d)?;
                         let mut inv_a = env.alloc_uninit_f32(n)?;
-                        bank.rmsnorm_fwd(env, h_b2, &na.data, &mut tmp_ma, &mut inv_a, n, d, self.cfg.rms_eps)?;
+                        bank.rmsnorm_fwd(
+                            env,
+                            h_b2,
+                            &na.data,
+                            &mut tmp_ma,
+                            &mut inv_a,
+                            n,
+                            d,
+                            self.cfg.rms_eps,
+                        )?;
                         let mut dhb2 = env.alloc_uninit_f32(n * d)?;
                         let dw_a = na.grad.as_mut().unwrap_or(&mut dummy_dw);
-                        bank.rmsnorm_bwd(env, &dma_next, h_b2, &na.data, &inv_a, &mut dhb2, dw_a, n, d)?;
+                        bank.rmsnorm_bwd(
+                            env, &dma_next, h_b2, &na.data, &inv_a, &mut dhb2, dw_a, n, d,
+                        )?;
                         dh_b2_from_msg = Some(dhb2);
                     }
 
                     let mut tmp_mb = env.alloc_uninit_f32(n * d)?;
                     let mut inv_b = env.alloc_uninit_f32(n)?;
-                    bank.rmsnorm_fwd(env, h_block_out, &nb.data, &mut tmp_mb, &mut inv_b, n, d, self.cfg.rms_eps)?;
+                    bank.rmsnorm_fwd(
+                        env,
+                        h_block_out,
+                        &nb.data,
+                        &mut tmp_mb,
+                        &mut inv_b,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                     let mut dhb3 = env.alloc_uninit_f32(n * d)?;
                     let dw_b = nb.grad.as_mut().unwrap_or(&mut dummy_dw);
-                    bank.rmsnorm_bwd(env, &dmb_next, h_block_out, &nb.data, &inv_b, &mut dhb3, dw_b, n, d)?;
+                    bank.rmsnorm_bwd(
+                        env,
+                        &dmb_next,
+                        h_block_out,
+                        &nb.data,
+                        &inv_b,
+                        &mut dhb3,
+                        dw_b,
+                        n,
+                        d,
+                    )?;
                     let mut merged = env.alloc_uninit_f32(n * d)?;
                     bank.axpby(env, &dh_block, &dhb3, &mut merged, 1.0, 1.0, n * d)?;
                     dh_block = merged;
@@ -4274,10 +7068,30 @@ impl LoopedTransformer {
                     None
                 };
                 let (_y, c) = self.loop_layers[li].forward(
-                    env, bank, &self.cfg, &layer_inputs[li], msg_k, Some(k), b, t, loop_res_scale, 0, true,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &layer_inputs[li],
+                    msg_k,
+                    Some(k),
+                    b,
+                    t,
+                    loop_res_scale,
+                    0,
+                    true,
                 )?;
                 dh_block = self.loop_layers[li].backward(
-                    env, bank, &self.cfg, &dh_block, c.as_ref().unwrap(), msg_k, dmsg_opt, Some(k), b, t, loop_res_scale,
+                    env,
+                    bank,
+                    &self.cfg,
+                    &dh_block,
+                    c.as_ref().unwrap(),
+                    msg_k,
+                    dmsg_opt,
+                    Some(k),
+                    b,
+                    t,
+                    loop_res_scale,
                 )?;
             }
 
@@ -4338,9 +7152,27 @@ impl LoopedTransformer {
                     }
                 }
             };
-            for (layer, x_in) in self.prelude.iter_mut().rev().zip(prelude_inputs.iter().rev()) {
-                let (_y, c) = layer.forward(env, bank, &self.cfg, x_in, None, None, b, t, 1.0, 0, true)?;
-                dh_pre = layer.backward(env, bank, &self.cfg, &dh_pre, c.as_ref().unwrap(), None, None, None, b, t, 1.0)?;
+            for (layer, x_in) in self
+                .prelude
+                .iter_mut()
+                .rev()
+                .zip(prelude_inputs.iter().rev())
+            {
+                let (_y, c) =
+                    layer.forward(env, bank, &self.cfg, x_in, None, None, b, t, 1.0, 0, true)?;
+                dh_pre = layer.backward(
+                    env,
+                    bank,
+                    &self.cfg,
+                    &dh_pre,
+                    c.as_ref().unwrap(),
+                    None,
+                    None,
+                    None,
+                    b,
+                    t,
+                    1.0,
+                )?;
             }
             if self.embed.is_trainable()
                 && let Some(ref mut dembed) = self.embed.grad
@@ -4387,7 +7219,18 @@ impl LoopedTransformer {
             let mut last_d = env.alloc_bf16_uninit(b * d)?;
             bank.slice_last_token_bf16(env, &y_final, &mut last_d, b, t, d)?;
             let mut logits_d = env.alloc_uninit_f32(b * v)?;
-            env.gemm_bf16_to_f32(false, true, b, v, d, 1.0, &last_d, self.embed.bf16_ref()?, 0.0, &mut logits_d)?;
+            env.gemm_bf16_to_f32(
+                false,
+                true,
+                b,
+                v,
+                d,
+                1.0,
+                &last_d,
+                self.embed.bf16_ref()?,
+                0.0,
+                &mut logits_d,
+            )?;
             return Ok(env.stream.clone_dtoh(&logits_d)?);
         }
 
@@ -4399,7 +7242,8 @@ impl LoopedTransformer {
         let mut h = env.alloc_f32(n * d)?;
         bank.embedding_fwd(env, &self.embed.data, &tok_d, &mut h, n, d, v)?;
         for layer in &self.prelude {
-            let (nh, _) = layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
+            let (nh, _) =
+                layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
             h = nh;
         }
         let mut h_prelude = env.alloc_f32(n * d)?;
@@ -4410,7 +7254,16 @@ impl LoopedTransformer {
             && let Some(na) = &self.msg_norm_a
         {
             let mut ia = env.alloc_uninit_f32(n)?;
-            bank.rmsnorm_fwd(env, &h_prelude, &na.data, &mut ma_curr, &mut ia, n, d, self.cfg.rms_eps)?;
+            bank.rmsnorm_fwd(
+                env,
+                &h_prelude,
+                &na.data,
+                &mut ma_curr,
+                &mut ia,
+                n,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
         let b2_idx = self.b2_idx();
 
@@ -4420,10 +7273,26 @@ impl LoopedTransformer {
                 LoopMode::MessageOnly => env.stream.memcpy_dtod(&h_prelude, &mut cur)?,
                 LoopMode::ChainOnly | LoopMode::Both => env.stream.memcpy_dtod(&h, &mut cur)?,
             }
-            let msg = if k > 0 && self.cfg.loop_mode != LoopMode::ChainOnly { Some((&ma_curr, &mb_curr)) } else { None };
+            let msg = if k > 0 && self.cfg.loop_mode != LoopMode::ChainOnly {
+                Some((&ma_curr, &mb_curr))
+            } else {
+                None
+            };
             let mut h_b2 = env.alloc_uninit_f32(n * d)?;
             for (li, layer) in self.loop_layers.iter().enumerate() {
-                let (nc, _) = layer.forward(env, bank, &self.cfg, &cur, msg, Some(k), b, t, loop_res_scale, 0, false)?;
+                let (nc, _) = layer.forward(
+                    env,
+                    bank,
+                    &self.cfg,
+                    &cur,
+                    msg,
+                    Some(k),
+                    b,
+                    t,
+                    loop_res_scale,
+                    0,
+                    false,
+                )?;
                 cur = nc;
                 if li == b2_idx {
                     env.stream.memcpy_dtod(&cur, &mut h_b2)?;
@@ -4434,17 +7303,57 @@ impl LoopedTransformer {
             {
                 if self.cfg.loop_mode == LoopMode::MessageOnly {
                     let mut ia = env.alloc_uninit_f32(n)?;
-                    bank.rmsnorm_fwd(env, &h_b2, &na.data, &mut ma_curr, &mut ia, n, d, self.cfg.rms_eps)?;
+                    bank.rmsnorm_fwd(
+                        env,
+                        &h_b2,
+                        &na.data,
+                        &mut ma_curr,
+                        &mut ia,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                 }
                 let mut ib = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, &cur, &nb.data, &mut mb_curr, &mut ib, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    &cur,
+                    &nb.data,
+                    &mut mb_curr,
+                    &mut ib,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
             if let Some(wg) = &self.write_gate {
                 let mut h_norm = env.alloc_uninit_f32(n * d)?;
                 let mut inv_r = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, &cur, &wg.norm_w.data, &mut h_norm, &mut inv_r, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    &cur,
+                    &wg.norm_w.data,
+                    &mut h_norm,
+                    &mut inv_r,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
                 let mut z = env.alloc_uninit_f32(n)?;
-                TransformerLayer::gemm(env, strict, false, false, n, 1, d, 1.0, &h_norm, &wg.proj_w.data, 0.0, &mut z)?;
+                TransformerLayer::gemm(
+                    env,
+                    strict,
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    &h_norm,
+                    &wg.proj_w.data,
+                    0.0,
+                    &mut z,
+                )?;
                 bank.add_scalar_bias(env, &mut z, &wg.proj_b.data, n)?;
                 let mut h_next = env.alloc_uninit_f32(n * d)?;
                 bank.write_gate_fwd(env, &h, &cur, &z, &mut h_next, n, d, 1)?;
@@ -4454,18 +7363,41 @@ impl LoopedTransformer {
             }
         }
         for layer in &self.coda {
-            let (nh, _) = layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
+            let (nh, _) =
+                layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
             h = nh;
         }
         let mut y_final = env.alloc_f32(n * d)?;
         let mut inv_rf = env.alloc_f32(n)?;
-        bank.rmsnorm_fwd(env, &h, &self.final_norm.data, &mut y_final, &mut inv_rf, n, d, self.cfg.rms_eps)?;
+        bank.rmsnorm_fwd(
+            env,
+            &h,
+            &self.final_norm.data,
+            &mut y_final,
+            &mut inv_rf,
+            n,
+            d,
+            self.cfg.rms_eps,
+        )?;
 
         // Gather ONLY the last position of each batch element on GPU via slice_last_token_f32 (zero [B,T,D] D2H!)
         let mut last_d = env.alloc_uninit_f32(b * d)?;
         bank.slice_last_token_f32(env, &y_final, &mut last_d, b, t, d)?;
         let mut logits_d = env.alloc_f32(b * v)?;
-        TransformerLayer::gemm(env, strict, false, true, b, v, d, 1.0, &last_d, &self.embed.data, 0.0, &mut logits_d)?;
+        TransformerLayer::gemm(
+            env,
+            strict,
+            false,
+            true,
+            b,
+            v,
+            d,
+            1.0,
+            &last_d,
+            &self.embed.data,
+            0.0,
+            &mut logits_d,
+        )?;
         Ok(env.stream.clone_dtoh(&logits_d)?)
     }
 
@@ -4485,8 +7417,24 @@ impl LoopedTransformer {
         if self.cfg.use_bf16 {
             let (y_final, _) = self.forward_hidden_bf16(env, bank, tokens, b, t, k_passes, 0)?;
             let mut logits_d = env.alloc_uninit_f32(n * v)?;
-            env.gemm_bf16_to_f32(false, true, n, v, d, 1.0, &y_final, self.embed.bf16_ref()?, 0.0, &mut logits_d)?;
-            let y_h: Vec<f32> = env.stream.clone_dtoh(&y_final)?.into_iter().map(|x| x.to_f32()).collect();
+            env.gemm_bf16_to_f32(
+                false,
+                true,
+                n,
+                v,
+                d,
+                1.0,
+                &y_final,
+                self.embed.bf16_ref()?,
+                0.0,
+                &mut logits_d,
+            )?;
+            let y_h: Vec<f32> = env
+                .stream
+                .clone_dtoh(&y_final)?
+                .into_iter()
+                .map(|x| x.to_f32())
+                .collect();
             let l_h: Vec<f32> = env.stream.clone_dtoh(&logits_d)?;
             return Ok((y_h, l_h));
         }
@@ -4499,7 +7447,8 @@ impl LoopedTransformer {
         bank.embedding_fwd(env, &self.embed.data, &tok_d, &mut h, n, d, v)?;
 
         for layer in &self.prelude {
-            let (nh, _) = layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
+            let (nh, _) =
+                layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
             h = nh;
         }
         let mut h_prelude = env.alloc_f32(n * d)?;
@@ -4511,7 +7460,16 @@ impl LoopedTransformer {
             && let Some(na) = &self.msg_norm_a
         {
             let mut ia = env.alloc_uninit_f32(n)?;
-            bank.rmsnorm_fwd(env, &h_prelude, &na.data, &mut ma_curr, &mut ia, n, d, self.cfg.rms_eps)?;
+            bank.rmsnorm_fwd(
+                env,
+                &h_prelude,
+                &na.data,
+                &mut ma_curr,
+                &mut ia,
+                n,
+                d,
+                self.cfg.rms_eps,
+            )?;
         }
         let b2_idx = self.b2_idx();
 
@@ -4528,7 +7486,19 @@ impl LoopedTransformer {
             };
             let mut h_b2 = env.alloc_uninit_f32(n * d)?;
             for (li, layer) in self.loop_layers.iter().enumerate() {
-                let (nc, _) = layer.forward(env, bank, &self.cfg, &cur, msg, Some(k), b, t, loop_res_scale, 0, false)?;
+                let (nc, _) = layer.forward(
+                    env,
+                    bank,
+                    &self.cfg,
+                    &cur,
+                    msg,
+                    Some(k),
+                    b,
+                    t,
+                    loop_res_scale,
+                    0,
+                    false,
+                )?;
                 cur = nc;
                 if li == b2_idx {
                     env.stream.memcpy_dtod(&cur, &mut h_b2)?;
@@ -4539,17 +7509,57 @@ impl LoopedTransformer {
             {
                 if self.cfg.loop_mode == LoopMode::MessageOnly {
                     let mut ia = env.alloc_uninit_f32(n)?;
-                    bank.rmsnorm_fwd(env, &h_b2, &na.data, &mut ma_curr, &mut ia, n, d, self.cfg.rms_eps)?;
+                    bank.rmsnorm_fwd(
+                        env,
+                        &h_b2,
+                        &na.data,
+                        &mut ma_curr,
+                        &mut ia,
+                        n,
+                        d,
+                        self.cfg.rms_eps,
+                    )?;
                 }
                 let mut ib = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, &cur, &nb.data, &mut mb_curr, &mut ib, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    &cur,
+                    &nb.data,
+                    &mut mb_curr,
+                    &mut ib,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
             }
             if let Some(wg) = &self.write_gate {
                 let mut h_norm = env.alloc_uninit_f32(n * d)?;
                 let mut inv_r = env.alloc_uninit_f32(n)?;
-                bank.rmsnorm_fwd(env, &cur, &wg.norm_w.data, &mut h_norm, &mut inv_r, n, d, self.cfg.rms_eps)?;
+                bank.rmsnorm_fwd(
+                    env,
+                    &cur,
+                    &wg.norm_w.data,
+                    &mut h_norm,
+                    &mut inv_r,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
                 let mut z = env.alloc_uninit_f32(n)?;
-                TransformerLayer::gemm(env, strict, false, false, n, 1, d, 1.0, &h_norm, &wg.proj_w.data, 0.0, &mut z)?;
+                TransformerLayer::gemm(
+                    env,
+                    strict,
+                    false,
+                    false,
+                    n,
+                    1,
+                    d,
+                    1.0,
+                    &h_norm,
+                    &wg.proj_w.data,
+                    0.0,
+                    &mut z,
+                )?;
                 bank.add_scalar_bias(env, &mut z, &wg.proj_b.data, n)?;
                 let mut h_next = env.alloc_uninit_f32(n * d)?;
                 bank.write_gate_fwd(env, &h, &cur, &z, &mut h_next, n, d, 1)?;
@@ -4559,15 +7569,41 @@ impl LoopedTransformer {
             }
         }
         for layer in &self.coda {
-            let (nh, _) = layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
+            let (nh, _) =
+                layer.forward(env, bank, &self.cfg, &h, None, None, b, t, 1.0, 0, false)?;
             h = nh;
         }
         let mut y_final = env.alloc_f32(n * d)?;
         let mut inv_rf = env.alloc_f32(n)?;
-        bank.rmsnorm_fwd(env, &h, &self.final_norm.data, &mut y_final, &mut inv_rf, n, d, self.cfg.rms_eps)?;
+        bank.rmsnorm_fwd(
+            env,
+            &h,
+            &self.final_norm.data,
+            &mut y_final,
+            &mut inv_rf,
+            n,
+            d,
+            self.cfg.rms_eps,
+        )?;
         let mut logits_d = env.alloc_f32(n * v)?;
-        TransformerLayer::gemm(env, strict, false, true, n, v, d, 1.0, &y_final, &self.embed.data, 0.0, &mut logits_d)?;
-        Ok((env.stream.clone_dtoh(&y_final)?, env.stream.clone_dtoh(&logits_d)?))
+        TransformerLayer::gemm(
+            env,
+            strict,
+            false,
+            true,
+            n,
+            v,
+            d,
+            1.0,
+            &y_final,
+            &self.embed.data,
+            0.0,
+            &mut logits_d,
+        )?;
+        Ok((
+            env.stream.clone_dtoh(&y_final)?,
+            env.stream.clone_dtoh(&logits_d)?,
+        ))
     }
 
     /// Estimate theoretical FLOPs per token (fwd + bwd) for honest MFU calculation.
@@ -4636,7 +7672,9 @@ mod tests {
 
         model.zero_grads(&env).unwrap();
         let _m = model
-            .forward_backward_lm(&env, &bank, &tokens, &targets, b, t, k_passes, k_passes, 1.0, 0)
+            .forward_backward_lm(
+                &env, &bank, &tokens, &targets, b, t, k_passes, k_passes, 1.0, 0,
+            )
             .unwrap();
         env.sync().unwrap();
 
@@ -4661,14 +7699,25 @@ mod tests {
 
         for (pidx, pname) in probe_names.iter().enumerate() {
             let (orig_vec, dir_vec, ana_dot, eps) = {
-                let p = model.all_params().into_iter().find(|p| &p.name == pname).unwrap();
+                let p = model
+                    .all_params()
+                    .into_iter()
+                    .find(|p| &p.name == pname)
+                    .unwrap();
                 let d_h = env.stream.clone_dtoh(&p.data).unwrap();
                 let g_h = env.stream.clone_dtoh(p.grad.as_ref().unwrap()).unwrap();
-                let g_norm = g_h.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>().sqrt().max(1e-12);
+                let g_norm = g_h
+                    .iter()
+                    .map(|&x| (x as f64) * (x as f64))
+                    .sum::<f64>()
+                    .sqrt()
+                    .max(1e-12);
                 let mut s = (pidx as u64 + 1).wrapping_mul(0x9E3779B97F4A7C15);
                 let mut r_vec: Vec<f64> = (0..d_h.len())
                     .map(|_| {
-                        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                        s = s
+                            .wrapping_mul(6364136223846793005)
+                            .wrapping_add(1442695040888963407);
                         let v = ((s >> 11) as f64) / ((1u64 << 53) as f64);
                         v * 2.0 - 1.0
                     })
@@ -4682,31 +7731,65 @@ mod tests {
                     .zip(r_vec.iter())
                     .map(|(&g, &r)| (0.7 * (g as f64 / g_norm) + 0.3 * r) as f32)
                     .collect();
-                let norm = u.iter().map(|&x| (x as f64) * (x as f64)).sum::<f64>().sqrt();
+                let norm = u
+                    .iter()
+                    .map(|&x| (x as f64) * (x as f64))
+                    .sum::<f64>()
+                    .sqrt();
                 for x in &mut u {
                     *x = (*x as f64 / norm) as f32;
                 }
-                let dot: f64 = g_h.iter().zip(u.iter()).map(|(&g, &ui)| g as f64 * ui as f64).sum();
+                let dot: f64 = g_h
+                    .iter()
+                    .zip(u.iter())
+                    .map(|(&g, &ui)| g as f64 * ui as f64)
+                    .sum();
                 let eps = (5e-4 / dot.abs().max(1e-6)).clamp(1e-3, 5e-2) as f32;
                 (d_h, u, dot, eps)
             };
 
             {
-                let p = model.all_params_mut().into_iter().find(|p| &p.name == pname).unwrap();
-                let plus: Vec<f32> = orig_vec.iter().zip(dir_vec.iter()).map(|(&w, &u)| w + eps * u).collect();
+                let p = model
+                    .all_params_mut()
+                    .into_iter()
+                    .find(|p| &p.name == pname)
+                    .unwrap();
+                let plus: Vec<f32> = orig_vec
+                    .iter()
+                    .zip(dir_vec.iter())
+                    .map(|(&w, &u)| w + eps * u)
+                    .collect();
                 env.stream.memcpy_htod(&plus, &mut p.data).unwrap();
             }
-            let lp = model.forward_eval_lm(&env, &bank, &tokens, &targets, b, t, k_passes, 0).unwrap().loss;
+            let lp = model
+                .forward_eval_lm(&env, &bank, &tokens, &targets, b, t, k_passes, 0)
+                .unwrap()
+                .loss;
 
             {
-                let p = model.all_params_mut().into_iter().find(|p| &p.name == pname).unwrap();
-                let minus: Vec<f32> = orig_vec.iter().zip(dir_vec.iter()).map(|(&w, &u)| w - eps * u).collect();
+                let p = model
+                    .all_params_mut()
+                    .into_iter()
+                    .find(|p| &p.name == pname)
+                    .unwrap();
+                let minus: Vec<f32> = orig_vec
+                    .iter()
+                    .zip(dir_vec.iter())
+                    .map(|(&w, &u)| w - eps * u)
+                    .collect();
                 env.stream.memcpy_htod(&minus, &mut p.data).unwrap();
             }
-            let lm = model.forward_eval_lm(&env, &bank, &tokens, &targets, b, t, k_passes, 0).unwrap().loss;
+            let lm = model
+                .forward_eval_lm(&env, &bank, &tokens, &targets, b, t, k_passes, 0)
+                .unwrap()
+                .loss;
 
             {
-                let p = model.all_params_mut().into_iter().find(|p| &p.name == pname).unwrap();
+                let p = model
+                    .all_params_mut()
+                    .into_iter()
+                    .find(|p| &p.name == pname)
+                    .unwrap();
                 env.stream.memcpy_htod(&orig_vec, &mut p.data).unwrap();
             }
 

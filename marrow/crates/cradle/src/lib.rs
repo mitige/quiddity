@@ -20,8 +20,8 @@ pub mod wasm_sandbox;
 
 pub use escape_tests::{CradleTestReport, EscapeTestResult, run_all_24_escape_tests};
 pub use landlock_sandbox::{
-    LandlockConfig, LandlockReport, LandlockSandboxError, apply_landlock, probe_kernel_landlock_abi,
-    set_no_new_privs,
+    LandlockConfig, LandlockReport, LandlockSandboxError, apply_landlock,
+    probe_kernel_landlock_abi, set_no_new_privs,
 };
 pub use ledger::{
     BaselineAttestation, BaselineFileDigest, DeltaEntry, DeltaLedger, LedgerError,

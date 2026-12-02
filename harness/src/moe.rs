@@ -171,14 +171,8 @@ impl ExpertCatalog {
 
     pub fn model_id_for(&self, expert: ActiveExpert) -> Option<&str> {
         match expert {
-            ActiveExpert::Qwen38_4B => self
-                .model_4b_id
-                .as_deref()
-                .or(self.model_9b_id.as_deref()),
-            ActiveExpert::Qwen38_9B => self
-                .model_9b_id
-                .as_deref()
-                .or(self.model_4b_id.as_deref()),
+            ActiveExpert::Qwen38_4B => self.model_4b_id.as_deref().or(self.model_9b_id.as_deref()),
+            ActiveExpert::Qwen38_9B => self.model_9b_id.as_deref().or(self.model_4b_id.as_deref()),
             ActiveExpert::HaecS2 => None,
         }
     }
@@ -402,7 +396,14 @@ pub fn route_moe(
             primary: ActiveExpert::HaecS2,
             weights: [
                 ("haec", 0.86),
-                ("oracle", if rag_enabled || verify_enabled { 0.14 } else { 0.0 }),
+                (
+                    "oracle",
+                    if rag_enabled || verify_enabled {
+                        0.14
+                    } else {
+                        0.0
+                    },
+                ),
                 ("4b", 0.0),
                 ("9b", 0.0),
             ],
@@ -417,7 +418,12 @@ pub fn route_moe(
         };
     }
 
-    let weights = softmax4([("9b", z_9b), ("4b", z_4b), ("haec", z_haec), ("oracle", z_oracle)]);
+    let weights = softmax4([
+        ("9b", z_9b),
+        ("4b", z_4b),
+        ("haec", z_haec),
+        ("oracle", z_oracle),
+    ]);
 
     let primary = match policy {
         ExpertPolicy::Fast4B => {
@@ -523,7 +529,9 @@ pub fn build_moe_system_prompt(
             s.push_str("Active specialist: Deep Systems, Rust & Analytical Reasoning Expert (Qwen3.8-9B).\n");
         }
         ActiveExpert::Qwen38_4B => {
-            s.push_str("Active specialist: Fast Reasoning, Language & Synthesis Expert (Qwen3.8-4B).\n");
+            s.push_str(
+                "Active specialist: Fast Reasoning, Language & Synthesis Expert (Qwen3.8-4B).\n",
+            );
         }
         ActiveExpert::HaecS2 => {}
     }
@@ -536,7 +544,11 @@ pub fn build_moe_system_prompt(
     if verify_enabled {
         s.push_str("4. Rust Verification Protocol (KS-8 + Pulley Wasm): Whenever writing Rust code, put the complete, self-contained Rust code inside `<code>...</code>` tags. Write clean, warning-free, ZERO `unsafe` Rust with no hardcoded lookup shortcuts. Prefer `#![no_std]`-compatible pure Rust (using `core::...`, no `println!`/`std::io`, no external crates) unless `std`/`alloc` collections are genuinely required so it compiles cleanly to zero-import `wasm32-unknown-unknown` and passes the `cradle` Pulley verifier.\n");
         if !haec_std_modules.is_empty() {
-            let preview: Vec<&str> = haec_std_modules.iter().take(12).map(String::as_str).collect();
+            let preview: Vec<&str> = haec_std_modules
+                .iter()
+                .take(12)
+                .map(String::as_str)
+                .collect();
             s.push_str(&format!(
                 "   Available verified `haec_std` crate modules (optional via `haec_std::<mod>`): {}.\n",
                 preview.join(", ")
@@ -673,8 +685,9 @@ impl LlmExpertPool {
             .arg(port.to_string())
             .env(
                 "VK_ICD_FILENAMES",
-                std::env::var("VK_ICD_FILENAMES")
-                    .unwrap_or_else(|_| "/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json".to_string()),
+                std::env::var("VK_ICD_FILENAMES").unwrap_or_else(|_| {
+                    "/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json".to_string()
+                }),
             )
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -710,7 +723,9 @@ impl LlmExpertPool {
             thread::sleep(Duration::from_millis(120));
         }
         if !ready {
-            return Err(anyhow!("timed out waiting for local llama-server on 127.0.0.1:{port}"));
+            return Err(anyhow!(
+                "timed out waiting for local llama-server on 127.0.0.1:{port}"
+            ));
         }
 
         pool.discover_models_from_server()?;
@@ -748,7 +763,10 @@ impl LlmExpertPool {
             {
                 self.catalog.model_4b_id = Some(id.clone());
                 self.catalog.has_4b = true;
-            } else if (low.contains("9b") || low.contains("8b") || low.contains("7b") || low.contains("coder"))
+            } else if (low.contains("9b")
+                || low.contains("8b")
+                || low.contains("7b")
+                || low.contains("coder"))
                 && self.catalog.model_9b_id.is_none()
             {
                 self.catalog.model_9b_id = Some(id.clone());
@@ -757,7 +775,8 @@ impl LlmExpertPool {
         }
 
         // Fallback if model filenames didn't contain size hints.
-        if !self.catalog.has_4b && !self.catalog.has_9b
+        if !self.catalog.has_4b
+            && !self.catalog.has_9b
             && let Some(first) = ids.first()
         {
             self.catalog.model_4b_id = Some(first.clone());
@@ -828,10 +847,12 @@ impl LlmExpertPool {
         cancel: &AtomicBool,
         mut on_chunk: impl FnMut(StreamChunk),
     ) -> Result<LlmTurnOutcome> {
-        let model_id = self
-            .catalog
-            .model_id_for(expert)
-            .ok_or_else(|| anyhow!("expert {:?} is not available in local model catalog", expert))?;
+        let model_id = self.catalog.model_id_for(expert).ok_or_else(|| {
+            anyhow!(
+                "expert {:?} is not available in local model catalog",
+                expert
+            )
+        })?;
 
         let msg_json: Vec<Value> = messages
             .iter()
@@ -865,8 +886,10 @@ impl LlmExpertPool {
         }
 
         let body_bytes = serde_json::to_vec(&payload)?;
-        let mut stream = TcpStream::connect((self.host.as_str(), self.port))
-            .with_context(|| format!("connecting to llama-server on {}:{}", self.host, self.port))?;
+        let mut stream =
+            TcpStream::connect((self.host.as_str(), self.port)).with_context(|| {
+                format!("connecting to llama-server on {}:{}", self.host, self.port)
+            })?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
         // Short read timeout so cancel button is responsive even while llama-server swaps/prefills!
         stream.set_read_timeout(Some(Duration::from_millis(250)))?;
@@ -948,7 +971,10 @@ impl LlmExpertPool {
             let Ok(val) = serde_json::from_str::<Value>(data) else {
                 return false;
             };
-            let Some(choice) = val.get("choices").and_then(Value::as_array).and_then(|a| a.first())
+            let Some(choice) = val
+                .get("choices")
+                .and_then(Value::as_array)
+                .and_then(|a| a.first())
             else {
                 return false;
             };
@@ -997,8 +1023,7 @@ impl LlmExpertPool {
             }
 
             let elapsed_s = t0.elapsed().as_secs_f32().max(0.001);
-            let gen_s = first_token_at
-                .map_or(elapsed_s, |ft| ft.elapsed().as_secs_f32().max(0.02));
+            let gen_s = first_token_at.map_or(elapsed_s, |ft| ft.elapsed().as_secs_f32().max(0.02));
             let tok_per_s = tokens_out as f32 / gen_s;
             let live_think = if reasoning_open {
                 thinking_s + think_start.map_or(0.0, |ts| ts.elapsed().as_secs_f32())
@@ -1023,15 +1048,16 @@ impl LlmExpertPool {
                     cancelled = true;
                     break;
                 }
-                let size_line = match read_line_cancellable(&mut reader, cancel, Duration::from_secs(30)) {
-                    Ok(l) if !l.is_empty() => l,
-                    Ok(_) => break,
-                    Err(_) if cancel.load(Ordering::SeqCst) => {
-                        cancelled = true;
-                        break;
-                    }
-                    Err(e) => return Err(e),
-                };
+                let size_line =
+                    match read_line_cancellable(&mut reader, cancel, Duration::from_secs(30)) {
+                        Ok(l) if !l.is_empty() => l,
+                        Ok(_) => break,
+                        Err(_) if cancel.load(Ordering::SeqCst) => {
+                            cancelled = true;
+                            break;
+                        }
+                        Err(e) => return Err(e),
+                    };
                 let hex_part = size_line.trim().split(';').next().unwrap_or("").trim();
                 if hex_part.is_empty() {
                     continue;
@@ -1064,7 +1090,8 @@ impl LlmExpertPool {
                     cancelled = true;
                     break;
                 }
-                let line = match read_line_cancellable(&mut reader, cancel, Duration::from_secs(30)) {
+                let line = match read_line_cancellable(&mut reader, cancel, Duration::from_secs(30))
+                {
                     Ok(l) if !l.is_empty() => l,
                     Ok(_) => break,
                     Err(_) if cancel.load(Ordering::SeqCst) => {

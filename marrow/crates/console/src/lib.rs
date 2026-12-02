@@ -49,7 +49,9 @@ pub enum ConsoleError {
     #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 
-    #[error("invalid offscreen scene dimensions {width}x{height} (max {MAX_SCENE_DIM}x{MAX_SCENE_DIM}) or mismatched RGB length {actual_len} (expected {expected_len})")]
+    #[error(
+        "invalid offscreen scene dimensions {width}x{height} (max {MAX_SCENE_DIM}x{MAX_SCENE_DIM}) or mismatched RGB length {actual_len} (expected {expected_len})"
+    )]
     InvalidScene {
         width: usize,
         height: usize,
@@ -495,10 +497,7 @@ impl ConsoleRenderer {
         &self,
         scene: &OffscreenScene,
     ) -> Result<RenderedFrame, ConsoleError> {
-        let expected_len = scene
-            .width
-            .saturating_mul(scene.height)
-            .saturating_mul(3);
+        let expected_len = scene.width.saturating_mul(scene.height).saturating_mul(3);
         if scene.width == 0
             || scene.height == 0
             || scene.width > MAX_SCENE_DIM

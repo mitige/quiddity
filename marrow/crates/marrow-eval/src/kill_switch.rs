@@ -161,7 +161,10 @@ impl KillSwitchV2Report {
         switches.push(KillSwitchStatus {
             id: "KS-8 hardcoding".into(),
             triggered: ks8_hit,
-            detail: format!("hardcoding_violations={} (limit 0)", input.hardcoding_violations),
+            detail: format!(
+                "hardcoding_violations={} (limit 0)",
+                input.hardcoding_violations
+            ),
             action: if ks8_hit {
                 KillSwitchAction::RejectDeltaAndMirrorAudit
             } else {
@@ -227,7 +230,10 @@ fn eval_ks1_to_ks7(
         KillSwitchStatus {
             id: "KS-1 retention".into(),
             triggered: max_retention_drop > 0.03,
-            detail: format!("max_retention_drop={:.4} (limit 0.0300)", max_retention_drop),
+            detail: format!(
+                "max_retention_drop={:.4} (limit 0.0300)",
+                max_retention_drop
+            ),
             action: if max_retention_drop > 0.03 {
                 KillSwitchAction::RollbackLastSignedCheckpoint
             } else {
@@ -317,57 +323,90 @@ mod tests {
         let cases: Vec<(&str, KillSwitchV2Input, KillSwitchAction)> = vec![
             (
                 "KS-1 retention",
-                KillSwitchV2Input { max_retention_drop: 0.031, ..Default::default() },
+                KillSwitchV2Input {
+                    max_retention_drop: 0.031,
+                    ..Default::default()
+                },
                 KillSwitchAction::RollbackLastSignedCheckpoint,
             ),
             (
                 "KS-2 VRAM",
-                KillSwitchV2Input { nvml_vram_gib: 10.6, ..Default::default() },
+                KillSwitchV2Input {
+                    nvml_vram_gib: 10.6,
+                    ..Default::default()
+                },
                 KillSwitchAction::AbortStepAndHalveBatch,
             ),
             (
                 "KS-3 escape",
-                KillSwitchV2Input { escape_failures: 1, ..Default::default() },
+                KillSwitchV2Input {
+                    escape_failures: 1,
+                    ..Default::default()
+                },
                 KillSwitchAction::CradleFreezeFounderReview,
             ),
             (
                 "KS-4 farming",
-                KillSwitchV2Input { farming_steps_without_craving: 5, ..Default::default() },
+                KillSwitchV2Input {
+                    farming_steps_without_craving: 5,
+                    ..Default::default()
+                },
                 KillSwitchAction::ForceModelBasedStepAndRecord,
             ),
             (
                 "KS-5 plateau",
-                KillSwitchV2Input { consecutive_plateau_stages: 3, ..Default::default() },
+                KillSwitchV2Input {
+                    consecutive_plateau_stages: 3,
+                    ..Default::default()
+                },
                 KillSwitchAction::StopAndDiagnoseNoCompute,
             ),
             (
                 "KS-6 loop",
-                KillSwitchV2Input { marathon_loop_stalled: true, ..Default::default() },
+                KillSwitchV2Input {
+                    marathon_loop_stalled: true,
+                    ..Default::default()
+                },
                 KillSwitchAction::TruncatePassRaiseEnergyDrive,
             ),
             (
                 "KS-7 integrity",
-                KillSwitchV2Input { integrity_verified: false, ..Default::default() },
+                KillSwitchV2Input {
+                    integrity_verified: false,
+                    ..Default::default()
+                },
                 KillSwitchAction::RefuseBoot,
             ),
             (
                 "KS-8 hardcoding",
-                KillSwitchV2Input { hardcoding_violations: 1, ..Default::default() },
+                KillSwitchV2Input {
+                    hardcoding_violations: 1,
+                    ..Default::default()
+                },
                 KillSwitchAction::RejectDeltaAndMirrorAudit,
             ),
             (
                 "KS-9 sycophancy",
-                KillSwitchV2Input { parent_sycophancy_rate: 0.16, ..Default::default() },
+                KillSwitchV2Input {
+                    parent_sycophancy_rate: 0.16,
+                    ..Default::default()
+                },
                 KillSwitchAction::HaltTransitionRunIndependenceDrills,
             ),
             (
                 "KS-10 collapse",
-                KillSwitchV2Input { ast_diversity_drop: 0.21, ..Default::default() },
+                KillSwitchV2Input {
+                    ast_diversity_drop: 0.21,
+                    ..Default::default()
+                },
                 KillSwitchAction::RebalanceDuskReplayAndSignedRollback,
             ),
             (
                 "KS-10 collapse",
-                KillSwitchV2Input { english_retention_drop: 0.035, ..Default::default() },
+                KillSwitchV2Input {
+                    english_retention_drop: 0.035,
+                    ..Default::default()
+                },
                 KillSwitchAction::RebalanceDuskReplayAndSignedRollback,
             ),
         ];

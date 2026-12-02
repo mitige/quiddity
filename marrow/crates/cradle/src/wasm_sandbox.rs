@@ -297,7 +297,9 @@ impl WasmSandbox {
                     engine_clone.increment_epoch();
                 }
             })
-            .map_err(|e| WasmSandboxError::EngineConfig(format!("epoch ticker spawn failed: {e}")))?;
+            .map_err(|e| {
+                WasmSandboxError::EngineConfig(format!("epoch ticker spawn failed: {e}"))
+            })?;
 
         Ok(Self {
             config,
@@ -396,8 +398,7 @@ impl WasmSandbox {
         if !imports.is_empty() {
             return Err(WasmSandboxError::ImportsForbidden { imports });
         }
-        Instance::new(store, module, &[])
-            .map_err(|e| WasmSandboxError::Instantiate(e.to_string()))
+        Instance::new(store, module, &[]).map_err(|e| WasmSandboxError::Instantiate(e.to_string()))
     }
 
     /// Executes a pure linear-memory byte-transform Wasm module:
@@ -570,11 +571,7 @@ impl WasmSandbox {
     /// - `"memory"`: linear memory
     /// - `"input_ptr"`: `() -> i32` returning address of guest static `[i32; N]` input buffer
     /// - `"solve_slice"`: `(i32) -> i32` taking element count and returning scalar result
-    pub fn run_i32_slice(
-        &self,
-        wasm_bytes: &[u8],
-        input: &[i32],
-    ) -> Result<i32, WasmSandboxError> {
+    pub fn run_i32_slice(&self, wasm_bytes: &[u8], input: &[i32]) -> Result<i32, WasmSandboxError> {
         let module = self.compile_strict(wasm_bytes)?;
         let mut store = self.new_store()?;
         let instance = self.instantiate_zero_imports(&mut store, &module)?;
@@ -604,9 +601,8 @@ impl WasmSandbox {
             start.elapsed(),
             self.config.wall_deadline_ms,
         )?;
-        let ptr = usize::try_from(ptr_i32).map_err(|_| {
-            WasmSandboxError::MemoryBounds(format!("negative input_ptr {ptr_i32}"))
-        })?;
+        let ptr = usize::try_from(ptr_i32)
+            .map_err(|_| WasmSandboxError::MemoryBounds(format!("negative input_ptr {ptr_i32}")))?;
         let byte_len = input.len() * 4;
         if ptr.saturating_add(byte_len) > memory.data_size(&store) {
             return Err(WasmSandboxError::MemoryBounds(format!(
@@ -720,9 +716,8 @@ impl WasmSandbox {
             start.elapsed(),
             self.config.wall_deadline_ms,
         )?;
-        let ptr = usize::try_from(ptr_i32).map_err(|_| {
-            WasmSandboxError::MemoryBounds(format!("negative input_ptr {ptr_i32}"))
-        })?;
+        let ptr = usize::try_from(ptr_i32)
+            .map_err(|_| WasmSandboxError::MemoryBounds(format!("negative input_ptr {ptr_i32}")))?;
         let byte_len = input.len().checked_mul(4).ok_or_else(|| {
             WasmSandboxError::MemoryBounds("slice byte length overflow".to_string())
         })?;
@@ -796,45 +791,46 @@ impl WasmSandbox {
         store.set_epoch_deadline(self.config.epoch_deadline_ticks.max(1));
         let start = Instant::now();
 
-        let in_ptr: usize = if let Ok(alloc_fn) =
-            instance.get_typed_func::<i32, i32>(&mut store, "alloc")
-        {
-            let ptr_i32 = classify_call_result(
-                alloc_fn.call(&mut store, in_len_i32),
-                start.elapsed(),
-                self.config.wall_deadline_ms,
-            )?;
-            usize::try_from(ptr_i32).map_err(|_| {
-                WasmSandboxError::MemoryBounds(format!("guest `alloc` returned negative ptr {ptr_i32}"))
-            })?
-        } else if let Ok(ptr_fn) = instance.get_typed_func::<(), i32>(&mut store, "input_ptr") {
-            if let Ok(cap_fn) = instance.get_typed_func::<(), i32>(&mut store, "input_cap") {
-                let cap_i32 = classify_call_result(
-                    cap_fn.call(&mut store, ()),
+        let in_ptr: usize =
+            if let Ok(alloc_fn) = instance.get_typed_func::<i32, i32>(&mut store, "alloc") {
+                let ptr_i32 = classify_call_result(
+                    alloc_fn.call(&mut store, in_len_i32),
                     start.elapsed(),
                     self.config.wall_deadline_ms,
                 )?;
-                let cap = usize::try_from(cap_i32).map_err(|_| {
-                    WasmSandboxError::MemoryBounds(format!("negative input_cap {cap_i32}"))
-                })?;
-                if input.len() > cap {
-                    return Err(WasmSandboxError::MemoryBounds(format!(
-                        "input length {} exceeds guest input_cap {cap}",
-                        input.len()
-                    )));
+                usize::try_from(ptr_i32).map_err(|_| {
+                    WasmSandboxError::MemoryBounds(format!(
+                        "guest `alloc` returned negative ptr {ptr_i32}"
+                    ))
+                })?
+            } else if let Ok(ptr_fn) = instance.get_typed_func::<(), i32>(&mut store, "input_ptr") {
+                if let Ok(cap_fn) = instance.get_typed_func::<(), i32>(&mut store, "input_cap") {
+                    let cap_i32 = classify_call_result(
+                        cap_fn.call(&mut store, ()),
+                        start.elapsed(),
+                        self.config.wall_deadline_ms,
+                    )?;
+                    let cap = usize::try_from(cap_i32).map_err(|_| {
+                        WasmSandboxError::MemoryBounds(format!("negative input_cap {cap_i32}"))
+                    })?;
+                    if input.len() > cap {
+                        return Err(WasmSandboxError::MemoryBounds(format!(
+                            "input length {} exceeds guest input_cap {cap}",
+                            input.len()
+                        )));
+                    }
                 }
-            }
-            let ptr_i32 = classify_call_result(
-                ptr_fn.call(&mut store, ()),
-                start.elapsed(),
-                self.config.wall_deadline_ms,
-            )?;
-            usize::try_from(ptr_i32).map_err(|_| {
-                WasmSandboxError::MemoryBounds(format!("negative input_ptr {ptr_i32}"))
-            })?
-        } else {
-            0usize
-        };
+                let ptr_i32 = classify_call_result(
+                    ptr_fn.call(&mut store, ()),
+                    start.elapsed(),
+                    self.config.wall_deadline_ms,
+                )?;
+                usize::try_from(ptr_i32).map_err(|_| {
+                    WasmSandboxError::MemoryBounds(format!("negative input_ptr {ptr_i32}"))
+                })?
+            } else {
+                0usize
+            };
 
         let mem_size = memory.data_size(&store);
         let in_end = in_ptr.checked_add(input.len()).ok_or_else(|| {
@@ -855,18 +851,18 @@ impl WasmSandbox {
             WasmSandboxError::MemoryBounds("input pointer overflows i32".to_string())
         })?;
 
-        let run_call_res =
-            if let Ok(run_fn2) = instance.get_typed_func::<(i32, i32), i32>(&mut store, "run") {
-                run_fn2.call(&mut store, (in_ptr_i32, in_len_i32))
-            } else if let Ok(run_fn1) = instance.get_typed_func::<i32, i32>(&mut store, "run") {
-                run_fn1.call(&mut store, in_len_i32)
-            } else {
-                return Err(WasmSandboxError::MissingExport {
-                    name: "run".to_string(),
-                    detail: "expected exported `run(i32, i32) -> i32` or `run(i32) -> i32`"
-                        .to_string(),
-                });
-            };
+        let run_call_res = if let Ok(run_fn2) =
+            instance.get_typed_func::<(i32, i32), i32>(&mut store, "run")
+        {
+            run_fn2.call(&mut store, (in_ptr_i32, in_len_i32))
+        } else if let Ok(run_fn1) = instance.get_typed_func::<i32, i32>(&mut store, "run") {
+            run_fn1.call(&mut store, in_len_i32)
+        } else {
+            return Err(WasmSandboxError::MissingExport {
+                name: "run".to_string(),
+                detail: "expected exported `run(i32, i32) -> i32` or `run(i32) -> i32`".to_string(),
+            });
+        };
 
         let out_len_i32 =
             classify_call_result(run_call_res, start.elapsed(), self.config.wall_deadline_ms)?;
@@ -879,8 +875,7 @@ impl WasmSandbox {
 
         let out_ptr: usize = if out_len == 0 {
             0usize
-        } else if let Ok(out_ptr_fn) =
-            instance.get_typed_func::<(), i32>(&mut store, "output_ptr")
+        } else if let Ok(out_ptr_fn) = instance.get_typed_func::<(), i32>(&mut store, "output_ptr")
         {
             let ptr_i32 = classify_call_result(
                 out_ptr_fn.call(&mut store, ()),
@@ -1046,7 +1041,9 @@ mod tests {
 
         let cranelift = WasmSandbox::new(WasmSandboxConfig::cranelift()).unwrap();
         assert!(!cranelift.is_pulley());
-        let out_c = cranelift.run_bytes(XOR_BYTES_WAT.as_bytes(), input).unwrap();
+        let out_c = cranelift
+            .run_bytes(XOR_BYTES_WAT.as_bytes(), input)
+            .unwrap();
         assert_eq!(out_c.bytes, expected);
         assert!(out_c.fuel_consumed > 0);
 

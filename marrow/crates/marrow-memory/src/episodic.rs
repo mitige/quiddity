@@ -316,7 +316,9 @@ struct ScorerSlot(Arc<dyn EpisodeScorer>);
 
 impl fmt::Debug for ScorerSlot {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("EpisodeScorer").field(&self.0.name()).finish()
+        f.debug_tuple("EpisodeScorer")
+            .field(&self.0.name())
+            .finish()
     }
 }
 
@@ -436,9 +438,7 @@ impl IncrementalBm25 {
             let dl = self.doc_len.get(&id).copied().unwrap_or(0);
             Some((tf, dl))
         } else {
-            self.inactive_tokens
-                .get(&id)
-                .map(|(tf, dl)| (tf, *dl))
+            self.inactive_tokens.get(&id).map(|(tf, dl)| (tf, *dl))
         }
     }
 
@@ -552,9 +552,8 @@ impl EpisodicStore {
                 if trimmed.is_empty() {
                     continue;
                 }
-                let entry: EpisodicLogEntry = serde_json::from_str(trimmed).with_context(|| {
-                    format!("malformed episodic jsonl line {}", line_idx + 1)
-                })?;
+                let entry: EpisodicLogEntry = serde_json::from_str(trimmed)
+                    .with_context(|| format!("malformed episodic jsonl line {}", line_idx + 1))?;
                 store.apply_log_entry(entry)?;
             }
         }
@@ -991,17 +990,15 @@ impl EpisodicStore {
             return Vec::new();
         }
 
-        let query_tokens: Vec<String> = query
-            .text
-            .as_deref()
-            .map(tokenize_text)
-            .unwrap_or_default();
+        let query_tokens: Vec<String> =
+            query.text.as_deref().map(tokenize_text).unwrap_or_default();
         let q_feats = self.build_query_features(query, &query_tokens);
 
         let mut reranked = Vec::with_capacity(stage1_hits.len());
         for mut hit in stage1_hits {
             if let Some(rec) = self.records.get(&hit.id) {
-                let ep_feats = self.build_episode_features(rec, &hit.channels, hit.score, q_feats.query_time);
+                let ep_feats =
+                    self.build_episode_features(rec, &hit.channels, hit.score, q_feats.query_time);
                 let custom = scorer.score_episode(&q_feats, &ep_feats);
                 if custom == i32::MIN {
                     continue;
@@ -1015,7 +1012,11 @@ impl EpisodicStore {
         reranked
     }
 
-    fn build_query_features(&self, query: &RetrievalQuery, query_tokens: &[String]) -> QueryFeatures {
+    fn build_query_features(
+        &self,
+        query: &RetrievalQuery,
+        query_tokens: &[String],
+    ) -> QueryFeatures {
         let has_bm25 = !query_tokens.is_empty() && query.weights.bm25 > 0.0;
         let has_dense = query
             .dense_vec
@@ -1088,11 +1089,8 @@ impl EpisodicStore {
         }
 
         // Determine query-level channel availability.
-        let query_tokens: Vec<String> = query
-            .text
-            .as_deref()
-            .map(tokenize_text)
-            .unwrap_or_default();
+        let query_tokens: Vec<String> =
+            query.text.as_deref().map(tokenize_text).unwrap_or_default();
         let has_bm25_query = !query_tokens.is_empty() && query.weights.bm25 > 0.0;
 
         let query_dense_info = query.dense_vec.as_deref().and_then(|v| {
@@ -1352,12 +1350,7 @@ impl EpisodicStore {
     }
 
     /// Bounded multi-hop spreading activation over associative `links`.
-    fn bounded_activation(
-        &self,
-        seeds: &[u64],
-        max_hops: usize,
-        decay: f32,
-    ) -> HashMap<u64, f32> {
+    fn bounded_activation(&self, seeds: &[u64], max_hops: usize, decay: f32) -> HashMap<u64, f32> {
         let mut act: HashMap<u64, f32> = HashMap::new();
         let mut frontier: Vec<(u64, f32)> = Vec::new();
         for &s in seeds {

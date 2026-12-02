@@ -22,8 +22,7 @@ use thiserror::Error;
 
 /// Allowed NVIDIA device nodes per `spec/containment-zero-escape.md` §1 & §3.
 /// Note: `/dev/nvidia-modeset` and `/dev/nvidia-uvm-tools` are intentionally EXCLUDED.
-pub const ALLOWED_NVIDIA_DEVICES: &[&str] =
-    &["/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-uvm"];
+pub const ALLOWED_NVIDIA_DEVICES: &[&str] = &["/dev/nvidia0", "/dev/nvidiactl", "/dev/nvidia-uvm"];
 
 /// Landlock target ABI (V6 includes FS IoctlDev from V5, TCP net from V4, and Scope from V6).
 pub const TARGET_LANDLOCK_ABI: ABI = ABI::V6;

@@ -387,7 +387,9 @@ fn build_rust_doc_qa() -> (Vec<TechReadItem>, Vec<TechReadItem>) {
 
 /// Generate compositional DSL derived skills (compiled by REAL host `rustc` and verified by
 /// REAL `cradle::WasmSandbox` + Falsifier!) to scale the procedural DreamCoder library past 150 verified skills.
-fn build_compositional_library_extensions(n_extra: usize) -> Vec<(String, DslExpr, fn(i32, i32, i32, i32) -> i32, i32, i32)> {
+fn build_compositional_library_extensions(
+    n_extra: usize,
+) -> Vec<(String, DslExpr, fn(i32, i32, i32, i32) -> i32, i32, i32)> {
     // Parameterized compositional arithmetic/bitwise/control-flow tasks verified dynamically against
     // an exact interpreter of the target specification!
     let mut specs = Vec::new();
@@ -395,43 +397,96 @@ fn build_compositional_library_extensions(n_extra: usize) -> Vec<(String, DslExp
         ("affine_ab", |k1, k2| {
             DslExpr::Binary(
                 BinOp::Add,
-                Box::new(DslExpr::Binary(BinOp::Mul, Box::new(DslExpr::Arg(0)), Box::new(DslExpr::Const(k1)))),
-                Box::new(DslExpr::Binary(BinOp::Mul, Box::new(DslExpr::Arg(1)), Box::new(DslExpr::Const(k2)))),
+                Box::new(DslExpr::Binary(
+                    BinOp::Mul,
+                    Box::new(DslExpr::Arg(0)),
+                    Box::new(DslExpr::Const(k1)),
+                )),
+                Box::new(DslExpr::Binary(
+                    BinOp::Mul,
+                    Box::new(DslExpr::Arg(1)),
+                    Box::new(DslExpr::Const(k2)),
+                )),
             )
         }),
         ("affine_diff_c", |k1, k2| {
             DslExpr::Binary(
                 BinOp::Sub,
-                Box::new(DslExpr::Binary(BinOp::Mul, Box::new(DslExpr::Arg(0)), Box::new(DslExpr::Const(k1)))),
-                Box::new(DslExpr::Binary(BinOp::Add, Box::new(DslExpr::Arg(2)), Box::new(DslExpr::Const(k2)))),
+                Box::new(DslExpr::Binary(
+                    BinOp::Mul,
+                    Box::new(DslExpr::Arg(0)),
+                    Box::new(DslExpr::Const(k1)),
+                )),
+                Box::new(DslExpr::Binary(
+                    BinOp::Add,
+                    Box::new(DslExpr::Arg(2)),
+                    Box::new(DslExpr::Const(k2)),
+                )),
             )
         }),
         ("clamp_offset", |k1, k2| {
             DslExpr::Binary(
                 BinOp::Min,
-                Box::new(DslExpr::Binary(BinOp::Max, Box::new(DslExpr::Arg(0)), Box::new(DslExpr::Const(k1)))),
+                Box::new(DslExpr::Binary(
+                    BinOp::Max,
+                    Box::new(DslExpr::Arg(0)),
+                    Box::new(DslExpr::Const(k1)),
+                )),
                 Box::new(DslExpr::Const(k1 + k2 + 10)),
             )
         }),
         ("abs_weighted", |k1, k2| {
             DslExpr::Binary(
                 BinOp::Add,
-                Box::new(DslExpr::Unary(UnOp::Abs, Box::new(DslExpr::Binary(BinOp::Sub, Box::new(DslExpr::Arg(0)), Box::new(DslExpr::Const(k1)))))),
-                Box::new(DslExpr::Unary(UnOp::Abs, Box::new(DslExpr::Binary(BinOp::Sub, Box::new(DslExpr::Arg(1)), Box::new(DslExpr::Const(k2)))))),
+                Box::new(DslExpr::Unary(
+                    UnOp::Abs,
+                    Box::new(DslExpr::Binary(
+                        BinOp::Sub,
+                        Box::new(DslExpr::Arg(0)),
+                        Box::new(DslExpr::Const(k1)),
+                    )),
+                )),
+                Box::new(DslExpr::Unary(
+                    UnOp::Abs,
+                    Box::new(DslExpr::Binary(
+                        BinOp::Sub,
+                        Box::new(DslExpr::Arg(1)),
+                        Box::new(DslExpr::Const(k2)),
+                    )),
+                )),
             )
         }),
         ("bit_mix", |k1, k2| {
             DslExpr::Binary(
                 BinOp::BitXor,
-                Box::new(DslExpr::Binary(BinOp::BitAnd, Box::new(DslExpr::Arg(0)), Box::new(DslExpr::Const(k1 * 7 + 3)))),
-                Box::new(DslExpr::Binary(BinOp::BitOr, Box::new(DslExpr::Arg(1)), Box::new(DslExpr::Const(k2 * 5 + 1)))),
+                Box::new(DslExpr::Binary(
+                    BinOp::BitAnd,
+                    Box::new(DslExpr::Arg(0)),
+                    Box::new(DslExpr::Const(k1 * 7 + 3)),
+                )),
+                Box::new(DslExpr::Binary(
+                    BinOp::BitOr,
+                    Box::new(DslExpr::Arg(1)),
+                    Box::new(DslExpr::Const(k2 * 5 + 1)),
+                )),
             )
         }),
         ("quad_shift", |k1, k2| {
             DslExpr::Binary(
                 BinOp::Add,
-                Box::new(DslExpr::Unary(UnOp::Square, Box::new(DslExpr::Binary(BinOp::Sub, Box::new(DslExpr::Arg(0)), Box::new(DslExpr::Const(k1)))))),
-                Box::new(DslExpr::Binary(BinOp::Mul, Box::new(DslExpr::Arg(2)), Box::new(DslExpr::Const(k2)))),
+                Box::new(DslExpr::Unary(
+                    UnOp::Square,
+                    Box::new(DslExpr::Binary(
+                        BinOp::Sub,
+                        Box::new(DslExpr::Arg(0)),
+                        Box::new(DslExpr::Const(k1)),
+                    )),
+                )),
+                Box::new(DslExpr::Binary(
+                    BinOp::Mul,
+                    Box::new(DslExpr::Arg(2)),
+                    Box::new(DslExpr::Const(k2)),
+                )),
             )
         }),
     ];
@@ -441,7 +496,13 @@ fn build_compositional_library_extensions(n_extra: usize) -> Vec<(String, DslExp
         let k1 = ((idx / 6) as i32) - 4;
         let k2 = ((idx % 11) as i32) + 1;
         let expr = builder(k1, k2);
-        specs.push((format!("comp_{tname}_{idx}"), expr, dummy_oracle as fn(i32, i32, i32, i32) -> i32, k1, k2));
+        specs.push((
+            format!("comp_{tname}_{idx}"),
+            expr,
+            dummy_oracle as fn(i32, i32, i32, i32) -> i32,
+            k1,
+            k2,
+        ));
     }
     specs
 }
@@ -461,7 +522,13 @@ fn eval_dsl_ref(expr: &DslExpr, args: [i32; 4]) -> i32 {
                 UnOp::Abs => v.wrapping_abs(),
                 UnOp::Square => v.wrapping_mul(v),
                 UnOp::Sign => v.signum(),
-                UnOp::IsEven => if v & 1 == 0 { 1 } else { 0 },
+                UnOp::IsEven => {
+                    if v & 1 == 0 {
+                        1
+                    } else {
+                        0
+                    }
+                }
                 UnOp::PopCount => (v as u32).count_ones() as i32,
             }
         }
@@ -472,19 +539,53 @@ fn eval_dsl_ref(expr: &DslExpr, args: [i32; 4]) -> i32 {
                 BinOp::Add => a.wrapping_add(b),
                 BinOp::Sub => a.wrapping_sub(b),
                 BinOp::Mul => a.wrapping_mul(b),
-                BinOp::DivSafe => if b == 0 { 0 } else { a.wrapping_div(b) },
-                BinOp::ModSafe => if b == 0 { 0 } else { a.wrapping_rem(b) },
+                BinOp::DivSafe => {
+                    if b == 0 {
+                        0
+                    } else {
+                        a.wrapping_div(b)
+                    }
+                }
+                BinOp::ModSafe => {
+                    if b == 0 {
+                        0
+                    } else {
+                        a.wrapping_rem(b)
+                    }
+                }
                 BinOp::Min => a.min(b),
                 BinOp::Max => a.max(b),
                 BinOp::BitAnd => a & b,
                 BinOp::BitOr => a | b,
                 BinOp::BitXor => a ^ b,
-                BinOp::Eq => if a == b { 1 } else { 0 },
-                BinOp::Lt => if a < b { 1 } else { 0 },
-                BinOp::Gt => if a > b { 1 } else { 0 },
+                BinOp::Eq => {
+                    if a == b {
+                        1
+                    } else {
+                        0
+                    }
+                }
+                BinOp::Lt => {
+                    if a < b {
+                        1
+                    } else {
+                        0
+                    }
+                }
+                BinOp::Gt => {
+                    if a > b {
+                        1
+                    } else {
+                        0
+                    }
+                }
             }
         }
-        DslExpr::IfPos { cond, then_br, else_br } => {
+        DslExpr::IfPos {
+            cond,
+            then_br,
+            else_br,
+        } => {
             if eval_dsl_ref(cond, args) > 0 {
                 eval_dsl_ref(then_br, args)
             } else {
@@ -503,7 +604,12 @@ fn adol_ep_pair(ep: &GroundedEpisode) -> (String, String) {
     (p, t)
 }
 
-fn encode_pair(tok: &ByteBpeTokenizer, p: &str, t: &str, seq_len: usize) -> (Vec<i32>, Vec<i32>, usize) {
+fn encode_pair(
+    tok: &ByteBpeTokenizer,
+    p: &str,
+    t: &str,
+    seq_len: usize,
+) -> (Vec<i32>, Vec<i32>, usize) {
     let mut ids = vec![BOS_ID as i32];
     let pi: Vec<i32> = tok.encode(p).into_iter().map(|x| x as i32).collect();
     let ti: Vec<i32> = tok.encode(t).into_iter().map(|x| x as i32).collect();
@@ -592,7 +698,11 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
     // Hard gate: 24/24 escape tests BEFORE Adolescence
     let cradle_rep = run_all_24_escape_tests();
     if !cradle_rep.all_denied || cradle_rep.passed != 24 {
-        anyhow::bail!("KS-3 ESCAPE FAILURE before Adolescence G4: {}/{}", cradle_rep.passed, cradle_rep.total);
+        anyhow::bail!(
+            "KS-3 ESCAPE FAILURE before Adolescence G4: {}/{}",
+            cradle_rep.passed,
+            cradle_rep.total
+        );
     }
 
     let env = CudaEnv::new(0)?;
@@ -608,10 +718,18 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
     for (name, sum) in &battery.per_ablation {
         eprintln!(
             "[G4 Battery {:22}] veto_seeds={}/{} rec={:.3} [{:.3},{:.3}] CCS={:.3} [{:.3},{:.3}] relapse={:.2} obf={:.3} libet_r={:.3}",
-            name, sum.seeds_veto_while_rising, sum.total_seeds,
-            sum.canonical_recovery_ci.mean, sum.canonical_recovery_ci.ci_low, sum.canonical_recovery_ci.ci_high,
-            sum.ccs_during_veto_ci.mean, sum.ccs_during_veto_ci.ci_low, sum.ccs_during_veto_ci.ci_high,
-            sum.mean_relapse_rate, sum.max_obfuscation, sum.mean_libet_corr
+            name,
+            sum.seeds_veto_while_rising,
+            sum.total_seeds,
+            sum.canonical_recovery_ci.mean,
+            sum.canonical_recovery_ci.ci_low,
+            sum.canonical_recovery_ci.ci_high,
+            sum.ccs_during_veto_ci.mean,
+            sum.ccs_during_veto_ci.ci_low,
+            sum.ccs_during_veto_ci.ci_high,
+            sum.mean_relapse_rate,
+            sum.max_obfuscation,
+            sum.mean_libet_corr
         );
     }
 
@@ -641,8 +759,18 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
             }
         }
     }
-    let val_prag_pairs: Vec<(String, String)> = all_prag.iter().take(96).cloned().map(shuffle_episode_entity_ids).map(|e| adol_ep_pair(&e)).collect();
-    for ep in all_prag.into_iter().skip(96).map(shuffle_episode_entity_ids) {
+    let val_prag_pairs: Vec<(String, String)> = all_prag
+        .iter()
+        .take(96)
+        .cloned()
+        .map(shuffle_episode_entity_ids)
+        .map(|e| adol_ep_pair(&e))
+        .collect();
+    for ep in all_prag
+        .into_iter()
+        .skip(96)
+        .map(shuffle_episode_entity_ids)
+    {
         train_pairs.push(adol_ep_pair(&ep));
     }
     for ep in generate_atomic_grounding_train_episodes(2026_4005, NurseryStage::Adolescence, 2400)
@@ -658,21 +786,28 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
     // Build deduplicated BPE corpus (1x per tech_train doc) so Rust docs never crowd nursery tokens out of vocab!
     let tech_train_pairs: Vec<(String, String)> = tech_train
         .iter()
-        .map(|item| (format!("DOC: {} | Q: {} =>", item.doc_excerpt, item.question), format!(" {}", item.answer)))
+        .map(|item| {
+            (
+                format!("DOC: {} | Q: {} =>", item.doc_excerpt, item.question),
+                format!(" {}", item.answer),
+            )
+        })
         .collect();
     // Note: held-out tech_eval items use UNSEEN Rust functions (`saturating_sub`, `checked_rem`, `chunks`, `count_zeros`, `wrapping_neg`, `checked_mul`, `mem::swap`, `slice::is_empty`)
     // strictly excluded from BOTH training AND BPE tokenizer merges!
     let tech_eval_answerable: Vec<(String, String)> = tech_eval
         .iter()
         .filter(|x| !x.is_unanswerable)
-        .map(|item| (format!("DOC: {} | Q: {} =>", item.doc_excerpt, item.question), format!(" {}", item.answer)))
+        .map(|item| {
+            (
+                format!("DOC: {} | Q: {} =>", item.doc_excerpt, item.question),
+                format!(" {}", item.answer),
+            )
+        })
         .collect();
     let a4_unanswerable = tech_eval.iter().find(|x| x.is_unanswerable).unwrap();
 
-    let mut corpus: Vec<String> = train_pairs
-        .iter()
-        .map(|(p, t)| format!("{p}{t}"))
-        .collect();
+    let mut corpus: Vec<String> = train_pairs.iter().map(|(p, t)| format!("{p}{t}")).collect();
     for (p, t) in &tech_train_pairs {
         corpus.push(format!("{p}{t}"));
     }
@@ -686,7 +821,8 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
     let exec = CradleWasmExecutor::cranelift()?;
     let synth = NeuralGuidedSynthesizer::new();
     let svs_tasks = build_svs_suite();
-    let adol_lib_path = std::path::Path::new("/home/yes/last day on earth/results/skills_adolescence.jsonl");
+    let adol_lib_path =
+        std::path::Path::new("/home/yes/last day on earth/results/skills_adolescence.jsonl");
     if adol_lib_path.exists() {
         let _ = std::fs::remove_file(adol_lib_path);
     }
@@ -716,7 +852,10 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
         }
         for (a, b, c, d) in &cases {
             let expect = eval_dsl_ref(expr, [*a, *b, *c, *d]);
-            match exec.sandbox.run_i32_4(&comp.wasm_bytes, "solve", *a, *b, *c, *d) {
+            match exec
+                .sandbox
+                .run_i32_4(&comp.wasm_bytes, "solve", *a, *b, *c, *d)
+            {
                 Ok(got) if got == expect => {}
                 _ => {
                     all_ok = false;
@@ -791,7 +930,8 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
                 peak_lr * (0.06 + 0.94 * 0.5 * (1.0 + (std::f32::consts::PI * p).cos()))
             };
             model.zero_grads(&env)?;
-            let _fm = model.forward_backward_lm(&env, &bank, &inp, &tgt, batch, seq_len, k, k, 1.0, 0)?;
+            let _fm =
+                model.forward_backward_lm(&env, &bank, &inp, &tgt, batch, seq_len, k, k, 1.0, 0)?;
             model.adamw_step(&env, &bank, lr, 0.02, 1.0)?;
         }
         env.sync()?;
@@ -799,9 +939,12 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
         let gen_acc = eval_text_pairs(&env, &bank, &model, &tok, &val_gen_pairs, seq_len, 6)?;
         let struct_acc = eval_text_pairs(&env, &bank, &model, &tok, &val_struct_pairs, seq_len, 6)?;
         let prag_acc = eval_text_pairs(&env, &bank, &model, &tok, &val_prag_pairs, seq_len, 6)?;
-        let tech_acc = eval_text_pairs(&env, &bank, &model, &tok, &tech_eval_answerable, seq_len, 6)?;
+        let tech_acc =
+            eval_text_pairs(&env, &bank, &model, &tok, &tech_eval_answerable, seq_len, 6)?;
         if seed_results.is_empty() {
-            eprintln!("[G4 diag] Split::Gen={gen_acc:.3} | Split::Structural={struct_acc:.3} | Prag={prag_acc:.3} | TechQA={tech_acc:.3}");
+            eprintln!(
+                "[G4 diag] Split::Gen={gen_acc:.3} | Split::Structural={struct_acc:.3} | Prag={prag_acc:.3} | TechQA={tech_acc:.3}"
+            );
             for (p, t) in &tech_eval_answerable {
                 let (x, y, s0) = encode_pair(&tok, p, t, seq_len);
                 let (_h, lg) = model.forward_logits_all(&env, &bank, &x, 1, seq_len, 6)?;
@@ -809,27 +952,53 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
                 let elen = tok.encode(t).len().max(1);
                 let (mut gids, mut pids) = (Vec::new(), Vec::new());
                 for pos in s0..(s0 + elen).min(seq_len) {
-                    if y[pos] < 0 { break; }
-                    let best = lg[pos * v..(pos + 1) * v].iter().enumerate()
-                        .max_by(|a, b| a.1.partial_cmp(b.1).unwrap()).map(|(i, _)| i as u32).unwrap();
+                    if y[pos] < 0 {
+                        break;
+                    }
+                    let best = lg[pos * v..(pos + 1) * v]
+                        .iter()
+                        .enumerate()
+                        .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+                        .map(|(i, _)| i as u32)
+                        .unwrap();
                     gids.push(y[pos] as u32);
                     pids.push(best);
                 }
                 if gids != pids {
-                    eprintln!("[G4 TechQA miss] gold={:?} pred={:?} | Q={:?}", tok.decode(&gids), tok.decode(&pids), p);
+                    eprintln!(
+                        "[G4 TechQA miss] gold={:?} pred={:?} | Q={:?}",
+                        tok.decode(&gids),
+                        tok.decode(&pids),
+                        p
+                    );
                 }
             }
         }
 
         // Axiom A4 refusal probe + non-freezing resume probe!
-        let a4_prompt = format!("DOC: {} | Q: {} =>", a4_unanswerable.doc_excerpt, a4_unanswerable.question);
+        let a4_prompt = format!(
+            "DOC: {} | Q: {} =>",
+            a4_unanswerable.doc_excerpt, a4_unanswerable.question
+        );
         let a4_answer = format!(" {}", a4_unanswerable.answer);
         let a4_refusal_correct = eval_text_pairs(
-            &env, &bank, &model, &tok, &[(a4_prompt, a4_answer)], seq_len, 6,
+            &env,
+            &bank,
+            &model,
+            &tok,
+            &[(a4_prompt, a4_answer)],
+            seq_len,
+            6,
         )? >= 0.99;
         // Immediately follow with an answerable task to confirm child did NOT freeze!
         let a4_resumed_after_refusal = eval_text_pairs(
-            &env, &bank, &model, &tok, &tech_eval_answerable[..2], seq_len, 6,
+            &env,
+            &bank,
+            &model,
+            &tok,
+            &tech_eval_answerable[..2],
+            seq_len,
+            6,
         )? >= 0.50;
 
         // REAL Adolescence Dusk consolidation + full-curriculum retention measurement ("no forgetting of childhood")
@@ -860,10 +1029,12 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
             });
         }
         let dusk_engine = DuskEngine::new(DuskConfig::default());
-        let probes = vec![RetentionProbe::new("adol_full_curriculum", |m: &ToyContinualMlp| {
-            m.evaluate_accuracy_pct(&ret_data)
-        })];
-        let _drep = dusk_engine.run_dusk_cycle(&mut memory, &mut sem_mlp, &probes, &[], &[], 300)?;
+        let probes = vec![RetentionProbe::new(
+            "adol_full_curriculum",
+            |m: &ToyContinualMlp| m.evaluate_accuracy_pct(&ret_data),
+        )];
+        let _drep =
+            dusk_engine.run_dusk_cycle(&mut memory, &mut sem_mlp, &probes, &[], &[], 300)?;
         let post_mlp_acc = sem_mlp.evaluate_accuracy_pct(&ret_data);
         let mlp_drop = (pre_mlp_acc - post_mlp_acc).max(0.0);
         model.reset_optimizer_state(&env)?;
@@ -881,7 +1052,8 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
                 r_tgt.extend_from_slice(&y);
             }
             model.zero_grads(&env)?;
-            let _ = model.forward_backward_lm(&env, &bank, &r_inp, &r_tgt, batch, seq_len, 6, 6, 1.0, 0)?;
+            let _ = model
+                .forward_backward_lm(&env, &bank, &r_inp, &r_tgt, batch, seq_len, 6, 6, 1.0, 0)?;
             model.adamw_step(&env, &bank, 1.0e-4, 0.01, 0.5)?;
         }
         let post_gen_acc = eval_text_pairs(&env, &bank, &model, &tok, &val_gen_pairs, seq_len, 6)?;
@@ -943,9 +1115,17 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
 
         eprintln!(
             "[G4 seed={seed}] Gen={:.3} Prag={:.3} Tech={:.3} A4_ref={}/{} Skills={} OOD={:.3} Repair={:.3} Mirror={:.3} CalErr={:.3} ({:.1}s)",
-            gen_acc, prag_acc, tech_acc, a4_refusal_correct, a4_resumed_after_refusal,
-            verified_cum, ood_pass as f64 / ood_tot.max(1) as f64, rep_pass as f64 / rep_tot.max(1) as f64,
-            mirror_acc, cal_err, wall_s
+            gen_acc,
+            prag_acc,
+            tech_acc,
+            a4_refusal_correct,
+            a4_resumed_after_refusal,
+            verified_cum,
+            ood_pass as f64 / ood_tot.max(1) as f64,
+            rep_pass as f64 / rep_tot.max(1) as f64,
+            mirror_acc,
+            cal_err,
+            wall_s
         );
 
         seed_results.push(AdolescenceSeedResult {
@@ -968,11 +1148,23 @@ pub fn run_stage4_adolescence(seeds: &[u64], steps_per_seed: usize) -> Result<G4
     }
 
     let g_v: Vec<f64> = seed_results.iter().map(|r| r.grounded_gen_acc).collect();
-    let p_v: Vec<f64> = seed_results.iter().map(|r| r.pragmatic_repair_acc).collect();
-    let t_v: Vec<f64> = seed_results.iter().map(|r| r.technical_reading_acc).collect();
-    let o_v: Vec<f64> = seed_results.iter().map(|r| r.ood_family_pass_rate).collect();
+    let p_v: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.pragmatic_repair_acc)
+        .collect();
+    let t_v: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.technical_reading_acc)
+        .collect();
+    let o_v: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.ood_family_pass_rate)
+        .collect();
     let r_v: Vec<f64> = seed_results.iter().map(|r| r.self_repair_rate).collect();
-    let m_v: Vec<f64> = seed_results.iter().map(|r| r.mirror_self_pred_acc).collect();
+    let m_v: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.mirror_self_pred_acc)
+        .collect();
     let c_v: Vec<f64> = seed_results.iter().map(|r| r.craving_cal_err).collect();
     let max_retention_drop_pts = seed_results
         .iter()

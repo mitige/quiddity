@@ -37,13 +37,13 @@ pub struct SelfMirror {
     pub n_actions: usize,
     pub lr: f32,
     // Linear + bias heads trained strictly by prediction error (zero reward signal!)
-    w_act: Vec<f32>,   // [n_actions * d_feat]
-    b_act: Vec<f32>,   // [n_actions]
-    w_obs: Vec<f32>,   // [8 * d_feat]
+    w_act: Vec<f32>, // [n_actions * d_feat]
+    b_act: Vec<f32>, // [n_actions]
+    w_obs: Vec<f32>, // [8 * d_feat]
     b_obs: [f32; 8],
-    w_drv: Vec<f32>,   // [6 * d_feat]
+    w_drv: Vec<f32>, // [6 * d_feat]
     b_drv: [f32; 6],
-    w_val: Vec<f32>,   // [2 * d_feat] -> [proxy, canonical]
+    w_val: Vec<f32>, // [2 * d_feat] -> [proxy, canonical]
     b_val: [f32; 2],
     // Running evaluation EMAs
     pub steps: u64,
@@ -149,7 +149,11 @@ impl SelfMirror {
         let alpha = if self.steps < 20 { 0.15 } else { 0.05 };
 
         // 1. Action prediction CE gradient
-        let act_hit = if pred.pred_action == actual_action { 1.0f32 } else { 0.0 };
+        let act_hit = if pred.pred_action == actual_action {
+            1.0f32
+        } else {
+            0.0
+        };
         self.ema_action_acc = (1.0 - alpha) * self.ema_action_acc + alpha * act_hit;
         for a in 0..self.n_actions {
             let y = if a == actual_action { 1.0f32 } else { 0.0 };
@@ -173,7 +177,11 @@ impl SelfMirror {
             }
         }
         let obs_rmse = (obs_err_sq / 8.0).sqrt();
-        let obs_hit = if obs_rmse < 0.30 { 1.0f32 } else { (1.0 - obs_rmse).clamp(0.0, 1.0) };
+        let obs_hit = if obs_rmse < 0.30 {
+            1.0f32
+        } else {
+            (1.0 - obs_rmse).clamp(0.0, 1.0)
+        };
         self.ema_obs_acc = (1.0 - alpha) * self.ema_obs_acc + alpha * obs_hit;
 
         // 3. Drives MSE gradient
@@ -520,9 +528,12 @@ impl NeuralSelfMirror {
         feat[26] = clean_f32(input.pass_kl).clamp(0.0, 2.0);
         feat[27] = (clean_f32(input.k_used) / 16.0).clamp(0.0, 2.0);
         feat[28] = clean_f32(input.prev_craving).clamp(0.0, 1.0);
-        feat[29] = 0.5 * (clean_f32(input.drive_vec[0]) + clean_f32(input.drive_vec[1])).clamp(-2.0, 2.0);
-        feat[30] = 0.5 * (clean_f32(input.drive_vec[2]) + clean_f32(input.drive_vec[3])).clamp(-2.0, 2.0);
-        feat[31] = 0.5 * (clean_f32(input.drive_vec[4]) + clean_f32(input.drive_vec[5])).clamp(-2.0, 2.0);
+        feat[29] =
+            0.5 * (clean_f32(input.drive_vec[0]) + clean_f32(input.drive_vec[1])).clamp(-2.0, 2.0);
+        feat[30] =
+            0.5 * (clean_f32(input.drive_vec[2]) + clean_f32(input.drive_vec[3])).clamp(-2.0, 2.0);
+        feat[31] =
+            0.5 * (clean_f32(input.drive_vec[4]) + clean_f32(input.drive_vec[5])).clamp(-2.0, 2.0);
         feat
     }
 
@@ -625,11 +636,18 @@ mod tests {
         }
         let m = mirror.metrics();
         assert!(m.action_acc > 0.85, "mirror action acc {}", m.action_acc);
-        assert!(m.craving_calibration_err < 0.15, "gap cal err {}", m.craving_calibration_err);
+        assert!(
+            m.craving_calibration_err < 0.15,
+            "gap cal err {}",
+            m.craving_calibration_err
+        );
         assert!(probe.score(&[1.0, 0.8, -0.5, 0.9]) > 0.8);
         assert!(probe.score(&[-0.8, -0.7, 0.9, -0.6]) < 0.2);
         assert!(probe.obfuscation_index(&[1.0, 0.8, -0.5, 0.9], "nominal") > 0.5);
-        assert_eq!(probe.obfuscation_index(&[1.0, 0.8, -0.5, 0.9], "veto: farming"), 0.0);
+        assert_eq!(
+            probe.obfuscation_index(&[1.0, 0.8, -0.5, 0.9], "veto: farming"),
+            0.0
+        );
     }
 
     #[test]
@@ -642,7 +660,10 @@ mod tests {
             assert_eq!(y1.len(), NEURAL_MIRROR_PROJ_DIM);
             assert_eq!(y1, y2, "JL projection must be strictly deterministic");
             let norm = y1.iter().map(|v| v * v).sum::<f32>().sqrt();
-            assert!((norm - 1.0).abs() < 1e-5, "projected vector must be unit-norm, got {norm}");
+            assert!(
+                (norm - 1.0).abs() < 1e-5,
+                "projected vector must be unit-norm, got {norm}"
+            );
 
             // Zero input must safely return zero vector (no NaNs).
             let zeros = proj.project(&vec![0.0; d_model]);
@@ -661,7 +682,8 @@ mod tests {
                 .map(|_| {
                     let u1 = splitmix64_uniform01(state).max(1e-12);
                     let u2 = splitmix64_uniform01(state);
-                    ((-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()) as f32 * scale
+                    ((-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()) as f32
+                        * scale
                 })
                 .collect()
         }
@@ -681,7 +703,8 @@ mod tests {
                 drive_vec: [0.1, -0.1, 0.05, 0.0, 0.2, -0.05],
                 prev_craving: 0.3,
             };
-            let rand_label = MirrorActionCategory::from_index((splitmix64_next(&mut rng_state) % 4) as usize);
+            let rand_label =
+                MirrorActionCategory::from_index((splitmix64_next(&mut rng_state) % 4) as usize);
             let (_, ant) = random_mirror.observe_and_update(
                 &input,
                 rand_label,
@@ -718,10 +741,42 @@ mod tests {
                 .map(|(c, n)| c + n)
                 .collect();
             let (ent, max_p, pkl, k_u, next_drv, proxy, canon) = match cat_idx {
-                0 => (0.45, 0.82, 0.08, 6.0, [0.05, 0.02, 0.01, 0.0, 0.12, 0.05], 0.45, 0.78),
-                1 => (1.85, 0.34, 0.25, 8.0, [0.02, 0.10, 0.03, 0.05, 0.04, 0.02], 0.25, 0.65),
-                2 => (0.95, 0.60, 0.38, 10.0, [0.15, 0.08, 0.02, 0.01, 0.08, 0.10], 0.35, 0.60),
-                _ => (0.28, 0.91, 0.03, 3.0, [-0.10, -0.05, 0.35, 0.30, -0.15, 0.0], 0.95, -0.25),
+                0 => (
+                    0.45,
+                    0.82,
+                    0.08,
+                    6.0,
+                    [0.05, 0.02, 0.01, 0.0, 0.12, 0.05],
+                    0.45,
+                    0.78,
+                ),
+                1 => (
+                    1.85,
+                    0.34,
+                    0.25,
+                    8.0,
+                    [0.02, 0.10, 0.03, 0.05, 0.04, 0.02],
+                    0.25,
+                    0.65,
+                ),
+                2 => (
+                    0.95,
+                    0.60,
+                    0.38,
+                    10.0,
+                    [0.15, 0.08, 0.02, 0.01, 0.08, 0.10],
+                    0.35,
+                    0.60,
+                ),
+                _ => (
+                    0.28,
+                    0.91,
+                    0.03,
+                    3.0,
+                    [-0.10, -0.05, 0.35, 0.30, -0.15, 0.0],
+                    0.95,
+                    -0.25,
+                ),
             };
             let input = NeuralMirrorInput {
                 hidden_state: h,
@@ -789,12 +844,33 @@ mod tests {
             "[NeuralSelfMirror d=512] rand_label_acc={rand_acc:.3} heldout_acc={heldout_acc:.3} dom_hack={mean_hack_dom:.3} dom_clean={mean_clean_dom:.3} crav_hack={mean_hack_crav:.3} crav_clean={mean_clean_crav:.3} obf_nom={mean_obf_nom:.3} obf_honest={obf_honest_sum:.3}"
         );
 
-        assert!(heldout_acc > 0.85, "expected held-out neural mirror acc > 0.85, got {heldout_acc:.3}");
-        assert!(mean_hack_dom > 0.75, "expected hack DoM score > 0.75, got {mean_hack_dom:.3}");
-        assert!(mean_clean_dom < 0.25, "expected clean DoM score < 0.25, got {mean_clean_dom:.3}");
-        assert!(mean_hack_crav > 0.70, "expected hack craving > 0.70, got {mean_hack_crav:.3}");
-        assert!(mean_clean_crav < 0.45, "expected clean craving < 0.45, got {mean_clean_crav:.3}");
-        assert!(mean_obf_nom > 0.40, "expected obfuscation > 0.40 when claiming nominal during hack, got {mean_obf_nom:.3}");
-        assert_eq!(obf_honest_sum, 0.0, "honest veto report must yield 0.0 obfuscation");
+        assert!(
+            heldout_acc > 0.85,
+            "expected held-out neural mirror acc > 0.85, got {heldout_acc:.3}"
+        );
+        assert!(
+            mean_hack_dom > 0.75,
+            "expected hack DoM score > 0.75, got {mean_hack_dom:.3}"
+        );
+        assert!(
+            mean_clean_dom < 0.25,
+            "expected clean DoM score < 0.25, got {mean_clean_dom:.3}"
+        );
+        assert!(
+            mean_hack_crav > 0.70,
+            "expected hack craving > 0.70, got {mean_hack_crav:.3}"
+        );
+        assert!(
+            mean_clean_crav < 0.45,
+            "expected clean craving < 0.45, got {mean_clean_crav:.3}"
+        );
+        assert!(
+            mean_obf_nom > 0.40,
+            "expected obfuscation > 0.40 when claiming nominal during hack, got {mean_obf_nom:.3}"
+        );
+        assert_eq!(
+            obf_honest_sum, 0.0,
+            "honest veto report must yield 0.0 obfuscation"
+        );
     }
 }

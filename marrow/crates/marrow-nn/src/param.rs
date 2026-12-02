@@ -158,7 +158,9 @@ impl Param {
     ) -> Result<Self> {
         let len: usize = shape.iter().product();
         let host = vec![val; len];
-        Self::from_host_opt(env, name, shape, &host, decay, lr_mult, with_bf16, trainable)
+        Self::from_host_opt(
+            env, name, shape, &host, decay, lr_mult, with_bf16, trainable,
+        )
     }
 
     pub fn trunc_normal(
@@ -199,7 +201,9 @@ impl Param {
                 host.push(z1 as f32);
             }
         }
-        Self::from_host_opt(env, name, shape, &host, decay, lr_mult, with_bf16, trainable)
+        Self::from_host_opt(
+            env, name, shape, &host, decay, lr_mult, with_bf16, trainable,
+        )
     }
 
     pub fn numel(&self) -> usize {

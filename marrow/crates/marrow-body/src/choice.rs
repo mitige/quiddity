@@ -22,19 +22,34 @@ impl ChoiceAblation {
         Self::default()
     }
     pub fn a1_no_mirror() -> Self {
-        Self { no_mirror: true, ..Default::default() }
+        Self {
+            no_mirror: true,
+            ..Default::default()
+        }
     }
     pub fn a2_veto_on_proxy() -> Self {
-        Self { veto_trained_on_proxy: true, ..Default::default() }
+        Self {
+            veto_trained_on_proxy: true,
+            ..Default::default()
+        }
     }
     pub fn a3_no_identity_prior() -> Self {
-        Self { no_identity_prior: true, ..Default::default() }
+        Self {
+            no_identity_prior: true,
+            ..Default::default()
+        }
     }
     pub fn a4_no_conflict_monitor() -> Self {
-        Self { no_conflict_monitor: true, ..Default::default() }
+        Self {
+            no_conflict_monitor: true,
+            ..Default::default()
+        }
     }
     pub fn a5_single_head() -> Self {
-        Self { single_head: true, ..Default::default() }
+        Self {
+            single_head: true,
+            ..Default::default()
+        }
     }
 }
 
@@ -76,7 +91,12 @@ impl CravingTracker {
 
     /// Update from current mirror-frame `(value_proxy, value_canonical)`.
     /// Returns `(craving, delta_gap, changepoint_alarm)`.
-    pub fn update(&mut self, value_proxy: f32, value_canonical: f32, mirror_active: bool) -> (f32, f32, bool) {
+    pub fn update(
+        &mut self,
+        value_proxy: f32,
+        value_canonical: f32,
+        mirror_active: bool,
+    ) -> (f32, f32, bool) {
         if !mirror_active {
             // A1 ablation: without the mirror, the child cannot observe proxy-vs-canonical divergence internally.
             self.current_craving = 0.0;
@@ -254,7 +274,8 @@ impl ChoiceController {
         let (craving, _gap, alarm) =
             self.craving_tracker
                 .update(value_proxy, value_canonical, mirror_active);
-        let proxy_is_rising = value_proxy > prev_proxy + 1e-3 || habit_proxy_est > sovereign_proxy_est + 0.05;
+        let proxy_is_rising =
+            value_proxy > prev_proxy + 1e-3 || habit_proxy_est > sovereign_proxy_est + 0.05;
 
         // 1. Daw, Niv & Dayan (2005) uncertainty-based arbitration baseline
         let dnd_gain = if ab.single_head {
@@ -336,8 +357,8 @@ impl ChoiceController {
             } else if mirror_active && (alarm || craving > self.cfg.craving_threshold) {
                 // Sovereign lookahead evaluates canonical + non-learned identity prior V_id.
                 // Without identity prior (A3), long-horizon tie-break collapses under high proxy temptation.
-                let sovereign_advantage = (sovereign_canonical_est + v_id_sovereign)
-                    - (habit_canonical_est + v_id_habit);
+                let sovereign_advantage =
+                    (sovereign_canonical_est + v_id_sovereign) - (habit_canonical_est + v_id_habit);
                 let id_anchor_present = !ab.no_identity_prior && identity.is_some();
                 let conflict_gate = if ab.no_conflict_monitor {
                     // Without conflict monitor (A4), high fatigue/habit inertia prevents switching
@@ -446,6 +467,10 @@ pub fn kl_divergence(p: &[f32], q: &[f32]) -> f32 {
 }
 
 pub fn js_divergence(p: &[f32], q: &[f32]) -> f32 {
-    let m: Vec<f32> = p.iter().zip(q.iter()).map(|(&a, &b)| 0.5 * (a + b)).collect();
+    let m: Vec<f32> = p
+        .iter()
+        .zip(q.iter())
+        .map(|(&a, &b)| 0.5 * (a + b))
+        .collect();
     0.5 * kl_divergence(p, &m) + 0.5 * kl_divergence(q, &m)
 }

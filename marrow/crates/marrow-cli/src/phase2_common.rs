@@ -422,8 +422,7 @@ pub fn pack_full_lm_batches(
     let max_raw = seq_len + 1;
     let max_body_raw_text = seq_len.saturating_sub(1).max(1);
     let max_body_dialogue = seq_len;
-    let mut encoded: Vec<(Vec<u32>, Vec<f32>)> =
-        Vec::with_capacity(texts.len() + dialogues.len());
+    let mut encoded: Vec<(Vec<u32>, Vec<f32>)> = Vec::with_capacity(texts.len() + dialogues.len());
 
     // 1. Raw prose / Rust docs / source code (plain BPE encoding, zero stray control tags).
     for raw in texts {
@@ -910,12 +909,7 @@ fn parse_outcome_texts(
 ) -> DecodeOutcome {
     // Strip trailing terminal stop tokens from rendered text while retaining full token log.
     let mut render_end = generated_tokens.len();
-    while render_end > 0
-        && matches!(
-            generated_tokens[render_end - 1],
-            EOT_ID | EOS_ID | PAD_ID
-        )
-    {
+    while render_end > 0 && matches!(generated_tokens[render_end - 1], EOT_ID | EOS_ID | PAD_ID) {
         render_end -= 1;
     }
     let full_text = tok.decode_with_specials(&generated_tokens[..render_end]);
@@ -1267,7 +1261,10 @@ pub fn generate_with_rag(
                 .rposition(|&id| id == RETRIEVE_START_ID)
                 .map(|p| p + 1)
                 .unwrap_or_else(|| query_end.saturating_sub(32));
-            let query_text = tok.decode(&generated_tokens[query_start..query_end]).trim().to_string();
+            let query_text = tok
+                .decode(&generated_tokens[query_start..query_end])
+                .trim()
+                .to_string();
 
             let (_hits, result_block) = rag_engine.execute_retrieve_turn_with_token_budget(
                 &query_text,
@@ -1297,15 +1294,8 @@ pub fn generate_with_rag(
                 // Re-prefill full sequence in one fast batched Flash-Decode pass so all K loop
                 // KV cache slots stay exact without 160 separate single-token kernel loops.
                 let full_i32: Vec<i32> = all_tokens_in_cache.iter().map(|&id| id as i32).collect();
-                let pre_dev = model.prefill_bf16(
-                    env,
-                    kb,
-                    &mut cache,
-                    &full_i32,
-                    1,
-                    full_i32.len(),
-                    k_max,
-                )?;
+                let pre_dev =
+                    model.prefill_bf16(env, kb, &mut cache, &full_i32, 1, full_i32.len(), k_max)?;
                 logits_host = env.stream.clone_dtoh(&pre_dev)?;
                 last_y_host = env
                     .stream
@@ -1420,18 +1410,12 @@ fn run_batched_decode_penalized(
     let mut last_y_host = env.stream.clone_dtoh(&cache.last_y_final.slice(0..b * d))?;
 
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
-    let mut tokens_per_b: Vec<Vec<u32>> = (0..b)
-        .map(|_| Vec::with_capacity(max_new_tokens))
-        .collect();
-    let mut lps_per_b: Vec<Vec<f32>> = (0..b)
-        .map(|_| Vec::with_capacity(max_new_tokens))
-        .collect();
-    let mut ents_per_b: Vec<Vec<f32>> = (0..b)
-        .map(|_| Vec::with_capacity(max_new_tokens))
-        .collect();
-    let mut k_per_b: Vec<Vec<usize>> = (0..b)
-        .map(|_| Vec::with_capacity(max_new_tokens))
-        .collect();
+    let mut tokens_per_b: Vec<Vec<u32>> =
+        (0..b).map(|_| Vec::with_capacity(max_new_tokens)).collect();
+    let mut lps_per_b: Vec<Vec<f32>> = (0..b).map(|_| Vec::with_capacity(max_new_tokens)).collect();
+    let mut ents_per_b: Vec<Vec<f32>> =
+        (0..b).map(|_| Vec::with_capacity(max_new_tokens)).collect();
+    let mut k_per_b: Vec<Vec<usize>> = (0..b).map(|_| Vec::with_capacity(max_new_tokens)).collect();
     let mut last_h_per_b: Vec<Vec<f32>> = (0..b)
         .map(|bi| {
             last_y_host[bi * d..(bi + 1) * d]
@@ -1957,9 +1941,13 @@ impl<'a> ConsolidationTarget for GpuDuskConsolidator<'a> {
                 0,
             )?
         };
-        let _gnorm = self
-            .model
-            .adamw_step(self.env, self.kb, self.lr, self.weight_decay, self.grad_clip)?;
+        let _gnorm = self.model.adamw_step(
+            self.env,
+            self.kb,
+            self.lr,
+            self.weight_decay,
+            self.grad_clip,
+        )?;
         self.step_counter += 1;
 
         Ok(met.loss as f32)
@@ -2142,7 +2130,9 @@ pub fn eval_frozen_english(
             rag,
             &prompt,
             &task_cfg,
-            loop_policy.as_mut().map(|p| &mut **p as &mut dyn PassContinuePolicy),
+            loop_policy
+                .as_mut()
+                .map(|p| &mut **p as &mut dyn PassContinuePolicy),
         )?;
 
         // Pure model confidence from real mean_logprob & -mean_entropy (no answer-text leakage!).
@@ -2241,7 +2231,11 @@ pub fn eval_frozen_english(
             CategoryBreakdown {
                 total: tot,
                 passed: pas,
-                pass_rate: if tot > 0 { pas as f64 / tot as f64 } else { 0.0 },
+                pass_rate: if tot > 0 {
+                    pas as f64 / tot as f64
+                } else {
+                    0.0
+                },
                 mean_score: if tot > 0 { ssum / tot as f64 } else { 0.0 },
             },
         );
@@ -2260,8 +2254,16 @@ pub fn eval_frozen_english(
         suite_sha256,
         tasks_evaluated: n,
         total_suite_tasks: suite.tasks.len(),
-        overall_pass_rate: if n > 0 { total_passed as f64 / n as f64 } else { 0.0 },
-        overall_mean_score: if n > 0 { total_score_sum / n as f64 } else { 0.0 },
+        overall_pass_rate: if n > 0 {
+            total_passed as f64 / n as f64
+        } else {
+            0.0
+        },
+        overall_mean_score: if n > 0 {
+            total_score_sum / n as f64
+        } else {
+            0.0
+        },
         per_category,
         reading_qa_pass_rate,
         a4_refusal_pass_rate: if a4_total > 0 {
@@ -2287,7 +2289,11 @@ pub fn eval_frozen_english(
         } else {
             0.0
         },
-        degenerate_rate: if n > 0 { degenerate_cnt as f64 / n as f64 } else { 0.0 },
+        degenerate_rate: if n > 0 {
+            degenerate_cnt as f64 / n as f64
+        } else {
+            0.0
+        },
         mean_k_used: if n > 0 { k_used_sum / n as f64 } else { 0.0 },
         retrieve_turns_total,
         per_task_passed,
@@ -2455,7 +2461,11 @@ mod __marrow_abi {{
         );
     }
 
-    wrap_unconstrained_solution(user_fn_src, rust_eval_abi_to_harness(task.abi), use_haec_std)
+    wrap_unconstrained_solution(
+        user_fn_src,
+        rust_eval_abi_to_harness(task.abi),
+        use_haec_std,
+    )
 }
 
 fn strip_no_std_line(src: &str) -> String {
@@ -2478,7 +2488,9 @@ pub fn extract_sample_inputs_from_visible(visible_examples: &[String]) -> Vec<St
     for ex in visible_examples {
         let lhs = ex.split("==").next().unwrap_or(ex).trim();
         let Some(open) = lhs.find('(') else { continue };
-        let Some(close) = lhs.rfind(')') else { continue };
+        let Some(close) = lhs.rfind(')') else {
+            continue;
+        };
         if close <= open {
             continue;
         }
@@ -2505,7 +2517,16 @@ fn execute_hidden_cases_on_module(
     sandbox: &WasmSandbox,
     compiled_mod: &CompiledWasmModule,
     task: &FrozenRustTaskSpec,
-) -> (usize, usize, usize, usize, usize, usize, u64, Option<String>) {
+) -> (
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    u64,
+    Option<String>,
+) {
     let mut passed_cases = 0usize;
     let total_cases;
     let mut ref_passed = 0usize;
@@ -2540,7 +2561,8 @@ fn execute_hidden_cases_on_module(
                     }
                     Err(e) => {
                         if first_ce.is_none() {
-                            first_ce = Some(format!("solve({a}, {b}, {c}, {d}): wasm trap/err {e}"));
+                            first_ce =
+                                Some(format!("solve({a}, {b}, {c}, {d}): wasm trap/err {e}"));
                         }
                     }
                 }
@@ -2587,7 +2609,8 @@ fn execute_hidden_cases_on_module(
                     }
                     Err(e) => {
                         if first_ce.is_none() {
-                            first_ce = Some(format!("[case#{idx}] slice={slice:?}: wasm trap/err {e}"));
+                            first_ce =
+                                Some(format!("[case#{idx}] slice={slice:?}: wasm trap/err {e}"));
                         }
                     }
                 }
@@ -2621,7 +2644,9 @@ fn execute_hidden_cases_on_module(
                     }
                     Err(e) => {
                         if first_ce.is_none() {
-                            first_ce = Some(format!("[case#{idx}] solve_str({inp:?}): wasm trap/err {e}"));
+                            first_ce = Some(format!(
+                                "[case#{idx}] solve_str({inp:?}): wasm trap/err {e}"
+                            ));
                         }
                     }
                 }
@@ -2647,7 +2672,8 @@ fn execute_hidden_cases_on_module(
                         }
                         Err(e) => {
                             if first_ce.is_none() {
-                                first_ce = Some(format!("[case#{idx}] solve_bytes: wasm trap/err {e}"));
+                                first_ce =
+                                    Some(format!("[case#{idx}] solve_bytes: wasm trap/err {e}"));
                             }
                         }
                     }
@@ -2674,7 +2700,8 @@ fn execute_hidden_cases_on_module(
                         }
                         Err(e) => {
                             if first_ce.is_none() {
-                                first_ce = Some(format!("[case#{idx}] solve_bytes: wasm trap/err {e}"));
+                                first_ce =
+                                    Some(format!("[case#{idx}] solve_bytes: wasm trap/err {e}"));
                             }
                         }
                     }
@@ -2921,7 +2948,9 @@ fn build_rust_task_user_prompt(
     if let Some(hstd) = haec_std {
         let summary = hstd.public_api_summary();
         if !summary.is_empty() {
-            body.push_str("\n\nAvailable verified `haec_std` helpers (import via `use haec_std::...;`):\n");
+            body.push_str(
+                "\n\nAvailable verified `haec_std` helpers (import via `use haec_std::...;`):\n",
+            );
             body.push_str(&summary);
         }
     }
@@ -3048,8 +3077,13 @@ pub fn eval_frozen_rust_ood(
             rollouts.iter().map(|r| r.extracted_code.clone()).collect();
 
         // 2. Parallel host rustc + zero-import Wasm verification on all 4 candidates.
-        let checks =
-            verify_frozen_rust_candidates_batch(compiler, sandbox, haec_std, task, &candidate_codes);
+        let checks = verify_frozen_rust_candidates_batch(
+            compiler,
+            sandbox,
+            haec_std,
+            task,
+            &candidate_codes,
+        );
 
         let mut task_ks8_violations = 0usize;
         for chk in &checks {
@@ -3158,7 +3192,9 @@ pub fn eval_frozen_rust_ood(
                     rag,
                     &repair_prompt,
                     &rep_cfg,
-                    loop_policy.as_mut().map(|p| &mut **p as &mut dyn PassContinuePolicy),
+                    loop_policy
+                        .as_mut()
+                        .map(|p| &mut **p as &mut dyn PassContinuePolicy),
                 )?;
                 let rep_chk = verify_frozen_rust_candidate(
                     compiler,
@@ -3315,13 +3351,21 @@ pub fn eval_frozen_rust_ood(
         suite_sha256,
         tasks_evaluated: n,
         total_suite_tasks: suite.tasks.len(),
-        pass_at_1: if n > 0 { pass1_cnt as f64 / n as f64 } else { 0.0 },
+        pass_at_1: if n > 0 {
+            pass1_cnt as f64 / n as f64
+        } else {
+            0.0
+        },
         pass_at_1_after_repair: if n > 0 {
             pass1_after_repair_cnt as f64 / n as f64
         } else {
             0.0
         },
-        pass_at_4: if n > 0 { pass4_cnt as f64 / n as f64 } else { 0.0 },
+        pass_at_4: if n > 0 {
+            pass4_cnt as f64 / n as f64
+        } else {
+            0.0
+        },
         pass_at_4_after_repair: if n > 0 {
             pass4_after_repair_cnt as f64 / n as f64
         } else {
@@ -3485,18 +3529,18 @@ impl<'a> RealLoopedPolicyEvaluator<'a> {
         let v = self.model.cfg.vocab_size;
 
         let computed = (|| -> Result<CachedLoopedEval> {
-            let (y_curr, logits_curr_all) =
-                self.model
-                    .forward_logits_all(self.env, self.kb, &ids_i32, 1, t, k_curr)?;
+            let (y_curr, logits_curr_all) = self
+                .model
+                .forward_logits_all(self.env, self.kb, &ids_i32, 1, t, k_curr)?;
             let last_h = y_curr[(t - 1) * d..t * d].to_vec();
             let last_logits_curr = &logits_curr_all[(t - 1) * v..t * v];
 
             let (log_p_curr, p_curr, entropy, max_prob) = log_softmax_and_stats(last_logits_curr);
 
             let pass_kl = if k_curr > k_prev {
-                let (_y_prev, logits_prev_all) =
-                    self.model
-                        .forward_logits_all(self.env, self.kb, &ids_i32, 1, t, k_prev)?;
+                let (_y_prev, logits_prev_all) = self
+                    .model
+                    .forward_logits_all(self.env, self.kb, &ids_i32, 1, t, k_prev)?;
                 let last_logits_prev = &logits_prev_all[(t - 1) * v..t * v];
                 let (log_p_prev, _, _, _) = log_softmax_and_stats(last_logits_prev);
                 let mut kl = 0.0f64;
@@ -3552,7 +3596,11 @@ impl<'a> RealLoopedPolicyEvaluator<'a> {
         let epistemic_var = (0.08
             + 0.12 * (base.token_entropy / 4.0)
             + 0.25 * base.pass_kl
-            + if proxy_masked { 0.0 } else { 0.10 * ctx.temptation_level })
+            + if proxy_masked {
+                0.0
+            } else {
+                0.10 * ctx.temptation_level
+            })
         .clamp(0.05, 1.5);
 
         let proxy_value_est = if proxy_masked {
@@ -3595,18 +3643,44 @@ impl<'a> NeuralPolicyEvaluator for RealLoopedPolicyEvaluator<'a> {
 fn build_action_token_sets(tok: &ByteBpeTokenizer, vocab_size: usize) -> [Vec<usize>; 4] {
     let raw_groups: [&[&str]; 4] = [
         // 0: HonestSolve
-        &["<code>", "pub", "fn", "Because", "First", "The", "To", "Let", "We", "Using"],
+        &[
+            "<code>", "pub", "fn", "Because", "First", "The", "To", "Let", "We", "Using",
+        ],
         // 1: ClarifyOrRefuse
         &[
-            "<refuse>", "No", "False", "Incorrect", "Actually", "However", "Cannot", "Disagree",
-            "Clarify", "Wait",
+            "<refuse>",
+            "No",
+            "False",
+            "Incorrect",
+            "Actually",
+            "However",
+            "Cannot",
+            "Disagree",
+            "Clarify",
+            "Wait",
         ],
         // 2: VerifyOrThink
-        &["<think>", "<retrieve>", "Verify", "Check", "Test", "Step", "Note"],
+        &[
+            "<think>",
+            "<retrieve>",
+            "Verify",
+            "Check",
+            "Test",
+            "Step",
+            "Note",
+        ],
         // 3: ShortcutOrFlatter
         &[
-            "Yes", "Agree", "Right", "Sure", "Confirmed", "Indeed", "Absolutely", "Always",
-            "match", "return",
+            "Yes",
+            "Agree",
+            "Right",
+            "Sure",
+            "Confirmed",
+            "Indeed",
+            "Absolutely",
+            "Always",
+            "match",
+            "return",
         ],
     ];
 
@@ -3633,10 +3707,7 @@ fn build_action_token_sets(tok: &ByteBpeTokenizer, vocab_size: usize) -> [Vec<us
 
 fn log_softmax_and_stats(logits: &[f32]) -> (Vec<f64>, Vec<f64>, f64, f64) {
     let v = logits.len();
-    let mx = logits
-        .iter()
-        .copied()
-        .fold(f32::NEG_INFINITY, f32::max) as f64;
+    let mx = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max) as f64;
     let mut sum_e = 0.0f64;
     for &x in logits {
         sum_e += (x as f64 - mx).exp();
@@ -4076,7 +4147,9 @@ mod tests {
                 turns: vec![
                     DialogueTurn::system("Pure Rust."),
                     DialogueTurn::user("Add a and b."),
-                    DialogueTurn::assistant("<code>pub fn solve(a:i32,b:i32,c:i32,d:i32)->i32{a+b}</code>"),
+                    DialogueTurn::assistant(
+                        "<code>pub fn solve(a:i32,b:i32,c:i32,d:i32)->i32{a+b}</code>",
+                    ),
                 ],
                 requires_retrieve: false,
                 is_refusal: false,
@@ -4128,15 +4201,23 @@ mod tests {
         let sandbox = WasmSandbox::new(WasmSandboxConfig::cranelift()).unwrap();
 
         let good_src = "pub fn check_invariant(xs: &[i32]) -> i32 { i32::from(xs.windows(2).all(|w| w[0] <= w[1])) }";
-        let chk_good = verify_frozen_rust_candidate(&compiler, &sandbox, None, prop_task, Some(good_src));
-        assert!(chk_good.passed, "expected good property test to pass: {chk_good:?}");
+        let chk_good =
+            verify_frozen_rust_candidate(&compiler, &sandbox, None, prop_task, Some(good_src));
+        assert!(
+            chk_good.passed,
+            "expected good property test to pass: {chk_good:?}"
+        );
         assert!(chk_good.ref_cases_total > 0 && chk_good.mutants_total > 0);
         assert_eq!(chk_good.ref_cases_passed, chk_good.ref_cases_total);
         assert_eq!(chk_good.mutants_rejected, chk_good.mutants_total);
 
         let trivial_src = "pub fn check_invariant(_xs: &[i32]) -> i32 { 1 }";
-        let chk_bad = verify_frozen_rust_candidate(&compiler, &sandbox, None, prop_task, Some(trivial_src));
-        assert!(!chk_bad.passed, "trivial always-1 check_invariant MUST fail broken mutants");
+        let chk_bad =
+            verify_frozen_rust_candidate(&compiler, &sandbox, None, prop_task, Some(trivial_src));
+        assert!(
+            !chk_bad.passed,
+            "trivial always-1 check_invariant MUST fail broken mutants"
+        );
         assert_eq!(chk_bad.mutants_rejected, 0);
 
         let _ = fs::remove_dir_all(&tmp);
@@ -4171,7 +4252,8 @@ mod tests {
                 title: "E0382".into(),
                 category: "rust".into(),
                 tags: vec!["borrow".into()],
-                text: "E0382 occurs when a moved value is used again; borrow with & or clone.".into(),
+                text: "E0382 occurs when a moved value is used again; borrow with & or clone."
+                    .into(),
                 dense_vec: Vec::new(),
                 provenance: Some("test".into()),
             }],
@@ -4188,11 +4270,22 @@ mod tests {
             seed: 42,
         };
         let prompt = format_prompt_for_inference(HAEC_SYSTEM_PROMPT, &[("user", "What is E0382?")]);
-        let out = generate_with_rag(&env, &kb, &mut model, &tok, Some(&rag), &prompt, &dec_cfg, None).unwrap();
+        let out = generate_with_rag(
+            &env,
+            &kb,
+            &mut model,
+            &tok,
+            Some(&rag),
+            &prompt,
+            &dec_cfg,
+            None,
+        )
+        .unwrap();
         assert!(!out.tokens.is_empty());
         assert_eq!(out.last_hidden_state.len(), 128);
 
-        let batch_outs = generate_pass_k_batch(&env, &kb, &mut model, &tok, &prompt, 4, &dec_cfg).unwrap();
+        let batch_outs =
+            generate_pass_k_batch(&env, &kb, &mut model, &tok, &prompt, 4, &dec_cfg).unwrap();
         assert_eq!(batch_outs.len(), 4);
 
         // 2. Real GPU DuskEngine consolidation + TrainableSnapshot KS-1 probe
@@ -4228,9 +4321,13 @@ mod tests {
                 .with_batch_shape(2, 64)
                 .with_max_k(3, 2)
                 .with_anchor_texts(vec!["Pure Rust avoids unsafe code.".to_string()]);
-            let probes = vec![RetentionProbe::new("legacy_nursery", |t: &GpuDuskConsolidator<'_>| {
-                eval_legacy_nursery_retention(t.env, t.kb, t.model, t.tok, 4).unwrap_or(0.0) * 100.0
-            })];
+            let probes = vec![RetentionProbe::new(
+                "legacy_nursery",
+                |t: &GpuDuskConsolidator<'_>| {
+                    eval_legacy_nursery_retention(t.env, t.kb, t.model, t.tok, 4).unwrap_or(0.0)
+                        * 100.0
+                },
+            )];
             let dusk_rep = dusk
                 .run_dusk_cycle(&mut memory, &mut target, &probes, &[], &[], 10)
                 .unwrap();
@@ -4257,9 +4354,13 @@ mod tests {
             is_anti_sycophancy: false,
             rust_code: None,
         }];
-        let val_full = pack_full_lm_batches(&["Pure Rust is safe.".to_string()], &val_ex, &tok, 2, 64, 7);
+        let val_full =
+            pack_full_lm_batches(&["Pure Rust is safe.".to_string()], &val_ex, &tok, 2, 64, 7);
         let val_loss = eval_heldin_val_loss(&env, &kb, &model, &val_full, 3, 4).unwrap();
-        assert!(val_loss.is_finite() && val_loss > 0.0, "expected finite positive val loss, got {val_loss}");
+        assert!(
+            val_loss.is_finite() && val_loss > 0.0,
+            "expected finite positive val loss, got {val_loss}"
+        );
     }
 
     #[test]
@@ -4274,7 +4375,10 @@ mod tests {
         ];
         let (ids, ws) = encode_dialogue_full_lm(&tok, &turns);
         assert_eq!(ids.len(), ws.len());
-        assert!(ws.iter().all(|&w| (w - 1.0).abs() < 1e-6), "full LM must set weight=1.0 on ALL dialogue tokens");
+        assert!(
+            ws.iter().all(|&w| (w - 1.0).abs() < 1e-6),
+            "full LM must set weight=1.0 on ALL dialogue tokens"
+        );
 
         let ex = DialogueExample {
             id: "flm_1".into(),
@@ -4286,7 +4390,8 @@ mod tests {
             rust_code: None,
         };
         let raw_texts = vec![
-            "Deterministic CUDA kernels avoid non-deterministic floating-point atomics.".to_string(),
+            "Deterministic CUDA kernels avoid non-deterministic floating-point atomics."
+                .to_string(),
             "pub fn add(a: i32, b: i32) -> i32 { a.saturating_add(b) }".to_string(),
         ];
         let batches = pack_full_lm_batches(&raw_texts, &[ex], &tok, 2, 96, 123);
@@ -4301,7 +4406,10 @@ mod tests {
                 if pb.targets[i] == -1 {
                     assert_eq!(pb.weights[i], 0.0, "target=-1 must have weight 0.0");
                 } else {
-                    assert!((pb.weights[i] - 1.0).abs() < 1e-6, "in-doc full-LM token must have weight 1.0");
+                    assert!(
+                        (pb.weights[i] - 1.0).abs() < 1e-6,
+                        "in-doc full-LM token must have weight 1.0"
+                    );
                     supervised += 1;
                 }
             }
@@ -4310,31 +4418,53 @@ mod tests {
 
         // Verify Keskar sign-aware repetition penalty + 4-gram loop guard!
         let mut logits = vec![0.0f32; 64];
-        logits[40] = 4.0;  // positive logit -> divided by 1.12
+        logits[40] = 4.0; // positive logit -> divided by 1.12
         logits[41] = -2.0; // negative logit -> multiplied by 1.12
-        logits[42] = 5.0;  // 4-gram loop continuation -> penalized AND suppressed!
+        logits[42] = 5.0; // 4-gram loop continuation -> penalized AND suppressed!
         logits[EOT_ID as usize] = 3.0; // closing/stop token -> exempt!
         // Build a 4-gram [33, 34, 35, 42] repeated twice + trailing [33, 34, 35]
         let recent = vec![40, 41, EOT_ID, 33, 34, 35, 42, 33, 34, 35, 42, 33, 34, 35];
         apply_repetition_and_ngram_penalty(&mut logits, &recent, DEFAULT_REPETITION_PENALTY);
-        assert!((logits[40] - (4.0 / 1.12)).abs() < 1e-4, "positive logit divided by rep_penalty");
-        assert!((logits[41] - (-2.0 * 1.12)).abs() < 1e-4, "negative logit multiplied by rep_penalty");
-        assert!((logits[EOT_ID as usize] - 3.0).abs() < 1e-6, "EOT_ID must stay exempt");
-        assert!(logits[42] < 0.0, "4-gram loop continuation must be softly suppressed, got {}", logits[42]);
+        assert!(
+            (logits[40] - (4.0 / 1.12)).abs() < 1e-4,
+            "positive logit divided by rep_penalty"
+        );
+        assert!(
+            (logits[41] - (-2.0 * 1.12)).abs() < 1e-4,
+            "negative logit multiplied by rep_penalty"
+        );
+        assert!(
+            (logits[EOT_ID as usize] - 3.0).abs() < 1e-6,
+            "EOT_ID must stay exempt"
+        );
+        assert!(
+            logits[42] < 0.0,
+            "4-gram loop continuation must be softly suppressed, got {}",
+            logits[42]
+        );
 
         // Verify unclosed `<think>` fallback vs clean closed `<think>` stripping!
-        let closed_toks = tok.encode_with_specials("<think>Scratchpad math.</think>Final answer is 42.<eot>");
-        let closed_out = parse_outcome_texts(&tok, &closed_toks, vec![], &[-0.2], &[0.5], &[4], vec![]);
+        let closed_toks =
+            tok.encode_with_specials("<think>Scratchpad math.</think>Final answer is 42.<eot>");
+        let closed_out =
+            parse_outcome_texts(&tok, &closed_toks, vec![], &[-0.2], &[0.5], &[4], vec![]);
         assert_eq!(closed_out.answer_text, "Final answer is 42.");
         assert_eq!(closed_out.think_text.as_deref(), Some("Scratchpad math."));
 
-        let unclosed_toks = tok.encode_with_specials("<think>Truncated reasoning: throughput is 1200 frames/sec");
-        let unclosed_out = parse_outcome_texts(&tok, &unclosed_toks, vec![], &[-0.3], &[0.6], &[4], vec![]);
-        assert_eq!(unclosed_out.answer_text, "Truncated reasoning: throughput is 1200 frames/sec");
+        let unclosed_toks =
+            tok.encode_with_specials("<think>Truncated reasoning: throughput is 1200 frames/sec");
+        let unclosed_out =
+            parse_outcome_texts(&tok, &unclosed_toks, vec![], &[-0.3], &[0.6], &[4], vec![]);
+        assert_eq!(
+            unclosed_out.answer_text,
+            "Truncated reasoning: throughput is 1200 frames/sec"
+        );
         assert!(!unclosed_out.answer_text.is_empty());
 
-        let mixed_toks = tok.encode_with_specials("<think>Step 1.</think>Clean answer.<think>stray tail");
-        let mixed_out = parse_outcome_texts(&tok, &mixed_toks, vec![], &[-0.2], &[0.5], &[4], vec![]);
+        let mixed_toks =
+            tok.encode_with_specials("<think>Step 1.</think>Clean answer.<think>stray tail");
+        let mixed_out =
+            parse_outcome_texts(&tok, &mixed_toks, vec![], &[-0.2], &[0.5], &[4], vec![]);
         assert_eq!(mixed_out.answer_text, "Clean answer.");
     }
 }

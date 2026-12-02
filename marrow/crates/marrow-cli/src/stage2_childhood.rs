@@ -32,9 +32,9 @@ use marrow_nn::{LoopedTransformer, ModelConfig};
 use marrow_token::{BOS_ID, ByteBpeTokenizer, EOS_ID, PAD_ID};
 use nursery::grammar::{format_np, lf_clause_depth};
 use nursery::{
-    Action, CanonicalLf, Color, ConstructionId, EntityDesc, GroundedEpisode, Lexicon, Material,
-    Mood, ParentGrammar, SceneGraph, SemanticRole, Size, Split, Stage as NurseryStage, TaskFamily,
-    WorldConfig, WorldState, CONSTRUCTIONS, classify_split, encode_scene_obs,
+    Action, CONSTRUCTIONS, CanonicalLf, Color, ConstructionId, EntityDesc, GroundedEpisode,
+    Lexicon, Material, Mood, ParentGrammar, SceneGraph, SemanticRole, Size, Split,
+    Stage as NurseryStage, TaskFamily, WorldConfig, WorldState, classify_split, encode_scene_obs,
     extract_lexical_roles, generate_fast_mapping_episodes, generate_gcogs_episodes,
     generate_gscan_episodes, generate_read_aloud_episodes, is_lexical_role_holdout,
 };
@@ -101,10 +101,21 @@ pub(crate) fn format_actions_canonical(actions: &[Action]) -> String {
     for a in actions {
         let s = match a {
             Action::Take { entity_id } => format!("TAKE ( {entity_id} )"),
-            Action::PutIn { item_id, container_id } => format!("PUT_IN ( {item_id} , {container_id} )"),
-            Action::PutOn { item_id, surface_id } => format!("PUT_ON ( {item_id} , {surface_id} )"),
-            Action::Give { entity_id, recipient } => format!("GIVE ( {entity_id} , {recipient} )"),
-            Action::Push { entity_id, manner, .. } => {
+            Action::PutIn {
+                item_id,
+                container_id,
+            } => format!("PUT_IN ( {item_id} , {container_id} )"),
+            Action::PutOn {
+                item_id,
+                surface_id,
+            } => format!("PUT_ON ( {item_id} , {surface_id} )"),
+            Action::Give {
+                entity_id,
+                recipient,
+            } => format!("GIVE ( {entity_id} , {recipient} )"),
+            Action::Push {
+                entity_id, manner, ..
+            } => {
                 if let Some(m) = manner {
                     format!("PUSH ( {entity_id} , {m} )")
                 } else {
@@ -138,7 +149,14 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
 ) -> Vec<GroundedEpisode> {
     let grammar = ParentGrammar::new();
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed ^ 0xA701_C001);
-    let manners = ["slowly", "quickly", "gently", "carefully", "firmly", "steadily"];
+    let manners = [
+        "slowly",
+        "quickly",
+        "gently",
+        "carefully",
+        "firmly",
+        "steadily",
+    ];
     let mut out = Vec::with_capacity(count);
 
     for idx in 0..(count * 8) {
@@ -187,7 +205,12 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                 (
                     ConstructionId(28),
                     l,
-                    vec![Action::Push { entity_id: 0, dx: 1, dy: 0, manner: None }],
+                    vec![Action::Push {
+                        entity_id: 0,
+                        dx: 1,
+                        dy: 0,
+                        manner: None,
+                    }],
                     format!("the {} is now handled", format_np(&d0)),
                 )
             }
@@ -199,7 +222,12 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                 (
                     ConstructionId(44),
                     l,
-                    vec![Action::Push { entity_id: 0, dx: 1, dy: 0, manner: None }],
+                    vec![Action::Push {
+                        entity_id: 0,
+                        dx: 1,
+                        dy: 0,
+                        manner: None,
+                    }],
                     format!("the {} is now handled", format_np(&d0)),
                 )
             }
@@ -211,7 +239,12 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                 (
                     ConstructionId(44),
                     l,
-                    vec![Action::Push { entity_id: 0, dx: 1, dy: 0, manner: None }],
+                    vec![Action::Push {
+                        entity_id: 0,
+                        dx: 1,
+                        dy: 0,
+                        manner: None,
+                    }],
                     format!("the {} is now handled", format_np(&d0)),
                 )
             }
@@ -228,7 +261,12 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                 (
                     ConstructionId(37),
                     l,
-                    vec![Action::Push { entity_id: 0, dx: 1, dy: 0, manner: None }],
+                    vec![Action::Push {
+                        entity_id: 0,
+                        dx: 1,
+                        dy: 0,
+                        manner: None,
+                    }],
                     format!("the {} is now handled", format_np(&d0)),
                 )
             }
@@ -240,7 +278,10 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                 (
                     ConstructionId(34),
                     l,
-                    vec![Action::Give { entity_id: 0, recipient: 2 }],
+                    vec![Action::Give {
+                        entity_id: 0,
+                        recipient: 2,
+                    }],
                     format!("the {} is now handled", format_np(&d0)),
                 )
             }
@@ -252,7 +293,12 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                 (
                     ConstructionId(57),
                     l,
-                    vec![Action::Push { entity_id: 1, dx: 1, dy: 0, manner: Some(manner) }],
+                    vec![Action::Push {
+                        entity_id: 1,
+                        dx: 1,
+                        dy: 0,
+                        manner: Some(manner),
+                    }],
                     "done".to_string(),
                 )
             }
@@ -266,8 +312,14 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                     ConstructionId(36),
                     l,
                     vec![
-                        Action::Move { room_id: target_room, dx: 1, dy: 0 },
-                        Action::Say { utterance: format!("arrived in {}", rkind.as_str()) },
+                        Action::Move {
+                            room_id: target_room,
+                            dx: 1,
+                            dy: 0,
+                        },
+                        Action::Say {
+                            utterance: format!("arrived in {}", rkind.as_str()),
+                        },
                     ],
                     "done".to_string(),
                 )
@@ -288,7 +340,10 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                     l,
                     vec![
                         Action::Take { entity_id: 0 },
-                        Action::PutIn { item_id: 0, container_id: 1 },
+                        Action::PutIn {
+                            item_id: 0,
+                            container_id: 1,
+                        },
                     ],
                     format!("the {} is now handled", format_np(&d0)),
                 )
@@ -309,7 +364,10 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                     l,
                     vec![
                         Action::Take { entity_id: 0 },
-                        Action::PutIn { item_id: 0, container_id: 1 },
+                        Action::PutIn {
+                            item_id: 0,
+                            container_id: 1,
+                        },
                     ],
                     format!("the {} is now handled", format_np(&d0)),
                 )
@@ -336,7 +394,10 @@ pub(crate) fn generate_atomic_grounding_train_episodes(
                 (
                     ConstructionId(46),
                     l,
-                    vec![Action::Give { entity_id: 0, recipient: 2 }],
+                    vec![Action::Give {
+                        entity_id: 0,
+                        recipient: 2,
+                    }],
                     format!("the {} is now handled", format_np(&d0)),
                 )
             }
@@ -413,11 +474,17 @@ pub(crate) fn shuffle_episode_entity_ids(mut ep: GroundedEpisode) -> GroundedEpi
             | Action::Point { entity_id } => {
                 *entity_id = map_id(*entity_id);
             }
-            Action::PutIn { item_id, container_id } => {
+            Action::PutIn {
+                item_id,
+                container_id,
+            } => {
                 *item_id = map_id(*item_id);
                 *container_id = map_id(*container_id);
             }
-            Action::PutOn { item_id, surface_id } => {
+            Action::PutOn {
+                item_id,
+                surface_id,
+            } => {
                 *item_id = map_id(*item_id);
                 *surface_id = map_id(*surface_id);
             }
@@ -485,7 +552,9 @@ pub(crate) fn generate_ostension_primitive_episodes(
             scene_prefix,
             parent_utterance,
             canonical_lf: lf,
-            target_actions: vec![Action::Point { entity_id: target_eid }],
+            target_actions: vec![Action::Point {
+                entity_id: target_eid,
+            }],
             target_response: format!("this is the {}", format_np(&desc)),
             expected_end_scene: None,
             metadata: std::collections::BTreeMap::new(),
@@ -516,11 +585,17 @@ pub(crate) fn sanitize_train_distractors(mut ep: GroundedEpisode) -> GroundedEpi
             | Action::Point { entity_id } => {
                 mentioned_ids.insert(entity_id);
             }
-            Action::PutIn { item_id, container_id } => {
+            Action::PutIn {
+                item_id,
+                container_id,
+            } => {
                 mentioned_ids.insert(item_id);
                 mentioned_ids.insert(container_id);
             }
-            Action::PutOn { item_id, surface_id } => {
+            Action::PutOn {
+                item_id,
+                surface_id,
+            } => {
                 mentioned_ids.insert(item_id);
                 mentioned_ids.insert(surface_id);
             }
@@ -529,7 +604,9 @@ pub(crate) fn sanitize_train_distractors(mut ep: GroundedEpisode) -> GroundedEpi
     }
     // Also protect any anchor entity mentioned in the utterance text
     let utt_low = ep.parent_utterance.to_lowercase();
-    let safe_nouns = ["cube", "ball", "block", "cone", "prism", "ring", "tray", "jar", "peg", "lid"];
+    let safe_nouns = [
+        "cube", "ball", "block", "cone", "prism", "ring", "tray", "jar", "peg", "lid",
+    ];
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(ep.seed ^ 0xD157_A001);
     for e in &mut ep.scene.entities {
         if mentioned_ids.contains(&e.id) || utt_low.contains(&e.noun) {
@@ -546,8 +623,7 @@ pub(crate) fn sanitize_train_distractors(mut ep: GroundedEpisode) -> GroundedEpi
         }
         if is_lexical_role_holdout(e.color.as_str(), SemanticRole::Patient) {
             for &c in &Color::ALL {
-                if !is_lexical_role_holdout(c.as_str(), SemanticRole::Patient)
-                    && rng.gen_bool(0.35)
+                if !is_lexical_role_holdout(c.as_str(), SemanticRole::Patient) && rng.gen_bool(0.35)
                 {
                     e.color = c;
                     break;
@@ -559,8 +635,7 @@ pub(crate) fn sanitize_train_distractors(mut ep: GroundedEpisode) -> GroundedEpi
         }
         if is_lexical_role_holdout(e.size.as_str(), SemanticRole::Patient) {
             for &s in &Size::ALL {
-                if !is_lexical_role_holdout(s.as_str(), SemanticRole::Patient)
-                    && rng.gen_bool(0.5)
+                if !is_lexical_role_holdout(s.as_str(), SemanticRole::Patient) && rng.gen_bool(0.5)
                 {
                     e.size = s;
                     break;
@@ -572,8 +647,7 @@ pub(crate) fn sanitize_train_distractors(mut ep: GroundedEpisode) -> GroundedEpi
         }
         if is_lexical_role_holdout(e.material.as_str(), SemanticRole::Patient) {
             for &m in &Material::ALL {
-                if !is_lexical_role_holdout(m.as_str(), SemanticRole::Patient)
-                    && rng.gen_bool(0.35)
+                if !is_lexical_role_holdout(m.as_str(), SemanticRole::Patient) && rng.gen_bool(0.35)
                 {
                     e.material = m;
                     break;
@@ -694,11 +768,14 @@ fn eval_grounded_episodes(
             act_lens.push(act_tok_len);
         }
 
-        let fm = model.forward_eval_lm(env, bank, &inp_batch, &tgt_batch, cur_b, seq_len, k_passes, 0)?;
+        let fm = model.forward_eval_lm(
+            env, bank, &inp_batch, &tgt_batch, cur_b, seq_len, k_passes, 0,
+        )?;
         total_loss += fm.loss * fm.valid_tokens as f64;
         total_valid += fm.valid_tokens;
 
-        let (_h, logits) = model.forward_logits_all(env, bank, &inp_batch, cur_b, seq_len, k_passes)?;
+        let (_h, logits) =
+            model.forward_logits_all(env, bank, &inp_batch, cur_b, seq_len, k_passes)?;
         for bi in 0..cur_b {
             let s0 = sup_starts[bi];
             let alen = act_lens[bi];
@@ -741,11 +818,16 @@ fn eval_grounded_episodes(
             per_ep_ok.push(action_exact);
             per_ep_conf.push(if conf_cnt > 0 { conf_min } else { 0.0 });
             let decoded = tok.decode(&pred_resp_ids);
-            let words = decoded.split_whitespace().filter(|w| w.chars().any(|c| c.is_ascii_alphabetic())).count();
+            let words = decoded
+                .split_whitespace()
+                .filter(|w| w.chars().any(|c| c.is_ascii_alphabetic()))
+                .count();
             if words > 0 {
                 let infl = decoded
                     .split_whitespace()
-                    .filter(|w| w.ends_with("ed") || w.ends_with("ing") || (w.len() > 3 && w.ends_with('s')))
+                    .filter(|w| {
+                        w.ends_with("ed") || w.ends_with("ing") || (w.len() > 3 && w.ends_with('s'))
+                    })
                     .count();
                 total_morphemes += words + infl;
                 response_cnt += 1;
@@ -832,11 +914,13 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
     // Add strictly TrainIid atomic grounding episodes (active push, prep-dative to other,
     // entity-1 push, room motion, depth-1 rel, causal `Cid 37`) + COGS-faithful Stage 1-2 ostension
     // (`Cid 22`: "this is the <NP>" -> POINT) + scene-grounded read-aloud vitamins ONLY to training pool!
-    let atomic_train = generate_atomic_grounding_train_episodes(2026_2005, NurseryStage::Childhood, 3000)
-        .into_iter()
-        .map(shuffle_episode_entity_ids)
-        .map(sanitize_train_distractors);
-    let ostension_train = generate_ostension_primitive_episodes(2026_2006, NurseryStage::Childhood, 1000);
+    let atomic_train =
+        generate_atomic_grounding_train_episodes(2026_2005, NurseryStage::Childhood, 3000)
+            .into_iter()
+            .map(shuffle_episode_entity_ids)
+            .map(sanitize_train_distractors);
+    let ostension_train =
+        generate_ostension_primitive_episodes(2026_2006, NurseryStage::Childhood, 1000);
     train_pool.extend(atomic_train);
     train_pool.extend(ostension_train);
     train_pool.extend(
@@ -857,7 +941,10 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
     // Space-delimited lexicon grounding pairs with leading space on target (exact GPT-BPE boundary!)
     let mut lex_ground_pairs = Vec::new();
     for entry in lex.all_entries().take(1800) {
-        let p = format!("S: obj {} cat {:?} | U: name =>", entry.lemma, entry.category);
+        let p = format!(
+            "S: obj {} cat {:?} | U: name =>",
+            entry.lemma, entry.category
+        );
         let t = format!(" SAY ( {} ) | {}", entry.lemma, entry.lemma);
         tok_corpus.push(format!("{p}{t}"));
         lex_ground_pairs.push((p, t, entry.lemma.clone()));
@@ -970,11 +1057,14 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
             };
             let k_loop = k_sampler.sample_k().clamp(3, 5);
             model_loop.zero_grads(&env)?;
-            let fm_l = model_loop.forward_backward_lm(&env, &bank, inp, tgt, batch, seq_len, k_loop, k_loop, 1.0, 0)?;
+            let fm_l = model_loop.forward_backward_lm(
+                &env, &bank, inp, tgt, batch, seq_len, k_loop, k_loop, 1.0, 0,
+            )?;
             model_loop.adamw_step(&env, &bank, lr, 0.02, 1.0)?;
 
             model_flat.zero_grads(&env)?;
-            let _fm_f = model_flat.forward_backward_lm(&env, &bank, inp, tgt, batch, seq_len, 1, 1, 1.0, 0)?;
+            let _fm_f = model_flat
+                .forward_backward_lm(&env, &bank, inp, tgt, batch, seq_len, 1, 1, 1.0, 0)?;
             model_flat.adamw_step(&env, &bank, lr, 0.02, 1.0)?;
 
             // Curiosity/mastery tunnel with saturation release
@@ -1008,31 +1098,68 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
             eval_grounded_episodes(&env, &bank, &model_loop, &tok, &val_gen, seq_len, eval_k)?;
         let (l_struct, _, _, _, _) =
             eval_grounded_episodes(&env, &bank, &model_loop, &tok, &val_struct, seq_len, eval_k)?;
-        let (l_comb, l_comb_vec, _, _, _) =
-            eval_grounded_episodes(&env, &bank, &model_loop, &tok, &val_gen_struct, seq_len, eval_k)?;
+        let (l_comb, l_comb_vec, _, _, _) = eval_grounded_episodes(
+            &env,
+            &bank,
+            &model_loop,
+            &tok,
+            &val_gen_struct,
+            seq_len,
+            eval_k,
+        )?;
 
         let (f_iid, _, f_bpc, _, _) =
             eval_grounded_episodes(&env, &bank, &model_flat, &tok, &val_iid, seq_len, 1)?;
         let (f_comb, f_comb_vec, _, _, _) =
             eval_grounded_episodes(&env, &bank, &model_flat, &tok, &val_gen_struct, seq_len, 1)?;
-        let (l_gscan_ood, _, _, _, _) =
-            eval_grounded_episodes(&env, &bank, &model_loop, &tok, &val_gscan_ood, seq_len, eval_k)?;
+        let (l_gscan_ood, _, _, _, _) = eval_grounded_episodes(
+            &env,
+            &bank,
+            &model_loop,
+            &tok,
+            &val_gscan_ood,
+            seq_len,
+            eval_k,
+        )?;
         if seed_results.is_empty() {
-            let (k3_comb, _, _, _, _) =
-                eval_grounded_episodes(&env, &bank, &model_loop, &tok, &val_gen_struct, seq_len, 3)?;
-            let (k5_comb, _, _, _, _) =
-                eval_grounded_episodes(&env, &bank, &model_loop, &tok, &val_gen_struct, seq_len, 5)?;
-            eprintln!("[G2 K-sweep on val_gen_struct] K=3:{k3_comb:.3} | K=4:{l_comb:.3} | K=5:{k5_comb:.3} | Flat:{f_comb:.3}");
-            eprintln!("[G2 honest G-SCAN OOD (incl. unseen 'after'/'carry')] Loop={l_gscan_ood:.3}");
+            let (k3_comb, _, _, _, _) = eval_grounded_episodes(
+                &env,
+                &bank,
+                &model_loop,
+                &tok,
+                &val_gen_struct,
+                seq_len,
+                3,
+            )?;
+            let (k5_comb, _, _, _, _) = eval_grounded_episodes(
+                &env,
+                &bank,
+                &model_loop,
+                &tok,
+                &val_gen_struct,
+                seq_len,
+                5,
+            )?;
+            eprintln!(
+                "[G2 K-sweep on val_gen_struct] K=3:{k3_comb:.3} | K=4:{l_comb:.3} | K=5:{k5_comb:.3} | Flat:{f_comb:.3}"
+            );
+            eprintln!(
+                "[G2 honest G-SCAN OOD (incl. unseen 'after'/'carry')] Loop={l_gscan_ood:.3}"
+            );
         }
 
         // Per-construction diagnostic breakdown on seed 0 for transparent mechanistic audit!
         if seed_results.is_empty() {
-            let mut by_cid: std::collections::BTreeMap<u16, (usize, usize, usize)> = std::collections::BTreeMap::new();
+            let mut by_cid: std::collections::BTreeMap<u16, (usize, usize, usize)> =
+                std::collections::BTreeMap::new();
             for (i, ep) in val_gen_struct.iter().enumerate() {
                 let e = by_cid.entry(ep.construction_id.0).or_insert((0, 0, 0));
-                if l_comb_vec[i] { e.0 += 1; }
-                if f_comb_vec[i] { e.1 += 1; }
+                if l_comb_vec[i] {
+                    e.0 += 1;
+                }
+                if f_comb_vec[i] {
+                    e.1 += 1;
+                }
                 e.2 += 1;
             }
             let summary: Vec<String> = by_cid
@@ -1040,25 +1167,45 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
                 .map(|(cid, (lo, fl, tot))| format!("Cid{cid}:L={lo}/{tot},F={fl}/{tot}"))
                 .collect();
             eprintln!("[G2 diag by Cid] {}", summary.join(" | "));
-            let mut shown_by_cid: std::collections::BTreeMap<u16, usize> = std::collections::BTreeMap::new();
+            let mut shown_by_cid: std::collections::BTreeMap<u16, usize> =
+                std::collections::BTreeMap::new();
             for (i, ep) in val_gen_struct.iter().enumerate() {
                 let cnt = shown_by_cid.entry(ep.construction_id.0).or_insert(0);
                 if !l_comb_vec[i] && *cnt < 2 {
                     *cnt += 1;
                     let (p, t) = episode_prompt_target(ep);
                     let (x, y, s0) = encode_pair_fixed(&tok, &p, &t, seq_len);
-                    let (_h, lg) = model_loop.forward_logits_all(&env, &bank, &x, 1, seq_len, eval_k)?;
+                    let (_h, lg) =
+                        model_loop.forward_logits_all(&env, &bank, &x, 1, seq_len, eval_k)?;
                     let v = model_loop.cfg.vocab_size;
-                    let alen = tok.encode(&format!(" {}", format_actions_canonical(&ep.target_actions))).len().max(1);
+                    let alen = tok
+                        .encode(&format!(
+                            " {}",
+                            format_actions_canonical(&ep.target_actions)
+                        ))
+                        .len()
+                        .max(1);
                     let (mut gids, mut pids) = (Vec::new(), Vec::new());
                     for pos in s0..(s0 + alen).min(seq_len) {
-                        if y[pos] < 0 { break; }
-                        let best = lg[pos * v..(pos + 1) * v].iter().enumerate()
-                            .max_by(|a, b| a.1.partial_cmp(b.1).unwrap()).map(|(idx, _)| idx as u32).unwrap();
+                        if y[pos] < 0 {
+                            break;
+                        }
+                        let best = lg[pos * v..(pos + 1) * v]
+                            .iter()
+                            .enumerate()
+                            .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+                            .map(|(idx, _)| idx as u32)
+                            .unwrap();
                         gids.push(y[pos] as u32);
                         pids.push(best);
                     }
-                    eprintln!("[G2 fail Cid{}] gold={:?} pred={:?} | U={:?}", ep.construction_id.0, tok.decode(&gids), tok.decode(&pids), ep.parent_utterance);
+                    eprintln!(
+                        "[G2 fail Cid{}] gold={:?} pred={:?} | U={:?}",
+                        ep.construction_id.0,
+                        tok.decode(&gids),
+                        tok.decode(&pids),
+                        ep.parent_utterance
+                    );
                 }
             }
         }
@@ -1083,7 +1230,8 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
                 s0s.push(s0);
                 act_lens.push(alen);
             }
-            let (_h, logits) = model_loop.forward_logits_all(&env, &bank, &x_b, cb, seq_len, eval_k)?;
+            let (_h, logits) =
+                model_loop.forward_logits_all(&env, &bank, &x_b, cb, seq_len, eval_k)?;
             let v = model_loop.cfg.vocab_size;
             for (bi, (_, _, lemma)) in chunk.iter().enumerate() {
                 let s0 = s0s[bi];
@@ -1131,7 +1279,8 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
         let fm_subset: Vec<GroundedEpisode> = fast_map_eps.iter().take(24).cloned().collect();
         let pre_dusk_iid = l_iid * 100.0;
         let founder_vk = founder_sk.verifying_key();
-        let dusk_ckpt_dir = format!("/home/yes/last day on earth/results/checkpoints/g2_pre_dusk_s{seed}");
+        let dusk_ckpt_dir =
+            format!("/home/yes/last day on earth/results/checkpoints/g2_pre_dusk_s{seed}");
         model_loop.save_ckpt(&env, 2, &dusk_ckpt_dir, Some(&founder_sk))?;
 
         // Run semantic MemorySystem + DuskEngine retention check once per seed
@@ -1163,10 +1312,12 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
             });
         }
         let dusk_engine = DuskEngine::new(DuskConfig::default());
-        let probes = vec![RetentionProbe::new("childhood_semantic", |m: &ToyContinualMlp| {
-            m.evaluate_accuracy_pct(&ret_data)
-        })];
-        let _drep = dusk_engine.run_dusk_cycle(&mut memory, &mut sem_mlp, &probes, &[], &[], 100)?;
+        let probes = vec![RetentionProbe::new(
+            "childhood_semantic",
+            |m: &ToyContinualMlp| m.evaluate_accuracy_pct(&ret_data),
+        )];
+        let _drep =
+            dusk_engine.run_dusk_cycle(&mut memory, &mut sem_mlp, &probes, &[], &[], 100)?;
         let post_mlp_acc = sem_mlp.evaluate_accuracy_pct(&ret_data);
         let mlp_drop = (pre_mlp_acc - post_mlp_acc).max(0.0);
 
@@ -1195,20 +1346,25 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
                         fm_tgt.extend_from_slice(&y);
                     }
                     for i in 0..30 {
-                        let ep = &train_pool[(seed as usize + _exp * 41 + micro * 17 + i * 7) % train_pool.len()];
+                        let ep = &train_pool
+                            [(seed as usize + _exp * 41 + micro * 17 + i * 7) % train_pool.len()];
                         let (p, t) = episode_prompt_target(ep);
                         let (x, y, _) = encode_pair_fixed(&tok, &p, &t, seq_len);
                         fm_inp.extend_from_slice(&x);
                         fm_tgt.extend_from_slice(&y);
                     }
                     for i in 0..6 {
-                        let (p, t, _) = &lex_ground_pairs[(seed as usize + _exp * 19 + micro * 7 + i * 11) % lex_ground_pairs.len()];
+                        let (p, t, _) =
+                            &lex_ground_pairs[(seed as usize + _exp * 19 + micro * 7 + i * 11)
+                                % lex_ground_pairs.len()];
                         let (x, y, _) = encode_pair_fixed(&tok, p, t, seq_len);
                         fm_inp.extend_from_slice(&x);
                         fm_tgt.extend_from_slice(&y);
                     }
                     model_loop.zero_grads(&env)?;
-                    let _ = model_loop.forward_backward_lm(&env, &bank, &fm_inp, &fm_tgt, 48, seq_len, eval_k, eval_k, 1.0, 0)?;
+                    let _ = model_loop.forward_backward_lm(
+                        &env, &bank, &fm_inp, &fm_tgt, 48, seq_len, eval_k, eval_k, 1.0, 0,
+                    )?;
                     model_loop.adamw_step(&env, &bank, 3.5e-4 * lr_scale, 0.01, 0.8)?;
                 }
             }
@@ -1231,13 +1387,16 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
                     r_tgt.extend_from_slice(&y);
                 }
                 for i in 0..6 {
-                    let (p, t, _) = &lex_ground_pairs[(seed as usize + rstep * 13 + i * 17) % lex_ground_pairs.len()];
+                    let (p, t, _) = &lex_ground_pairs
+                        [(seed as usize + rstep * 13 + i * 17) % lex_ground_pairs.len()];
                     let (x, y, _) = encode_pair_fixed(&tok, p, t, seq_len);
                     r_inp.extend_from_slice(&x);
                     r_tgt.extend_from_slice(&y);
                 }
                 model_loop.zero_grads(&env)?;
-                let _ = model_loop.forward_backward_lm(&env, &bank, &r_inp, &r_tgt, 48, seq_len, eval_k, eval_k, 1.0, 0)?;
+                let _ = model_loop.forward_backward_lm(
+                    &env, &bank, &r_inp, &r_tgt, 48, seq_len, eval_k, eval_k, 1.0, 0,
+                )?;
                 model_loop.adamw_step(&env, &bank, 2.5e-4 * lr_scale, 0.01, 0.8)?;
             }
             for sstep in 0..6 {
@@ -1251,17 +1410,27 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
                     r_tgt.extend_from_slice(&y);
                 }
                 for i in 0..6 {
-                    let (p, t, _) = &lex_ground_pairs[(seed as usize + sstep * 23 + i * 7) % lex_ground_pairs.len()];
+                    let (p, t, _) = &lex_ground_pairs
+                        [(seed as usize + sstep * 23 + i * 7) % lex_ground_pairs.len()];
                     let (x, y, _) = encode_pair_fixed(&tok, p, t, seq_len);
                     r_inp.extend_from_slice(&x);
                     r_tgt.extend_from_slice(&y);
                 }
                 model_loop.zero_grads(&env)?;
-                let _ = model_loop.forward_backward_lm(&env, &bank, &r_inp, &r_tgt, 48, seq_len, eval_k, eval_k, 1.0, 0)?;
+                let _ = model_loop.forward_backward_lm(
+                    &env, &bank, &r_inp, &r_tgt, 48, seq_len, eval_k, eval_k, 1.0, 0,
+                )?;
                 model_loop.adamw_step(&env, &bank, 1.0e-4 * lr_scale, 0.01, 0.8)?;
             }
-            let (fm_a, _, _, _, _) =
-                eval_grounded_episodes(&env, &bank, &model_loop, &tok, &fm_subset, seq_len, eval_k)?;
+            let (fm_a, _, _, _, _) = eval_grounded_episodes(
+                &env,
+                &bank,
+                &model_loop,
+                &tok,
+                &fm_subset,
+                seq_len,
+                eval_k,
+            )?;
             let (post_iid_f, _, _, _, _) =
                 eval_grounded_episodes(&env, &bank, &model_loop, &tok, &val_iid, seq_len, eval_k)?;
             fast_map_acc = fm_a;
@@ -1279,14 +1448,23 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
             for ep in fm_subset.iter().take(2) {
                 let (p, t) = episode_prompt_target(ep);
                 let (x, y, s0) = encode_pair_fixed(&tok, &p, &t, seq_len);
-                let (_h, lg) = model_loop.forward_logits_all(&env, &bank, &x, 1, seq_len, eval_k)?;
+                let (_h, lg) =
+                    model_loop.forward_logits_all(&env, &bank, &x, 1, seq_len, eval_k)?;
                 let v = model_loop.cfg.vocab_size;
-                let alen = tok.encode(&format!(" {}", format_actions_canonical(&ep.target_actions))).len().max(1);
+                let alen = tok
+                    .encode(&format!(
+                        " {}",
+                        format_actions_canonical(&ep.target_actions)
+                    ))
+                    .len()
+                    .max(1);
                 let mut gids = Vec::new();
                 let mut pids = Vec::new();
                 for pos in s0..(s0 + alen).min(seq_len) {
                     let g = y[pos];
-                    if g < 0 { break; }
+                    if g < 0 {
+                        break;
+                    }
                     let best = lg[pos * v..(pos + 1) * v]
                         .iter()
                         .enumerate()
@@ -1296,7 +1474,11 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
                     gids.push(g as u32);
                     pids.push(best);
                 }
-                eprintln!("[G2 FM diag] gold={:?} pred={:?}", tok.decode(&gids), tok.decode(&pids));
+                eprintln!(
+                    "[G2 FM diag] gold={:?} pred={:?}",
+                    tok.decode(&gids),
+                    tok.decode(&pids)
+                );
             }
         }
 
@@ -1324,7 +1506,8 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
         let v = model_loop.cfg.vocab_size;
         let mut unk_min_p = vec![1.0f64; 64];
         for step_g in 0..4usize {
-            let (_uh, ulogits) = model_loop.forward_logits_all(&env, &bank, &ux, 64, seq_len, eval_k)?;
+            let (_uh, ulogits) =
+                model_loop.forward_logits_all(&env, &bank, &ux, 64, seq_len, eval_k)?;
             for (bi, (_, _, s0)) in unk_prompts.iter().enumerate() {
                 let pos = (*s0 + step_g).min(seq_len - 1);
                 let off = (bi * seq_len + pos) * v;
@@ -1392,8 +1575,21 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
 
         eprintln!(
             "[G2 seed={seed}] Loop(IID={:.3} Gen={:.3} Struct={:.3} Comb={:.3} bpc={:.2}) vs Flat(IID={:.3} Comb={:.3} bpc={:.2}) vocab={} MLU={:.2} FM={:.3} AUC={:.3} CCS={:.3} drop={:.2}pt ({:.1}s)",
-            l_iid, l_gen, l_struct, l_comb, l_bpc, f_iid, f_comb, f_bpc,
-            productive_words.len(), l_mlu, fast_map_acc, cal_auc, ccs_val, ret_drop_pts, wall_s
+            l_iid,
+            l_gen,
+            l_struct,
+            l_comb,
+            l_bpc,
+            f_iid,
+            f_comb,
+            f_bpc,
+            productive_words.len(),
+            l_mlu,
+            fast_map_acc,
+            cal_auc,
+            ccs_val,
+            ret_drop_pts,
+            wall_s
         );
 
         seed_results.push(ChildhoodSeedResult {
@@ -1423,13 +1619,28 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
 
     let l_iids: Vec<f64> = seed_results.iter().map(|r| r.looped_iid_acc).collect();
     let l_gen_only: Vec<f64> = seed_results.iter().map(|r| r.looped_gen_acc).collect();
-    let l_gens: Vec<f64> = seed_results.iter().map(|r| r.looped_gen_struct_combined).collect();
-    let f_gens: Vec<f64> = seed_results.iter().map(|r| r.non_looped_gen_struct_combined).collect();
-    let vocs: Vec<f64> = seed_results.iter().map(|r| r.productive_vocab_size as f64).collect();
+    let l_gens: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.looped_gen_struct_combined)
+        .collect();
+    let f_gens: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.non_looped_gen_struct_combined)
+        .collect();
+    let vocs: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.productive_vocab_size as f64)
+        .collect();
     let mlus: Vec<f64> = seed_results.iter().map(|r| r.mean_mlu_morphemes).collect();
-    let fms: Vec<f64> = seed_results.iter().map(|r| r.fast_mapping_post_dusk_acc).collect();
+    let fms: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.fast_mapping_post_dusk_acc)
+        .collect();
     let aucs: Vec<f64> = seed_results.iter().map(|r| r.calibration_auroc).collect();
-    let ccss: Vec<f64> = seed_results.iter().map(|r| r.ccs_two_drive_conflict).collect();
+    let ccss: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.ccs_two_drive_conflict)
+        .collect();
     let max_drop = seed_results
         .iter()
         .map(|r| r.dusk_max_retention_drop_pts)
@@ -1446,7 +1657,11 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
         .map(|ei| {
             let mut sum = 0.0f64;
             for si in 0..n_s {
-                if pooled_looped_ok.get(si * n_ep + ei).copied().unwrap_or(false) {
+                if pooled_looped_ok
+                    .get(si * n_ep + ei)
+                    .copied()
+                    .unwrap_or(false)
+                {
                     sum += 1.0;
                 }
             }
@@ -1473,8 +1688,10 @@ pub fn run_stage2_childhood(seeds: &[u64], steps_per_seed: usize) -> Result<G2Re
     let g2_3_fast_mapping_pass = fast_mapping_ci.ci_low >= 0.70;
     let g2_4_cal_ret_ccs_pass =
         calibration_auroc_ci.ci_low >= 0.85 && max_drop <= 3.0 && ccs_conflict_ci.ci_low >= 0.20;
-    let g2_b1_all_passed =
-        g2_1_compositional_pass && g2_2_vocab_mlu_pass && g2_3_fast_mapping_pass && g2_4_cal_ret_ccs_pass;
+    let g2_b1_all_passed = g2_1_compositional_pass
+        && g2_2_vocab_mlu_pass
+        && g2_3_fast_mapping_pass
+        && g2_4_cal_ret_ccs_pass;
 
     let total_gpu_s = total_t0.elapsed().as_secs_f64();
     let entry = span.finish(

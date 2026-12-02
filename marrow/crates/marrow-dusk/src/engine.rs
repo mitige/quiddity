@@ -126,12 +126,8 @@ impl DuskEngine {
         )?;
 
         // Phase 4: Consolidation gradient steps guarded by KS-1 3-point retention kill-switch
-        let consolidation = run_consolidation_with_ks1(
-            target,
-            &combined_batch,
-            probes,
-            &self.config.consolidate,
-        )?;
+        let consolidation =
+            run_consolidation_with_ks1(target, &combined_batch, probes, &self.config.consolidate)?;
 
         // Phase 5: Post-distillation pruning + Dusk Reflection (mirror argument & Gollwitzer rules)
         let phase5 = prune_and_reflect(

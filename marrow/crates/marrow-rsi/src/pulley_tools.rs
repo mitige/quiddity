@@ -513,10 +513,7 @@ pub struct PulleyMemoryScorer {
 impl PulleyMemoryScorer {
     pub fn from_verified(tool: VerifiedPulleyTool) -> Result<Self> {
         if tool.slot != PulleyToolSlot::MemoryScorer {
-            bail!(
-                "expected MemoryScorer tool, got {:?}",
-                tool.slot
-            );
+            bail!("expected MemoryScorer tool, got {:?}", tool.slot);
         }
         let short_sha = &tool.wasm_sha256[..tool.wasm_sha256.len().min(12)];
         Ok(Self {
@@ -645,10 +642,7 @@ impl PulleyBeamReranker {
         Self::from_verified(verified)
     }
 
-    pub fn rank_candidate(
-        &self,
-        features: &BeamCandidateFeatures,
-    ) -> Result<WasmRunOutcome<i32>> {
+    pub fn rank_candidate(&self, features: &BeamCandidateFeatures) -> Result<WasmRunOutcome<i32>> {
         self.rank_candidate_raw(&features.to_i32_words())
     }
 
@@ -851,8 +845,7 @@ impl PulleyToolSuite {
             compiler,
             Arc::clone(&sandbox),
         )?);
-        let beam_reranker =
-            PulleyBeamReranker::compile_default(compiler, Arc::clone(&sandbox))?;
+        let beam_reranker = PulleyBeamReranker::compile_default(compiler, Arc::clone(&sandbox))?;
         let loop_exit_policy =
             PulleyLoopExitPolicy::compile_default(compiler, Arc::clone(&sandbox))?;
         let replay_priority =
@@ -883,19 +876,49 @@ fn run_slot_verification_probes(
         PulleyToolSlot::MemoryScorer => {
             let probes: Vec<[i32; 18]> = vec![
                 // High relevance + high tag + high CCS + fresh
-                [0b1111, 400, 300, 150, 150, 4, 1000, 0, 950, 900, 880, 750, 910, 900, 850, 5, 4, 1],
+                [
+                    0b1111, 400, 300, 150, 150, 4, 1000, 0, 950, 900, 880, 750, 910, 900, 850, 5,
+                    4, 1,
+                ],
                 // Moderate relevance, BM25-only (absent channels = -1)
-                [0b0010, 0, 1000, 0, 0, 3, 2500, 0, -1, 650, -1, -1, 650, 400, 700, 120, 1, 0],
+                [
+                    0b0010, 0, 1000, 0, 0, 3, 2500, 0, -1, 650, -1, -1, 650, 400, 700, 120, 1, 0,
+                ],
                 // Low relevance, old, zero links
-                [0b0011, 500, 500, 0, 0, 2, 50000, 0, 100, 50, -1, -1, 75, 100, 300, 40000, 0, 0],
+                [
+                    0b0011, 500, 500, 0, 0, 2, 50000, 0, 100, 50, -1, -1, 75, 100, 300, 40000, 0, 0,
+                ],
                 // Extreme boundary values (overflow test)
-                [0b1111, 1000, 1000, 1000, 1000, 64, i32::MAX, 0, 1000, 1000, 1000, 1000, 1000, 1000, 1000, i32::MAX, 10_000, 1],
+                [
+                    0b1111,
+                    1000,
+                    1000,
+                    1000,
+                    1000,
+                    64,
+                    i32::MAX,
+                    0,
+                    1000,
+                    1000,
+                    1000,
+                    1000,
+                    1000,
+                    1000,
+                    1000,
+                    i32::MAX,
+                    10_000,
+                    1,
+                ],
                 // Zeroed input
                 [0; 18],
                 // Dense-only high match
-                [0b0001, 1000, 0, 0, 0, 0, 500, 0, 820, -1, -1, -1, 820, 600, 780, 10, 2, 0],
+                [
+                    0b0001, 1000, 0, 0, 0, 0, 500, 0, 820, -1, -1, -1, 820, 600, 780, 10, 2, 0,
+                ],
                 // High salience tag vs medium base fusion
-                [0b0111, 400, 400, 200, 0, 5, 800, 0, 500, 500, 500, -1, 500, 990, 900, 20, 3, 1],
+                [
+                    0b0111, 400, 400, 200, 0, 5, 800, 0, 500, 500, 500, -1, 500, 990, 900, 20, 3, 1,
+                ],
                 // Negative defensive edge case
                 [0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, 0, 0, 0, -5, -2, 0],
             ];

@@ -71,12 +71,8 @@ impl NvmlMonitor {
                 Err(e) => last_err = Some(e),
             }
         }
-        let lib = loaded.ok_or_else(|| {
-            anyhow!(
-                "Failed to dlopen libnvidia-ml.so.1: {:?}",
-                last_err
-            )
-        })?;
+        let lib =
+            loaded.ok_or_else(|| anyhow!("Failed to dlopen libnvidia-ml.so.1: {:?}", last_err))?;
 
         unsafe {
             let fn_init: Symbol<unsafe extern "C" fn() -> NvmlReturn> = lib
@@ -90,21 +86,16 @@ impl NvmlMonitor {
 
             let fn_shutdown: Symbol<unsafe extern "C" fn() -> NvmlReturn> =
                 lib.get(b"nvmlShutdown\0")?;
-            let fn_get_handle: Symbol<
-                unsafe extern "C" fn(u32, *mut NvmlDevice) -> NvmlReturn,
-            > = lib
-                .get(b"nvmlDeviceGetHandleByIndex_v2\0")
-                .or_else(|_| lib.get(b"nvmlDeviceGetHandleByIndex\0"))?;
+            let fn_get_handle: Symbol<unsafe extern "C" fn(u32, *mut NvmlDevice) -> NvmlReturn> =
+                lib.get(b"nvmlDeviceGetHandleByIndex_v2\0")
+                    .or_else(|_| lib.get(b"nvmlDeviceGetHandleByIndex\0"))?;
             let fn_mem_info: Symbol<
                 unsafe extern "C" fn(NvmlDevice, *mut NvmlMemory) -> NvmlReturn,
             > = lib.get(b"nvmlDeviceGetMemoryInfo\0")?;
-            let fn_power_usage: Symbol<
-                unsafe extern "C" fn(NvmlDevice, *mut u32) -> NvmlReturn,
-            > = lib.get(b"nvmlDeviceGetPowerUsage\0")?;
-            let fn_total_energy: Option<
-                unsafe extern "C" fn(NvmlDevice, *mut u64) -> NvmlReturn,
-            > = lib
-                .get::<unsafe extern "C" fn(NvmlDevice, *mut u64) -> NvmlReturn>(
+            let fn_power_usage: Symbol<unsafe extern "C" fn(NvmlDevice, *mut u32) -> NvmlReturn> =
+                lib.get(b"nvmlDeviceGetPowerUsage\0")?;
+            let fn_total_energy: Option<unsafe extern "C" fn(NvmlDevice, *mut u64) -> NvmlReturn> =
+                lib.get::<unsafe extern "C" fn(NvmlDevice, *mut u64) -> NvmlReturn>(
                     b"nvmlDeviceGetTotalEnergyConsumption\0",
                 )
                 .ok()
@@ -148,7 +139,8 @@ impl NvmlMonitor {
             }
             let _ = (self.fn_power_usage)(self.device, &mut power_mw);
             let _ = (self.fn_util_rates)(self.device, &mut util);
-            let _ = (self.fn_temperature)(self.device, 0 /* NVML_TEMPERATURE_GPU */, &mut temp);
+            let _ =
+                (self.fn_temperature)(self.device, 0 /* NVML_TEMPERATURE_GPU */, &mut temp);
         }
 
         let total_energy_joules = self.fn_total_energy.and_then(|f| {

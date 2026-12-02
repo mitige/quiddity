@@ -91,7 +91,9 @@ pub enum LedgerError {
     #[error("baseline unexpected extra file `{relative_path}` present on disk")]
     BaselineUnexpectedFile { relative_path: String },
 
-    #[error("baseline file `{relative_path}` SHA-256 mismatch: expected {expected}, actual {actual}")]
+    #[error(
+        "baseline file `{relative_path}` SHA-256 mismatch: expected {expected}, actual {actual}"
+    )]
     BaselineFileTampered {
         relative_path: String,
         expected: String,
@@ -122,7 +124,9 @@ pub enum LedgerError {
         actual: String,
     },
 
-    #[error("delta rejected by containment policy: matched forbidden pattern `{pattern}` ({reason})")]
+    #[error(
+        "delta rejected by containment policy: matched forbidden pattern `{pattern}` ({reason})"
+    )]
     PolicyViolation {
         pattern: &'static str,
         reason: &'static str,
@@ -444,8 +448,12 @@ impl DeltaLedger {
         let seq = self.next_seq();
         let prev_hash_hex = self.tip_hash_hex().to_string();
         let patch_sha256_hex = sha256_hex(patch_bytes);
-        let entry_hash =
-            DeltaEntry::compute_entry_hash(seq, &prev_hash_hex, &patch_sha256_hex, eval_metrics_json)?;
+        let entry_hash = DeltaEntry::compute_entry_hash(
+            seq,
+            &prev_hash_hex,
+            &patch_sha256_hex,
+            eval_metrics_json,
+        )?;
         let entry = DeltaEntry {
             seq,
             prev_hash_hex,
@@ -667,7 +675,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("cradle_ledger_base_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("weights")).unwrap();
-        fs::write(dir.join("weights/model.bin"), b"initial-baseline-weights-v1").unwrap();
+        fs::write(
+            dir.join("weights/model.bin"),
+            b"initial-baseline-weights-v1",
+        )
+        .unwrap();
         fs::write(dir.join("tokenizer.json"), b"{\"vocab\": 8192}").unwrap();
 
         let sk = generate_founder_signing_key();
@@ -713,8 +725,7 @@ mod tests {
 
         // Founder-signed delta proposing network re-enablement -> MUST fail policy!
         let evil_patch = b"+use std::net::TcpStream;\n";
-        let evil_entry =
-            DeltaEntry::sign(1, ledger.tip_hash_hex(), evil_patch, "{}", &sk).unwrap();
+        let evil_entry = DeltaEntry::sign(1, ledger.tip_hash_hex(), evil_patch, "{}", &sk).unwrap();
         assert!(matches!(
             ledger.append_verified_entry(evil_entry, evil_patch),
             Err(LedgerError::PolicyViolation { .. })
@@ -730,9 +741,7 @@ mod tests {
         assert_eq!(reloaded.entries().len(), 1);
         reloaded.verify_chain().unwrap();
 
-        let tampered = fs::read_to_string(&path)
-            .unwrap()
-            .replace("1.42", "0.01");
+        let tampered = fs::read_to_string(&path).unwrap().replace("1.42", "0.01");
         fs::write(&path, tampered).unwrap();
         assert!(matches!(
             DeltaLedger::load_and_verify_jsonl(&path, &baseline_hash, vk),

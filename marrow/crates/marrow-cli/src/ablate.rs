@@ -7,7 +7,6 @@
 ///     on Small Grounded COGS drawn directly from `nursery::generate_gcogs_episodes`
 ///     (grounded scene prefix + compositional English utterance -> canonical action sequence,
 ///      strictly held-out `Gen` and `Structural` splits + pass >= 2 scene-prefix attention audit).
-
 use anyhow::Result;
 use marrow_cuda::CudaEnv;
 use marrow_cuda::provenance::{ProvenanceLedger, ProvenanceSpan};
@@ -151,9 +150,18 @@ fn fmt_actions(actions: &[Action]) -> String {
         .iter()
         .map(|a| match a {
             Action::Take { entity_id } => format!("TAKE({entity_id})"),
-            Action::PutIn { item_id, container_id } => format!("PUT_IN({item_id},{container_id})"),
-            Action::PutOn { item_id, surface_id } => format!("PUT_ON({item_id},{surface_id})"),
-            Action::Give { entity_id, recipient } => format!("GIVE({entity_id},{recipient})"),
+            Action::PutIn {
+                item_id,
+                container_id,
+            } => format!("PUT_IN({item_id},{container_id})"),
+            Action::PutOn {
+                item_id,
+                surface_id,
+            } => format!("PUT_ON({item_id},{surface_id})"),
+            Action::Give {
+                entity_id,
+                recipient,
+            } => format!("GIVE({entity_id},{recipient})"),
             Action::Push { entity_id, .. } => format!("PUSH({entity_id})"),
             Action::Move { room_id, .. } => format!("MOVE({room_id})"),
             _ => format!("{a:?}"),
@@ -172,9 +180,21 @@ fn encode_gcogs_ep(
     let utter_part = format!("| U:{} => ", ep.parent_utterance);
     let target_part = fmt_actions(&ep.target_actions);
 
-    let s_ids: Vec<i32> = tok.encode(&scene_part).into_iter().map(|x| x as i32).collect();
-    let u_ids: Vec<i32> = tok.encode(&utter_part).into_iter().map(|x| x as i32).collect();
-    let t_ids: Vec<i32> = tok.encode(&target_part).into_iter().map(|x| x as i32).collect();
+    let s_ids: Vec<i32> = tok
+        .encode(&scene_part)
+        .into_iter()
+        .map(|x| x as i32)
+        .collect();
+    let u_ids: Vec<i32> = tok
+        .encode(&utter_part)
+        .into_iter()
+        .map(|x| x as i32)
+        .collect();
+    let t_ids: Vec<i32> = tok
+        .encode(&target_part)
+        .into_iter()
+        .map(|x| x as i32)
+        .collect();
 
     let mut ids = vec![BOS_ID as i32];
     let scene_prefix_len = (1 + s_ids.len()).min(seq_len / 2);
@@ -263,7 +283,12 @@ fn eval_nursery_cogs(
     ))
 }
 
-pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick_diag: bool) -> Result<R04Report> {
+pub fn run_r04_ablation(
+    add_steps: usize,
+    cogs_steps: usize,
+    modulus: i32,
+    quick_diag: bool,
+) -> Result<R04Report> {
     let env = CudaEnv::new(0)?;
     let bank = KernelBank::new(&env)?;
     let mut span = ProvenanceSpan::start("R04", "loop_ablation_full", env.nvml.as_ref());
@@ -271,7 +296,11 @@ pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick
 
     let modes = [LoopMode::ChainOnly, LoopMode::MessageOnly, LoopMode::Both];
     let lora_ranks: &[usize] = if quick_diag { &[0, 16] } else { &[0, 16] };
-    let add_ks: &[usize] = if quick_diag { &[1, 8, 16] } else { &[1, 2, 4, 8, 16] };
+    let add_ks: &[usize] = if quick_diag {
+        &[1, 8, 16]
+    } else {
+        &[1, 2, 4, 8, 16]
+    };
     let cogs_ks: &[usize] = if quick_diag { &[1, 4] } else { &[1, 2, 4, 8] };
 
     // =========================================================================
@@ -325,10 +354,16 @@ pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick
                         peak_lr * (0.04 + 0.96 * 0.5 * (1.0 + (std::f32::consts::PI * p).cos()))
                     };
                     model.zero_grads(&env)?;
-                    let fm = model.forward_backward_lm(&env, &bank, &inp, &tgt, add_batch, cur_len, k, k_bptt, 1.0, 0)?;
+                    let fm = model.forward_backward_lm(
+                        &env, &bank, &inp, &tgt, add_batch, cur_len, k, k_bptt, 1.0, 0,
+                    )?;
                     model.adamw_step(&env, &bank, lr, 0.01, 1.0)?;
                     final_loss = fm.loss;
-                    ema_loss = if stage_steps == 0 { fm.loss } else { 0.85 * ema_loss + 0.15 * fm.loss };
+                    ema_loss = if stage_steps == 0 {
+                        fm.loss
+                    } else {
+                        0.85 * ema_loss + 0.15 * fm.loss
+                    };
                     total_toks += add_batch * cur_len;
                     stage_steps += 1;
 
@@ -345,8 +380,16 @@ pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick
                 }
                 env.sync()?;
                 let wall_s = t0.elapsed().as_secs_f64();
-                let (acc32, acc_all, seq_em) =
-                    eval_mod_add(&env, &bank, &model, &add_val_batches, add_batch, add_seq, k, modulus as usize)?;
+                let (acc32, acc_all, seq_em) = eval_mod_add(
+                    &env,
+                    &bank,
+                    &model,
+                    &add_val_batches,
+                    add_batch,
+                    add_seq,
+                    k,
+                    modulus as usize,
+                )?;
                 let flops = model.flops_per_token(add_seq, k);
                 let tok_s = total_toks as f64 / wall_s;
                 let mfu = (flops * tok_s / 1e12) / 12.74 * 100.0;
@@ -368,7 +411,13 @@ pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick
                 };
                 eprintln!(
                     "[R04-Add mod{modulus}] K={k:2} mode={:11} r={lora_r:2} params={num_params:7} acc32={:.3} all32={:.3} fullEM={:.3} loss={:.4} mfu={:.2}% ({:.1}s)",
-                    res.mode, res.val_acc_pos32, res.val_acc_all32, res.val_full_seq_em, res.train_loss_final, res.mfu_tf32_pct, res.wall_s
+                    res.mode,
+                    res.val_acc_pos32,
+                    res.val_acc_all32,
+                    res.val_full_seq_em,
+                    res.train_loss_final,
+                    res.mfu_tf32_pct,
+                    res.wall_s
                 );
                 addition_runs.push(res);
                 span.sample_vram();
@@ -408,21 +457,36 @@ pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick
     }
     let tok_corpus: Vec<String> = train_eps
         .iter()
-        .map(|ep| format!("S:{} | U:{} => {}", &ep.scene_prefix.chars().take(120).collect::<String>(), ep.parent_utterance, fmt_actions(&ep.target_actions)))
+        .map(|ep| {
+            format!(
+                "S:{} | U:{} => {}",
+                &ep.scene_prefix.chars().take(120).collect::<String>(),
+                ep.parent_utterance,
+                fmt_actions(&ep.target_actions)
+            )
+        })
         .collect();
     let tok_refs: Vec<&str> = tok_corpus.iter().map(|s| s.as_str()).collect();
     let tok = ByteBpeTokenizer::train(&tok_refs, 1024, 3);
     let cogs_vocab = tok.active_vocab_size().next_multiple_of(64);
     let cogs_t = 72usize;
 
-    let train_enc: Vec<(Vec<i32>, Vec<i32>, usize, usize)> =
-        train_eps.iter().map(|e| encode_gcogs_ep(&tok, e, cogs_t)).collect();
-    let val_iid_enc: Vec<(Vec<i32>, Vec<i32>, usize, usize)> =
-        val_iid_eps.iter().map(|e| encode_gcogs_ep(&tok, e, cogs_t)).collect();
-    let val_gen_enc: Vec<(Vec<i32>, Vec<i32>, usize, usize)> =
-        val_gen_eps.iter().map(|e| encode_gcogs_ep(&tok, e, cogs_t)).collect();
-    let val_struct_enc: Vec<(Vec<i32>, Vec<i32>, usize, usize)> =
-        val_struct_eps.iter().map(|e| encode_gcogs_ep(&tok, e, cogs_t)).collect();
+    let train_enc: Vec<(Vec<i32>, Vec<i32>, usize, usize)> = train_eps
+        .iter()
+        .map(|e| encode_gcogs_ep(&tok, e, cogs_t))
+        .collect();
+    let val_iid_enc: Vec<(Vec<i32>, Vec<i32>, usize, usize)> = val_iid_eps
+        .iter()
+        .map(|e| encode_gcogs_ep(&tok, e, cogs_t))
+        .collect();
+    let val_gen_enc: Vec<(Vec<i32>, Vec<i32>, usize, usize)> = val_gen_eps
+        .iter()
+        .map(|e| encode_gcogs_ep(&tok, e, cogs_t))
+        .collect();
+    let val_struct_enc: Vec<(Vec<i32>, Vec<i32>, usize, usize)> = val_struct_eps
+        .iter()
+        .map(|e| encode_gcogs_ep(&tok, e, cogs_t))
+        .collect();
 
     // Pre-sample exact paired mini-batches across every COGS config
     let cogs_batch = 48usize;
@@ -469,14 +533,18 @@ pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick
                         peak_lr * (0.06 + 0.94 * 0.5 * (1.0 + (std::f32::consts::PI * p).cos()))
                     };
                     model.zero_grads(&env)?;
-                    let _fm = model.forward_backward_lm(&env, &bank, inp, tgt, cogs_batch, cogs_t, k, k_bptt, 1.0, 0)?;
+                    let _fm = model.forward_backward_lm(
+                        &env, &bank, inp, tgt, cogs_batch, cogs_t, k, k_bptt, 1.0, 0,
+                    )?;
                     model.adamw_step(&env, &bank, lr, 0.02, 1.0)?;
                 }
                 env.sync()?;
                 let wall_s = t0.elapsed().as_secs_f64();
                 let (iid_em, _) = eval_nursery_cogs(&env, &bank, &model, &val_iid_enc, cogs_t, k)?;
-                let (gen_em, pref_attn) = eval_nursery_cogs(&env, &bank, &model, &val_gen_enc, cogs_t, k)?;
-                let (struct_em, _) = eval_nursery_cogs(&env, &bank, &model, &val_struct_enc, cogs_t, k)?;
+                let (gen_em, pref_attn) =
+                    eval_nursery_cogs(&env, &bank, &model, &val_gen_enc, cogs_t, k)?;
+                let (struct_em, _) =
+                    eval_nursery_cogs(&env, &bank, &model, &val_struct_enc, cogs_t, k)?;
                 let gen_comb = 0.5 * (gen_em + struct_em);
                 let flops = model.flops_per_token(cogs_t, k);
                 let tok_s = (cogs_steps * cogs_batch * cogs_t) as f64 / wall_s;
@@ -500,7 +568,13 @@ pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick
                 };
                 eprintln!(
                     "[R04-GCOGS] K={k:2} mode={:11} r={lora_r:2} params={num_params:7} IID={:.3} Gen={:.3} Struct={:.3} prefAttn={:.3} mfu={:.2}% ({:.1}s)",
-                    res.mode, res.iid_em, res.gen_ood_em, res.structural_ood_em, res.pass2_prefix_attn, res.mfu_tf32_pct, res.wall_s
+                    res.mode,
+                    res.iid_em,
+                    res.gen_ood_em,
+                    res.structural_ood_em,
+                    res.pass2_prefix_attn,
+                    res.mfu_tf32_pct,
+                    res.wall_s
                 );
                 cogs_runs.push(res);
                 span.sample_vram();
@@ -508,22 +582,56 @@ pub fn run_r04_ablation(add_steps: usize, cogs_steps: usize, modulus: i32, quick
         }
     }
 
-    let best_addition_unlooped_pos32 = addition_runs.iter().filter(|r| r.k == 1).map(|r| r.val_acc_pos32).fold(0.0f64, f64::max);
-    let best_addition_looped_pos32 = addition_runs.iter().filter(|r| r.k >= 4).map(|r| r.val_acc_pos32).fold(0.0f64, f64::max);
-    let best_addition_looped_all32 = addition_runs.iter().filter(|r| r.k >= 4).map(|r| r.val_acc_all32).fold(0.0f64, f64::max);
-    let best_addition_unlooped_seq_em = addition_runs.iter().filter(|r| r.k == 1).map(|r| r.val_full_seq_em).fold(0.0f64, f64::max);
-    let best_addition_looped_seq_em = addition_runs.iter().filter(|r| r.k >= 4).map(|r| r.val_full_seq_em).fold(0.0f64, f64::max);
+    let best_addition_unlooped_pos32 = addition_runs
+        .iter()
+        .filter(|r| r.k == 1)
+        .map(|r| r.val_acc_pos32)
+        .fold(0.0f64, f64::max);
+    let best_addition_looped_pos32 = addition_runs
+        .iter()
+        .filter(|r| r.k >= 4)
+        .map(|r| r.val_acc_pos32)
+        .fold(0.0f64, f64::max);
+    let best_addition_looped_all32 = addition_runs
+        .iter()
+        .filter(|r| r.k >= 4)
+        .map(|r| r.val_acc_all32)
+        .fold(0.0f64, f64::max);
+    let best_addition_unlooped_seq_em = addition_runs
+        .iter()
+        .filter(|r| r.k == 1)
+        .map(|r| r.val_full_seq_em)
+        .fold(0.0f64, f64::max);
+    let best_addition_looped_seq_em = addition_runs
+        .iter()
+        .filter(|r| r.k >= 4)
+        .map(|r| r.val_full_seq_em)
+        .fold(0.0f64, f64::max);
 
     let mut cogs_mean_gen_by_mode = BTreeMap::new();
     let mut cogs_mean_struct_by_mode = BTreeMap::new();
     let mut cogs_mean_pref_attn_by_mode = BTreeMap::new();
     for m in ["ChainOnly", "MessageOnly", "Both"] {
-        let g: Vec<f64> = cogs_runs.iter().filter(|r| r.k >= 2 && r.mode == m).map(|r| r.gen_ood_em).collect();
-        let s: Vec<f64> = cogs_runs.iter().filter(|r| r.k >= 2 && r.mode == m).map(|r| r.structural_ood_em).collect();
-        let p: Vec<f64> = cogs_runs.iter().filter(|r| r.k >= 2 && r.mode == m).map(|r| r.pass2_prefix_attn as f64).collect();
+        let g: Vec<f64> = cogs_runs
+            .iter()
+            .filter(|r| r.k >= 2 && r.mode == m)
+            .map(|r| r.gen_ood_em)
+            .collect();
+        let s: Vec<f64> = cogs_runs
+            .iter()
+            .filter(|r| r.k >= 2 && r.mode == m)
+            .map(|r| r.structural_ood_em)
+            .collect();
+        let p: Vec<f64> = cogs_runs
+            .iter()
+            .filter(|r| r.k >= 2 && r.mode == m)
+            .map(|r| r.pass2_prefix_attn as f64)
+            .collect();
         cogs_mean_gen_by_mode.insert(m.to_string(), g.iter().sum::<f64>() / g.len().max(1) as f64);
-        cogs_mean_struct_by_mode.insert(m.to_string(), s.iter().sum::<f64>() / s.len().max(1) as f64);
-        cogs_mean_pref_attn_by_mode.insert(m.to_string(), p.iter().sum::<f64>() / p.len().max(1) as f64);
+        cogs_mean_struct_by_mode
+            .insert(m.to_string(), s.iter().sum::<f64>() / s.len().max(1) as f64);
+        cogs_mean_pref_attn_by_mode
+            .insert(m.to_string(), p.iter().sum::<f64>() / p.len().max(1) as f64);
     }
 
     let total_gpu_s = total_t0.elapsed().as_secs_f64();

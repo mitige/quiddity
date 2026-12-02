@@ -187,10 +187,18 @@ pub fn generate_continual_task_data(
 ) -> (Vec<(Vec<f32>, usize)>, Vec<(Vec<f32>, usize)>) {
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed ^ 0xA1B2_C3D4_u64);
     let prototypes: [[f32; 16]; 4] = [
-        [1.5, 1.5, 1.5, 1.5, -0.8, -0.8, -0.8, -0.8, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0],
-        [-1.5, -1.5, -1.5, -1.5, 0.8, 0.8, 0.8, 0.8, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0],
-        [0.8, 0.8, 0.8, 0.8, 0.0, 0.0, 0.0, 0.0, 1.5, 1.5, 1.5, 1.5, -1.0, -1.0, -1.0, -1.0],
-        [-0.8, -0.8, -0.8, -0.8, 0.0, 0.0, 0.0, 0.0, -1.5, -1.5, -1.5, -1.5, 1.0, 1.0, 1.0, 1.0],
+        [
+            1.5, 1.5, 1.5, 1.5, -0.8, -0.8, -0.8, -0.8, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0,
+        ],
+        [
+            -1.5, -1.5, -1.5, -1.5, 0.8, 0.8, 0.8, 0.8, 0.5, 0.5, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0,
+        ],
+        [
+            0.8, 0.8, 0.8, 0.8, 0.0, 0.0, 0.0, 0.0, 1.5, 1.5, 1.5, 1.5, -1.0, -1.0, -1.0, -1.0,
+        ],
+        [
+            -0.8, -0.8, -0.8, -0.8, 0.0, 0.0, 0.0, 0.0, -1.5, -1.5, -1.5, -1.5, 1.0, 1.0, 1.0, 1.0,
+        ],
     ];
 
     let mut sample_class = |cls: usize, n: usize| -> Vec<(Vec<f32>, usize)> {
@@ -305,9 +313,10 @@ pub fn run_r07_forgetting_reduction_experiment(seed: u64) -> Result<ForgettingEx
     cfg.consolidate.ks1_max_drop_pts = 3.0;
 
     let engine = DuskEngine::new(cfg);
-    let probes = vec![RetentionProbe::new("task_a_retention", |m: &ToyContinualMlp| {
-        m.evaluate_accuracy_pct(&task_a_probe)
-    })];
+    let probes = vec![RetentionProbe::new(
+        "task_a_retention",
+        |m: &ToyContinualMlp| m.evaluate_accuracy_pct(&task_a_probe),
+    )];
     let report = engine.run_dusk_cycle(&mut memory, &mut dusk_mlp, &probes, &[], &[], ts + 20)?;
 
     let dusk_task_a_pct = dusk_mlp.evaluate_accuracy_pct(&task_a_probe);

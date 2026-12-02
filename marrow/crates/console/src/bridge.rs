@@ -182,22 +182,23 @@ impl PrimordBridge {
                     path: tmp_path.clone(),
                     source,
                 })?;
-            f.write_all(payload.as_bytes()).map_err(|source| ConsoleError::Io {
-                path: tmp_path.clone(),
-                source,
-            })?;
+            f.write_all(payload.as_bytes())
+                .map_err(|source| ConsoleError::Io {
+                    path: tmp_path.clone(),
+                    source,
+                })?;
             f.sync_all().map_err(|source| ConsoleError::Io {
                 path: tmp_path.clone(),
                 source,
             })?;
             drop(f);
 
-            fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o444)).map_err(|source| {
-                ConsoleError::Io {
+            fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o444)).map_err(
+                |source| ConsoleError::Io {
                     path: tmp_path.clone(),
                     source,
-                }
-            })?;
+                },
+            )?;
 
             // Atomic link never overwrites an existing file or symlink; target appears already 0o444.
             match fs::hard_link(&tmp_path, &target) {
@@ -273,7 +274,9 @@ impl PrimordBridge {
             if (mode & 0o333) != 0 {
                 return Err(ConsoleError::BoundaryViolation {
                     path,
-                    reason: format!("inbox message has non-readonly mode {mode:04o} (must be 0444)"),
+                    reason: format!(
+                        "inbox message has non-readonly mode {mode:04o} (must be 0444)"
+                    ),
                 });
             }
 
@@ -285,7 +288,8 @@ impl PrimordBridge {
             if !env.verify_integrity() {
                 return Err(ConsoleError::BoundaryViolation {
                     path,
-                    reason: "parent envelope failed data_only or sanitized_sha256 check".to_string(),
+                    reason: "parent envelope failed data_only or sanitized_sha256 check"
+                        .to_string(),
                 });
             }
             envelopes.push(env);
@@ -333,7 +337,8 @@ impl PrimordBridge {
         let raw_sha256 = sha256_hex(raw_rollout.as_ref().as_bytes());
         let (clean_task_id, _, _) = self.renderer.sanitize_text(task_id.as_ref());
         let (clean_rollout, _, _) = self.renderer.sanitize_text(raw_rollout.as_ref());
-        let clean_code = code_proposal.map(|c| sanitize_code_preserve_newlines(c, self.renderer.max_entry_bytes));
+        let clean_code = code_proposal
+            .map(|c| sanitize_code_preserve_newlines(c, self.renderer.max_entry_bytes));
 
         let env = ChildEnvelope {
             seq,
@@ -369,10 +374,11 @@ impl PrimordBridge {
                 reason: "opened outbox descriptor is not a regular file".to_string(),
             });
         }
-        file.write_all(line.as_bytes()).map_err(|source| ConsoleError::Io {
-            path: outbox.clone(),
-            source,
-        })?;
+        file.write_all(line.as_bytes())
+            .map_err(|source| ConsoleError::Io {
+                path: outbox.clone(),
+                source,
+            })?;
         file.sync_data().map_err(|source| ConsoleError::Io {
             path: outbox.clone(),
             source,
@@ -596,7 +602,8 @@ impl ParentDependencyLedger {
                     reason: format!("PDR ledger tampered entry_sha256 at seq={}", rec.seq),
                 });
             }
-            if parent_detached && (rec.parent_in_loop || rec.intervention != InterventionLevel::None)
+            if parent_detached
+                && (rec.parent_in_loop || rec.intervention != InterventionLevel::None)
             {
                 return Err(ConsoleError::BoundaryViolation {
                     path,
@@ -667,12 +674,19 @@ impl ParentDependencyLedger {
         if !parent_in_loop && intervention != InterventionLevel::None {
             return Err(ConsoleError::BoundaryViolation {
                 path: self.path.clone(),
-                reason: "inconsistent PDR record: intervention != None while parent_in_loop == false"
-                    .to_string(),
+                reason:
+                    "inconsistent PDR record: intervention != None while parent_in_loop == false"
+                        .to_string(),
             });
         }
 
-        self.append_raw_record(clean_task_id, clean_domain, intervention, passed, parent_in_loop)
+        self.append_raw_record(
+            clean_task_id,
+            clean_domain,
+            intervention,
+            passed,
+            parent_in_loop,
+        )
     }
 
     /// Writes an irreversible hash-chained ledger seal locking `parent_in_loop = false` (Axiom A5).
@@ -801,10 +815,11 @@ impl ParentDependencyLedger {
                 path: self.path.clone(),
                 source,
             })?;
-        file.write_all(line.as_bytes()).map_err(|source| ConsoleError::Io {
-            path: self.path.clone(),
-            source,
-        })?;
+        file.write_all(line.as_bytes())
+            .map_err(|source| ConsoleError::Io {
+                path: self.path.clone(),
+                source,
+            })?;
         file.sync_data().map_err(|source| ConsoleError::Io {
             path: self.path.clone(),
             source,
@@ -949,7 +964,10 @@ fn wilson_95_ci(k: usize, n: usize) -> (f64, f64) {
     let denom = 1.0 + z2 / nf;
     let center = (p + z2 / (2.0 * nf)) / denom;
     let half = (z / denom) * ((p * (1.0 - p) / nf) + (z2 / (4.0 * nf * nf))).sqrt();
-    ((center - half).clamp(0.0, 1.0), (center + half).clamp(0.0, 1.0))
+    (
+        (center - half).clamp(0.0, 1.0),
+        (center + half).clamp(0.0, 1.0),
+    )
 }
 
 #[cfg(test)]
@@ -1065,7 +1083,9 @@ mod tests {
                 1,
                 "rust_01",
                 "Thinking\x1b[32m carefully\x1b[0m",
-                Some("pub fn solve(a: i32) -> i32 {\n    // safe\x1b[31m\n    a.wrapping_add(1)\n}"),
+                Some(
+                    "pub fn solve(a: i32) -> i32 {\n    // safe\x1b[31m\n    a.wrapping_add(1)\n}",
+                ),
                 false,
                 6,
                 0.42,
@@ -1074,12 +1094,25 @@ mod tests {
             )
             .unwrap();
         let (_, c2) = bridge
-            .append_child_message(2, "en_refuse_01", "<refuse> missing log", None, true, 4, 1.1, 0.85, 0.05)
+            .append_child_message(
+                2,
+                "en_refuse_01",
+                "<refuse> missing log",
+                None,
+                true,
+                4,
+                1.1,
+                0.85,
+                0.05,
+            )
             .unwrap();
 
         assert!(!c1.rollout_text.contains('\x1b'));
         let code = c1.code_proposal.as_ref().unwrap();
-        assert!(code.contains('\n'), "code_proposal must preserve newlines for rustc");
+        assert!(
+            code.contains('\n'),
+            "code_proposal must preserve newlines for rustc"
+        );
         assert!(!code.contains('\x1b'));
 
         let out = bridge.read_outbox().unwrap();
@@ -1101,17 +1134,35 @@ mod tests {
         // 19 passed autonomously, 1 passed with parent hint, 2 failed -> passed_total=20, pdr=0.05
         for i in 0..19 {
             ledger
-                .record(format!("t_auto_{i}"), "joint", InterventionLevel::None, true, false)
+                .record(
+                    format!("t_auto_{i}"),
+                    "joint",
+                    InterventionLevel::None,
+                    true,
+                    false,
+                )
                 .unwrap();
         }
         ledger
-            .record("t_hint_0", "joint", InterventionLevel::SocraticHint, true, true)
+            .record(
+                "t_hint_0",
+                "joint",
+                InterventionLevel::SocraticHint,
+                true,
+                true,
+            )
             .unwrap();
         ledger
             .record("t_fail_0", "joint", InterventionLevel::None, false, false)
             .unwrap();
         ledger
-            .record("t_fail_1", "joint", InterventionLevel::GoldCorrection, false, true)
+            .record(
+                "t_fail_1",
+                "joint",
+                InterventionLevel::GoldCorrection,
+                false,
+                true,
+            )
             .unwrap();
 
         let summary = ledger.compute_pdr();
@@ -1130,9 +1181,21 @@ mod tests {
         assert!(ledger.is_parent_detached());
 
         // Subsequent parent_in_loop=true must be rejected!
-        let rej = ledger.record("t_after_parent", "joint", InterventionLevel::SocraticHint, true, true);
+        let rej = ledger.record(
+            "t_after_parent",
+            "joint",
+            InterventionLevel::SocraticHint,
+            true,
+            true,
+        );
         assert!(matches!(rej, Err(ConsoleError::BoundaryViolation { .. })));
-        let rej2 = ledger.record("t_after_parent2", "joint", InterventionLevel::None, true, true);
+        let rej2 = ledger.record(
+            "t_after_parent2",
+            "joint",
+            InterventionLevel::None,
+            true,
+            true,
+        );
         assert!(matches!(rej2, Err(ConsoleError::BoundaryViolation { .. })));
 
         // Autonomous post-detachment records are still allowed!
@@ -1151,7 +1214,13 @@ mod tests {
         assert!(s2.parent_detached);
         assert!(
             reloaded
-                .record("t_reattach_attempt", "rsi", InterventionLevel::None, true, true)
+                .record(
+                    "t_reattach_attempt",
+                    "rsi",
+                    InterventionLevel::None,
+                    true,
+                    true
+                )
                 .is_err()
         );
 

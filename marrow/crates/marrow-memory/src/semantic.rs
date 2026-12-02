@@ -201,7 +201,13 @@ impl SemanticStore {
         Ok(organ.calibration)
     }
 
-    pub fn invalidate(&mut self, organ_id: u64, episode_id: u64, reason: impl Into<String>, timestamp: u64) -> Result<()> {
+    pub fn invalidate(
+        &mut self,
+        organ_id: u64,
+        episode_id: u64,
+        reason: impl Into<String>,
+        timestamp: u64,
+    ) -> Result<()> {
         self.record_evidence(organ_id, episode_id, false, reason, timestamp, true)?;
         Ok(())
     }
@@ -247,7 +253,8 @@ impl SemanticStore {
                     s += (matches as f32) * 0.25;
                 }
                 if let Some(qv) = query_vec {
-                    if i.trigger_embedding.len() == qv.len() && l2_norm(&i.trigger_embedding) > 1e-12
+                    if i.trigger_embedding.len() == qv.len()
+                        && l2_norm(&i.trigger_embedding) > 1e-12
                     {
                         s += cosine_similarity(qv, &i.trigger_embedding).max(0.0);
                     }

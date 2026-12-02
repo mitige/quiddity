@@ -138,9 +138,8 @@ impl KnowledgePartition {
     pub fn add_doc(&mut self, doc: KnowledgeDoc) {
         let idx = self.docs.len();
         // Index title (2x weight), category, tags (2x weight), and text cleanly in BM25.
-        let mut combined = String::with_capacity(
-            doc.title.len() * 2 + doc.category.len() + doc.text.len() + 32,
-        );
+        let mut combined =
+            String::with_capacity(doc.title.len() * 2 + doc.category.len() + doc.text.len() + 32);
         combined.push_str(&doc.title);
         combined.push(' ');
         combined.push_str(&doc.title);
@@ -263,7 +262,10 @@ impl KnowledgePartition {
         }
 
         let cat_matches = |doc: &KnowledgeDoc| -> bool {
-            categories.is_empty() || categories.iter().any(|c| c.eq_ignore_ascii_case(&doc.category))
+            categories.is_empty()
+                || categories
+                    .iter()
+                    .any(|c| c.eq_ignore_ascii_case(&doc.category))
         };
 
         let mut hits: Vec<RagHit> = Vec::new();
@@ -336,8 +338,8 @@ impl KnowledgePartition {
                 if wsum <= 1e-12 {
                     continue;
                 }
-                let score = (wb / wsum) * bm25_s.unwrap_or(0.0)
-                    + (wd / wsum) * dense_s.unwrap_or(0.0);
+                let score =
+                    (wb / wsum) * bm25_s.unwrap_or(0.0) + (wd / wsum) * dense_s.unwrap_or(0.0);
 
                 hits.push(RagHit {
                     source: RagSource::Knowledge {
@@ -487,8 +489,7 @@ impl LocalRagEngine {
         episode_id: u64,
         dense_vec: Vec<f32>,
     ) -> Result<()> {
-        self.episodic
-            .set_dense_vec_in_memory(episode_id, dense_vec)
+        self.episodic.set_dense_vec_in_memory(episode_id, dense_vec)
     }
 
     /// Update a knowledge document's neural dense embedding (arbitrary dim `D`, e.g., 512 or 768).
@@ -545,10 +546,7 @@ impl LocalRagEngine {
                         score: hit.score,
                         bm25_score: hit.channels.bm25,
                         dense_score: hit.channels.dense,
-                        provenance: Some(format!(
-                            "episodic:id={}:t={}",
-                            rec.id, rec.recorded_at
-                        )),
+                        provenance: Some(format!("episodic:id={}:t={}", rec.id, rec.recorded_at)),
                     });
                 }
             }
@@ -887,7 +885,16 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:core:checked_arith",
             "Checked, saturating, and wrapping integer arithmetic",
             "rust_core",
-            &["i32", "i64", "u64", "overflow", "checked_add", "saturating_sub", "wrapping_mul", "no_std"],
+            &[
+                "i32",
+                "i64",
+                "u64",
+                "overflow",
+                "checked_add",
+                "saturating_sub",
+                "wrapping_mul",
+                "no_std",
+            ],
             "Avoid overflow panics and i32::MIN traps using checked_add/checked_sub/checked_mul/checked_div/checked_neg, saturating_add/saturating_sub, wrapping_add/wrapping_mul, and overflowing_add. Warning: (-i32::MIN) and (i32::MIN / -1) overflow; use wrapping_neg(), saturating_abs(), or widen to i64 first. For Euclidean modulo always >= 0, use x.rem_euclid(m) and x.div_euclid(m).",
             "builtin:rust_core:arithmetic",
         ),
@@ -895,7 +902,16 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:core:bit_ops",
             "Bit manipulation methods on primitive integers",
             "rust_core",
-            &["u32", "u64", "usize", "bits", "count_ones", "leading_zeros", "trailing_zeros", "rotate_left"],
+            &[
+                "u32",
+                "u64",
+                "usize",
+                "bits",
+                "count_ones",
+                "leading_zeros",
+                "trailing_zeros",
+                "rotate_left",
+            ],
             "Primitive integers provide zero-cost core methods: count_ones(), count_zeros(), leading_zeros(), trailing_zeros(), rotate_left(n), rotate_right(n), swap_bytes(), reverse_bits(), checked_shl(n), checked_shr(n), next_power_of_two(), is_power_of_two(), ilog2(). Shift amounts >= bit width overflow; mask or use checked_shl.",
             "builtin:rust_core:bits",
         ),
@@ -903,7 +919,15 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:core:slices",
             "Slice operations in core::slice",
             "rust_core",
-            &["slice", "windows", "chunks", "binary_search", "partition_point", "split_at", "sort_unstable"],
+            &[
+                "slice",
+                "windows",
+                "chunks",
+                "binary_search",
+                "partition_point",
+                "split_at",
+                "sort_unstable",
+            ],
             "Key &[T] / &mut [T] methods: len(), is_empty(), first(), last(), get(i), windows(n), chunks(n), chunks_exact(n), split_at(mid), split_at_mut(mid), binary_search(&x), binary_search_by(|e| ...), partition_point(|e| ...), rotate_left(k), rotate_right(k), swap(i, j), reverse(), copy_from_slice(src), fill(v), sort_unstable(), sort_unstable_by(|a, b| ...).",
             "builtin:rust_core:slice",
         ),
@@ -911,7 +935,17 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:core:iterator",
             "core::iter::Iterator combinators",
             "rust_core",
-            &["Iterator", "map", "filter", "fold", "try_fold", "zip", "enumerate", "scan", "flat_map"],
+            &[
+                "Iterator",
+                "map",
+                "filter",
+                "fold",
+                "try_fold",
+                "zip",
+                "enumerate",
+                "scan",
+                "flat_map",
+            ],
             "Core Iterator adapters: map, filter, filter_map, flat_map, flatten, enumerate, zip, chain, skip, take, take_while, skip_while, step_by, peekable, copied, cloned, rev. Consumers: fold, try_fold, reduce, scan, sum, product, count, all, any, find, position, rposition, max, min, max_by, min_by_key, collect.",
             "builtin:rust_core:iterator",
         ),
@@ -919,7 +953,16 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:core:option_result",
             "Option<T> and Result<T, E> combinators",
             "rust_core",
-            &["Option", "Result", "and_then", "unwrap_or_else", "ok_or_else", "transpose", "take", "replace"],
+            &[
+                "Option",
+                "Result",
+                "and_then",
+                "unwrap_or_else",
+                "ok_or_else",
+                "transpose",
+                "take",
+                "replace",
+            ],
             "Option<T>: map, and_then, or_else, filter, unwrap_or, unwrap_or_else, unwrap_or_default, ok_or, ok_or_else, as_ref, as_mut, take, replace, zip, copied. Result<T, E>: map, map_err, and_then, or_else, ok, err, transpose, `?` early return. Prefer `?` or explicit match over unwrap() in library code.",
             "builtin:rust_core:option_result",
         ),
@@ -927,7 +970,16 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:core:cmp_ord",
             "Ordering, Ord, PartialOrd, Reverse, and float total_cmp",
             "rust_core",
-            &["Ord", "PartialOrd", "Ordering", "Reverse", "total_cmp", "f32", "f64", "NaN"],
+            &[
+                "Ord",
+                "PartialOrd",
+                "Ordering",
+                "Reverse",
+                "total_cmp",
+                "f32",
+                "f64",
+                "NaN",
+            ],
             "f32 and f64 do NOT implement Ord or Eq because of NaN. To sort floats deterministically without panicking, use a.total_cmp(&b) (`xs.sort_by(f32::total_cmp)`). Wrap keys in core::cmp::Reverse(x) to turn a max-heap BinaryHeap into a min-heap. Chain tie-breakers with cmp1.then_with(|| cmp2).",
             "builtin:rust_core:cmp",
         ),
@@ -943,7 +995,16 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:core:str_utf8",
             "core::str UTF-8 slicing and parsing",
             "rust_core",
-            &["str", "utf8", "chars", "char_indices", "bytes", "split", "from_utf8", "is_char_boundary"],
+            &[
+                "str",
+                "utf8",
+                "chars",
+                "char_indices",
+                "bytes",
+                "split",
+                "from_utf8",
+                "is_char_boundary",
+            ],
             "Never slice &str at arbitrary byte indices without checking s.is_char_boundary(idx). Iterate characters via s.chars() or byte offsets via s.char_indices(). Parse ASCII bytes fast with s.as_bytes(). Convert bytes via core::str::from_utf8(b) -> Result<&str, Utf8Error>. Methods: trim, strip_prefix, strip_suffix, split, split_once, rsplit_once, lines, parse::<T>().",
             "builtin:rust_core:str",
         ),
@@ -952,7 +1013,16 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:alloc:vec",
             "Vec<T> allocation and in-place mutation",
             "rust_alloc",
-            &["Vec", "alloc", "with_capacity", "retain", "dedup", "drain", "extend_from_slice", "resize"],
+            &[
+                "Vec",
+                "alloc",
+                "with_capacity",
+                "retain",
+                "dedup",
+                "drain",
+                "extend_from_slice",
+                "resize",
+            ],
             "In `#![no_std]` with `extern crate alloc; use alloc::vec::Vec;`: preallocate via Vec::with_capacity(n), push/pop, extend_from_slice, resize(len, val), retain(|x| pred), dedup() (removes consecutive duplicates — sort first for full dedup), drain(range), swap_remove(i) for O(1) unordered removal.",
             "builtin:rust_alloc:vec",
         ),
@@ -960,7 +1030,14 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:alloc:vecdeque",
             "VecDeque<T> ring buffer for BFS and sliding windows",
             "rust_alloc",
-            &["VecDeque", "BFS", "queue", "sliding_window", "push_back", "pop_front"],
+            &[
+                "VecDeque",
+                "BFS",
+                "queue",
+                "sliding_window",
+                "push_back",
+                "pop_front",
+            ],
             "collections::VecDeque<T> offers O(1) amortized push_back, push_front, pop_back, pop_front, front(), back(). Ideal for BFS queues and monotonic-deque O(N) sliding window min/max.",
             "builtin:rust_alloc:vecdeque",
         ),
@@ -968,7 +1045,15 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:alloc:maps_sets",
             "HashMap vs BTreeMap and Entry API",
             "rust_alloc",
-            &["HashMap", "BTreeMap", "HashSet", "BTreeSet", "entry", "or_insert", "deterministic"],
+            &[
+                "HashMap",
+                "BTreeMap",
+                "HashSet",
+                "BTreeSet",
+                "entry",
+                "or_insert",
+                "deterministic",
+            ],
             "Use BTreeMap/BTreeSet (available in `alloc::collections`, deterministic sorted iteration, O(log N), supports range(a..=b)) whenever deterministic output or `#![no_std]` is required. Use HashMap/HashSet in `std::collections` for O(1) average lookup. Prefer the Entry API: `*map.entry(k).or_insert(0) += 1` or `.and_modify(|v| ...).or_insert(...)`.",
             "builtin:rust_alloc:maps",
         ),
@@ -976,7 +1061,13 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:alloc:binary_heap",
             "BinaryHeap<T> max-heap and Reverse<T> min-heap",
             "rust_alloc",
-            &["BinaryHeap", "Reverse", "Dijkstra", "priority_queue", "top_k"],
+            &[
+                "BinaryHeap",
+                "Reverse",
+                "Dijkstra",
+                "priority_queue",
+                "top_k",
+            ],
             "BinaryHeap<T> (in `alloc::collections` / `std::collections`) is a max-heap by default. For a min-heap (e.g., Dijkstra or k-way merge), store `core::cmp::Reverse((cost, node))` or implement custom Ord. Use lazy deletion when updating priorities: push new entry and skip stale popped entries.",
             "builtin:rust_alloc:binary_heap",
         ),
@@ -1001,7 +1092,14 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:err:E0502",
             "Compiler Error E0502: cannot borrow as mutable because also borrowed as immutable",
             "rust_errors",
-            &["E0502", "borrow_checker", "mutable", "immutable", "NLL", "aliasing"],
+            &[
+                "E0502",
+                "borrow_checker",
+                "mutable",
+                "immutable",
+                "NLL",
+                "aliasing",
+            ],
             "E0502 forbids overlapping `&T` and `&mut T` borrows. Fixes: (1) finish reading the immutable borrow into a Copy local (`let len = v.len();`) before mutating `v`, (2) copy an index/key instead of holding a reference into a slice/map across mutation, or (3) split borrows across disjoint struct fields or via `slice.split_at_mut(mid)`.",
             "builtin:rust_errors:E0502",
         ),
@@ -1025,7 +1123,9 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:err:E0277",
             "Compiler Error E0277: trait bound not satisfied",
             "rust_errors",
-            &["E0277", "trait", "Ord", "Eq", "Hash", "Clone", "Debug", "Display"],
+            &[
+                "E0277", "trait", "Ord", "Eq", "Hash", "Clone", "Debug", "Display",
+            ],
             "E0277 means a type lacks a required trait bound (e.g., `Ord`, `Eq`, `Hash`, `Clone`, `Default`, `Copy`, `PartialOrd`, `Display`). Fixes: add `#[derive(Debug, Clone, PartialEq, Eq)]`, add generic `where T: ...` bounds, use `f32::total_cmp` instead of `Ord` on floats, or convert types (`as usize`, `usize::try_from`).",
             "builtin:rust_errors:E0277",
         ),
@@ -1033,7 +1133,15 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:err:E0308",
             "Compiler Error E0308: mismatched types",
             "rust_errors",
-            &["E0308", "types", "semicolon", "usize", "i32", "str", "String"],
+            &[
+                "E0308",
+                "types",
+                "semicolon",
+                "usize",
+                "i32",
+                "str",
+                "String",
+            ],
             "E0308 common causes: (1) accidental trailing semicolon `;` turns tail expression into `()`, (2) integer width mismatch (`i32` vs `usize` — cast explicitly with `as` or `TryFrom`), (3) `&str` vs `String` (`.as_str()` or `.to_string()`), (4) `if` without `else` returning non-`()`.",
             "builtin:rust_errors:E0308",
         ),
@@ -1057,7 +1165,13 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:lints:deny_warnings",
             "Clean Rust under `-D warnings -W unused -W dead_code -W unreachable_code`",
             "rust_lints",
-            &["warnings", "unused", "dead_code", "unreachable_code", "edition2024"],
+            &[
+                "warnings",
+                "unused",
+                "dead_code",
+                "unreachable_code",
+                "edition2024",
+            ],
             "To pass `-D warnings`: remove unused imports, prefix intentionally unused parameters with `_`, remove unnecessary `mut` on variables never mutated, avoid redundant parentheses around `if`/`while` conditions, avoid unreachable statements after `return`/`break`/`continue`, and in Rust 2024 use `#[unsafe(no_mangle)]` on exported C ABI symbols.",
             "builtin:rust_lints:deny_warnings",
         ),
@@ -1066,7 +1180,15 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:wasm:cradle_abi",
             "Zero-import wasm32-unknown-unknown `#![no_std]` ABI for cradle WasmSandbox",
             "rust_wasm",
-            &["wasm32", "no_std", "cradle", "Pulley", "no_mangle", "extern_C", "zero_imports"],
+            &[
+                "wasm32",
+                "no_std",
+                "cradle",
+                "Pulley",
+                "no_mangle",
+                "extern_C",
+                "zero_imports",
+            ],
             "Modules executed in `cradle::WasmSandbox` (Cranelift or PulleyInterpreter) MUST have zero Wasm imports (no WASI, no syscalls, no system clock, no IO). Compile `#![no_std]` pure compute functions with `#[unsafe(no_mangle)] pub extern \"C\" fn ...`, deterministic arithmetic, no unbounded loops (bounded fuel/epoch), and zero `unsafe` in algorithmic logic.",
             "builtin:rust_wasm:cradle_abi",
         ),
@@ -1074,7 +1196,15 @@ pub fn build_builtin_rust_kb() -> Vec<KnowledgeDoc> {
             "rust:algo:dp_graphs",
             "Deterministic Rust patterns for graphs, DP, parsing, and binary search",
             "rust_algorithms",
-            &["binary_search", "DP", "graph", "Dijkstra", "toposort", "two_pointers", "prefix_sum"],
+            &[
+                "binary_search",
+                "DP",
+                "graph",
+                "Dijkstra",
+                "toposort",
+                "two_pointers",
+                "prefix_sum",
+            ],
             "Binary search invariant: `let mut lo = 0usize; let mut hi = n; while lo < hi { let mid = lo + (hi - lo) / 2; if cond(mid) { hi = mid; } else { lo = mid + 1; } }` avoids `(lo + hi)` overflow and infinite loops. Prefix sums: length `n + 1` with `p[0] = 0`, range `[l..r)` sum = `p[r] - p[l]`. Use `i64` accumulators when summing `i32` slices to avoid overflow.",
             "builtin:rust_algorithms:patterns",
         ),
@@ -1172,7 +1302,11 @@ pub fn scan_marrow_crate_docs(marrow_root: impl AsRef<Path>) -> Result<Vec<Knowl
                     // Grab up to 3 lines to complete multi-line fn signature up to `{` or `;`.
                     let mut sig = trimmed.to_string();
                     let mut look = lineno + 1;
-                    while !sig.contains('{') && !sig.contains(';') && look < lines.len() && look <= lineno + 4 {
+                    while !sig.contains('{')
+                        && !sig.contains(';')
+                        && look < lines.len()
+                        && look <= lineno + 4
+                    {
                         sig.push(' ');
                         sig.push_str(lines[look].trim());
                         look += 1;
@@ -1244,7 +1378,9 @@ fn parse_pub_item_header(trimmed: &str) -> Option<(&'static str, &str)> {
 
 /// Build the combined provenance-tagged local knowledge base:
 /// curated Rust `core`/`alloc`/`std`/errors/`wasm32` reference + scanned `marrow/crates/*/src/*.rs` APIs.
-pub fn build_builtin_rust_and_marrow_kb(marrow_root: impl AsRef<Path>) -> Result<Vec<KnowledgeDoc>> {
+pub fn build_builtin_rust_and_marrow_kb(
+    marrow_root: impl AsRef<Path>,
+) -> Result<Vec<KnowledgeDoc>> {
     let mut docs = build_builtin_rust_kb();
     docs.extend(scan_marrow_crate_docs(marrow_root)?);
     Ok(docs)

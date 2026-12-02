@@ -3,7 +3,9 @@ pub mod cuda_src;
 pub mod gradcheck;
 
 use anyhow::{Result, anyhow};
-use cudarc::driver::{CudaFunction, CudaSlice, DevicePtr, DevicePtrMut, LaunchConfig, PushKernelArg};
+use cudarc::driver::{
+    CudaFunction, CudaSlice, DevicePtr, DevicePtrMut, LaunchConfig, PushKernelArg,
+};
 use half::bf16;
 use marrow_cuda::CudaEnv;
 use std::collections::BTreeMap;
@@ -228,7 +230,12 @@ impl KernelBank {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn rmsnorm_fwd<X: DevicePtr<f32>, W: DevicePtr<f32>, Y: DevicePtrMut<f32>, R: DevicePtrMut<f32>>(
+    pub fn rmsnorm_fwd<
+        X: DevicePtr<f32>,
+        W: DevicePtr<f32>,
+        Y: DevicePtrMut<f32>,
+        R: DevicePtrMut<f32>,
+    >(
         &self,
         env: &CudaEnv,
         x: &X,
@@ -966,8 +973,15 @@ impl KernelBank {
                 let (qp, _gq) = q_in.device_ptr(&env.stream);
                 let (qtp, _gqt) = qt_v.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.bthd_to_bhtd_gqa)
-                        .arg(&qp).arg(&qtp).arg(&bci).arg(&ti).arg(&hqi).arg(&hqi).arg(&dhi)
+                    env.stream
+                        .launch_builder(&self.bthd_to_bhtd_gqa)
+                        .arg(&qp)
+                        .arg(&qtp)
+                        .arg(&bci)
+                        .arg(&ti)
+                        .arg(&hqi)
+                        .arg(&hqi)
+                        .arg(&dhi)
                         .launch(cfg_q)?;
                 }
             }
@@ -975,8 +989,15 @@ impl KernelBank {
                 let (kp, _gk) = k_in.device_ptr(&env.stream);
                 let (ktp, _gkt) = kt_v.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.bthd_to_bhtd_gqa)
-                        .arg(&kp).arg(&ktp).arg(&bci).arg(&ti).arg(&hkvi).arg(&hqi).arg(&dhi)
+                    env.stream
+                        .launch_builder(&self.bthd_to_bhtd_gqa)
+                        .arg(&kp)
+                        .arg(&ktp)
+                        .arg(&bci)
+                        .arg(&ti)
+                        .arg(&hkvi)
+                        .arg(&hqi)
+                        .arg(&dhi)
                         .launch(cfg_q)?;
                 }
             }
@@ -984,8 +1005,15 @@ impl KernelBank {
                 let (vp, _gv) = v_in.device_ptr(&env.stream);
                 let (vtp, _gvt) = vt_v.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.bthd_to_bhtd_gqa)
-                        .arg(&vp).arg(&vtp).arg(&bci).arg(&ti).arg(&hkvi).arg(&hqi).arg(&dhi)
+                    env.stream
+                        .launch_builder(&self.bthd_to_bhtd_gqa)
+                        .arg(&vp)
+                        .arg(&vtp)
+                        .arg(&bci)
+                        .arg(&ti)
+                        .arg(&hkvi)
+                        .arg(&hqi)
+                        .arg(&dhi)
                         .launch(cfg_q)?;
                 }
             }
@@ -996,11 +1024,37 @@ impl KernelBank {
             // S[bh, T, T] = Q[bh, T, Dh] @ K^T[bh, Dh, T]
             if strict_fp32 {
                 env.gemm_strided_batched_f32_strict(
-                    bh, false, true, t, t, dh, 1.0, &qt_ro, t * dh, &kt_ro, t * dh, 0.0, &mut sc_v, t * t,
+                    bh,
+                    false,
+                    true,
+                    t,
+                    t,
+                    dh,
+                    1.0,
+                    &qt_ro,
+                    t * dh,
+                    &kt_ro,
+                    t * dh,
+                    0.0,
+                    &mut sc_v,
+                    t * t,
                 )?;
             } else {
                 env.gemm_strided_batched_f32_tf32(
-                    bh, false, true, t, t, dh, 1.0, &qt_ro, t * dh, &kt_ro, t * dh, 0.0, &mut sc_v, t * t,
+                    bh,
+                    false,
+                    true,
+                    t,
+                    t,
+                    dh,
+                    1.0,
+                    &qt_ro,
+                    t * dh,
+                    &kt_ro,
+                    t * dh,
+                    0.0,
+                    &mut sc_v,
+                    t * t,
                 )?;
             }
 
@@ -1011,7 +1065,11 @@ impl KernelBank {
                 block_dim: (sm_block, 1, 1),
                 shared_mem_bytes: sm_block * 4,
             };
-            let (bhi, ci, pi) = (bh as i32, if causal { 1i32 } else { 0i32 }, prefix_len as i32);
+            let (bhi, ci, pi) = (
+                bh as i32,
+                if causal { 1i32 } else { 0i32 },
+                prefix_len as i32,
+            );
             {
                 let (scp, _gsc) = sc_v.device_ptr_mut(&env.stream);
                 let mut pm_slice = pm_opt
@@ -1020,8 +1078,15 @@ impl KernelBank {
                 let pm_guard = pm_slice.as_mut().map(|s| s.device_ptr_mut(&env.stream));
                 let pm_ptr: u64 = pm_guard.as_ref().map(|(p, _)| *p).unwrap_or(0);
                 unsafe {
-                    env.stream.launch_builder(&self.causal_softmax_fwd)
-                        .arg(&scp).arg(&pm_ptr).arg(&bhi).arg(&ti).arg(&scale).arg(&ci).arg(&pi)
+                    env.stream
+                        .launch_builder(&self.causal_softmax_fwd)
+                        .arg(&scp)
+                        .arg(&pm_ptr)
+                        .arg(&bhi)
+                        .arg(&ti)
+                        .arg(&scale)
+                        .arg(&ci)
+                        .arg(&pi)
                         .launch(cfg_sm)?;
                 }
             }
@@ -1030,11 +1095,37 @@ impl KernelBank {
             // O_t[bh, T, Dh] = P[bh, T, T] @ V[bh, T, Dh]
             if strict_fp32 {
                 env.gemm_strided_batched_f32_strict(
-                    bh, false, false, t, dh, t, 1.0, &sc_ro, t * t, &vt_ro, t * dh, 0.0, &mut ot_v, t * dh,
+                    bh,
+                    false,
+                    false,
+                    t,
+                    dh,
+                    t,
+                    1.0,
+                    &sc_ro,
+                    t * t,
+                    &vt_ro,
+                    t * dh,
+                    0.0,
+                    &mut ot_v,
+                    t * dh,
                 )?;
             } else {
                 env.gemm_strided_batched_f32_tf32(
-                    bh, false, false, t, dh, t, 1.0, &sc_ro, t * t, &vt_ro, t * dh, 0.0, &mut ot_v, t * dh,
+                    bh,
+                    false,
+                    false,
+                    t,
+                    dh,
+                    t,
+                    1.0,
+                    &sc_ro,
+                    t * t,
+                    &vt_ro,
+                    t * dh,
+                    0.0,
+                    &mut ot_v,
+                    t * dh,
                 )?;
             }
 
@@ -1045,8 +1136,14 @@ impl KernelBank {
                 let (otp, _got) = ot_ro.device_ptr(&env.stream);
                 let (op, _go) = o_out.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.bhtd_to_bthd)
-                        .arg(&otp).arg(&op).arg(&bci).arg(&ti).arg(&hqi).arg(&dhi)
+                    env.stream
+                        .launch_builder(&self.bhtd_to_bthd)
+                        .arg(&otp)
+                        .arg(&op)
+                        .arg(&bci)
+                        .arg(&ti)
+                        .arg(&hqi)
+                        .arg(&dhi)
                         .launch(cfg_q)?;
                 }
             }
@@ -1113,8 +1210,15 @@ impl KernelBank {
                 let mut dst_v = dst_buf.slice_mut(0..bh * t * dh);
                 let (dp, _gd) = dst_v.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.bthd_to_bhtd_gqa)
-                        .arg(&src_ptr.0).arg(&dp).arg(&bci).arg(&ti).arg(&h_in_i).arg(&hqi).arg(&dhi)
+                    env.stream
+                        .launch_builder(&self.bthd_to_bhtd_gqa)
+                        .arg(&src_ptr.0)
+                        .arg(&dp)
+                        .arg(&bci)
+                        .arg(&ti)
+                        .arg(&h_in_i)
+                        .arg(&hqi)
+                        .arg(&dhi)
                         .launch(cfg_q)?;
                 }
             }
@@ -1128,9 +1232,39 @@ impl KernelBank {
             {
                 let mut pr_v = probs.slice_mut(0..bh * t * t);
                 if strict_fp32 {
-                    env.gemm_strided_batched_f32_strict(bh, false, true, t, t, dh, 1.0, &qt_ro, t * dh, &kt_ro, t * dh, 0.0, &mut pr_v, t * t)?;
+                    env.gemm_strided_batched_f32_strict(
+                        bh,
+                        false,
+                        true,
+                        t,
+                        t,
+                        dh,
+                        1.0,
+                        &qt_ro,
+                        t * dh,
+                        &kt_ro,
+                        t * dh,
+                        0.0,
+                        &mut pr_v,
+                        t * t,
+                    )?;
                 } else {
-                    env.gemm_strided_batched_f32_tf32(bh, false, true, t, t, dh, 1.0, &qt_ro, t * dh, &kt_ro, t * dh, 0.0, &mut pr_v, t * t)?;
+                    env.gemm_strided_batched_f32_tf32(
+                        bh,
+                        false,
+                        true,
+                        t,
+                        t,
+                        dh,
+                        1.0,
+                        &qt_ro,
+                        t * dh,
+                        &kt_ro,
+                        t * dh,
+                        0.0,
+                        &mut pr_v,
+                        t * t,
+                    )?;
                 }
                 let sm_block = next_pow2_capped(t, 256);
                 let cfg_sm = LaunchConfig {
@@ -1142,8 +1276,15 @@ impl KernelBank {
                 let null_ptr: u64 = 0;
                 let (prp, _gpr) = pr_v.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.causal_softmax_fwd)
-                        .arg(&prp).arg(&null_ptr).arg(&bhi).arg(&ti).arg(&scale).arg(&ci).arg(&pi)
+                    env.stream
+                        .launch_builder(&self.causal_softmax_fwd)
+                        .arg(&prp)
+                        .arg(&null_ptr)
+                        .arg(&bhi)
+                        .arg(&ti)
+                        .arg(&scale)
+                        .arg(&ci)
+                        .arg(&pi)
                         .launch(cfg_sm)?;
                 }
             }
@@ -1153,9 +1294,39 @@ impl KernelBank {
             {
                 let mut dvt_v = dv_t.slice_mut(0..bh * t * dh);
                 if strict_fp32 {
-                    env.gemm_strided_batched_f32_strict(bh, true, false, t, dh, t, 1.0, &pr_ro, t * t, &dot_ro, t * dh, 0.0, &mut dvt_v, t * dh)?;
+                    env.gemm_strided_batched_f32_strict(
+                        bh,
+                        true,
+                        false,
+                        t,
+                        dh,
+                        t,
+                        1.0,
+                        &pr_ro,
+                        t * t,
+                        &dot_ro,
+                        t * dh,
+                        0.0,
+                        &mut dvt_v,
+                        t * dh,
+                    )?;
                 } else {
-                    env.gemm_strided_batched_f32_tf32(bh, true, false, t, dh, t, 1.0, &pr_ro, t * t, &dot_ro, t * dh, 0.0, &mut dvt_v, t * dh)?;
+                    env.gemm_strided_batched_f32_tf32(
+                        bh,
+                        true,
+                        false,
+                        t,
+                        dh,
+                        t,
+                        1.0,
+                        &pr_ro,
+                        t * t,
+                        &dot_ro,
+                        t * dh,
+                        0.0,
+                        &mut dvt_v,
+                        t * dh,
+                    )?;
                 }
             }
 
@@ -1163,9 +1334,39 @@ impl KernelBank {
             {
                 let mut ds_v = dp_ds.slice_mut(0..bh * t * t);
                 if strict_fp32 {
-                    env.gemm_strided_batched_f32_strict(bh, false, true, t, t, dh, 1.0, &dot_ro, t * dh, &vt_ro, t * dh, 0.0, &mut ds_v, t * t)?;
+                    env.gemm_strided_batched_f32_strict(
+                        bh,
+                        false,
+                        true,
+                        t,
+                        t,
+                        dh,
+                        1.0,
+                        &dot_ro,
+                        t * dh,
+                        &vt_ro,
+                        t * dh,
+                        0.0,
+                        &mut ds_v,
+                        t * t,
+                    )?;
                 } else {
-                    env.gemm_strided_batched_f32_tf32(bh, false, true, t, t, dh, 1.0, &dot_ro, t * dh, &vt_ro, t * dh, 0.0, &mut ds_v, t * t)?;
+                    env.gemm_strided_batched_f32_tf32(
+                        bh,
+                        false,
+                        true,
+                        t,
+                        t,
+                        dh,
+                        1.0,
+                        &dot_ro,
+                        t * dh,
+                        &vt_ro,
+                        t * dh,
+                        0.0,
+                        &mut ds_v,
+                        t * t,
+                    )?;
                 }
                 let sm_block = next_pow2_capped(t, 256);
                 let cfg_sm = LaunchConfig {
@@ -1177,8 +1378,14 @@ impl KernelBank {
                 let (prp, _gpr) = pr_ro.device_ptr(&env.stream);
                 let (dsp, _gds) = ds_v.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.causal_softmax_bwd)
-                        .arg(&prp).arg(&dsp).arg(&bhi).arg(&ti).arg(&scale).arg(&ci)
+                    env.stream
+                        .launch_builder(&self.causal_softmax_bwd)
+                        .arg(&prp)
+                        .arg(&dsp)
+                        .arg(&bhi)
+                        .arg(&ti)
+                        .arg(&scale)
+                        .arg(&ci)
                         .launch(cfg_sm)?;
                 }
             }
@@ -1188,18 +1395,78 @@ impl KernelBank {
             {
                 let mut dqt_v = dq_t.slice_mut(0..bh * t * dh);
                 if strict_fp32 {
-                    env.gemm_strided_batched_f32_strict(bh, false, false, t, dh, t, 1.0, &ds_ro, t * t, &kt_ro, t * dh, 0.0, &mut dqt_v, t * dh)?;
+                    env.gemm_strided_batched_f32_strict(
+                        bh,
+                        false,
+                        false,
+                        t,
+                        dh,
+                        t,
+                        1.0,
+                        &ds_ro,
+                        t * t,
+                        &kt_ro,
+                        t * dh,
+                        0.0,
+                        &mut dqt_v,
+                        t * dh,
+                    )?;
                 } else {
-                    env.gemm_strided_batched_f32_tf32(bh, false, false, t, dh, t, 1.0, &ds_ro, t * t, &kt_ro, t * dh, 0.0, &mut dqt_v, t * dh)?;
+                    env.gemm_strided_batched_f32_tf32(
+                        bh,
+                        false,
+                        false,
+                        t,
+                        dh,
+                        t,
+                        1.0,
+                        &ds_ro,
+                        t * t,
+                        &kt_ro,
+                        t * dh,
+                        0.0,
+                        &mut dqt_v,
+                        t * dh,
+                    )?;
                 }
             }
             // dK_t[bh, T, Dh] = dS^T[bh, T, T] @ Q_t[bh, T, Dh]
             {
                 let mut dkt_v = dk_t.slice_mut(0..bh * t * dh);
                 if strict_fp32 {
-                    env.gemm_strided_batched_f32_strict(bh, true, false, t, dh, t, 1.0, &ds_ro, t * t, &qt_ro, t * dh, 0.0, &mut dkt_v, t * dh)?;
+                    env.gemm_strided_batched_f32_strict(
+                        bh,
+                        true,
+                        false,
+                        t,
+                        dh,
+                        t,
+                        1.0,
+                        &ds_ro,
+                        t * t,
+                        &qt_ro,
+                        t * dh,
+                        0.0,
+                        &mut dkt_v,
+                        t * dh,
+                    )?;
                 } else {
-                    env.gemm_strided_batched_f32_tf32(bh, true, false, t, dh, t, 1.0, &ds_ro, t * t, &qt_ro, t * dh, 0.0, &mut dkt_v, t * dh)?;
+                    env.gemm_strided_batched_f32_tf32(
+                        bh,
+                        true,
+                        false,
+                        t,
+                        dh,
+                        t,
+                        1.0,
+                        &ds_ro,
+                        t * t,
+                        &qt_ro,
+                        t * dh,
+                        0.0,
+                        &mut dkt_v,
+                        t * dh,
+                    )?;
                 }
             }
 
@@ -1210,8 +1477,14 @@ impl KernelBank {
                 let (sp, _gs) = dqt_ro.device_ptr(&env.stream);
                 let (dp, _gd) = dq_out.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.bhtd_to_bthd)
-                        .arg(&sp).arg(&dp).arg(&bci).arg(&ti).arg(&hqi).arg(&dhi)
+                    env.stream
+                        .launch_builder(&self.bhtd_to_bthd)
+                        .arg(&sp)
+                        .arg(&dp)
+                        .arg(&bci)
+                        .arg(&ti)
+                        .arg(&hqi)
+                        .arg(&dhi)
                         .launch(cfg_q)?;
                 }
             }
@@ -1221,8 +1494,15 @@ impl KernelBank {
                 let (sp, _gs) = dkt_ro.device_ptr(&env.stream);
                 let (dp, _gd) = dk_out.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.bhtd_gqa_reduce_to_bthd)
-                        .arg(&sp).arg(&dp).arg(&bci).arg(&ti).arg(&hqi).arg(&hkvi).arg(&dhi)
+                    env.stream
+                        .launch_builder(&self.bhtd_gqa_reduce_to_bthd)
+                        .arg(&sp)
+                        .arg(&dp)
+                        .arg(&bci)
+                        .arg(&ti)
+                        .arg(&hqi)
+                        .arg(&hkvi)
+                        .arg(&dhi)
                         .launch(cfg_kv)?;
                 }
             }
@@ -1232,8 +1512,15 @@ impl KernelBank {
                 let (sp, _gs) = dvt_ro.device_ptr(&env.stream);
                 let (dp, _gd) = dv_out.device_ptr_mut(&env.stream);
                 unsafe {
-                    env.stream.launch_builder(&self.bhtd_gqa_reduce_to_bthd)
-                        .arg(&sp).arg(&dp).arg(&bci).arg(&ti).arg(&hqi).arg(&hkvi).arg(&dhi)
+                    env.stream
+                        .launch_builder(&self.bhtd_gqa_reduce_to_bthd)
+                        .arg(&sp)
+                        .arg(&dp)
+                        .arg(&bci)
+                        .arg(&ti)
+                        .arg(&hqi)
+                        .arg(&hkvi)
+                        .arg(&dhi)
                         .launch(cfg_kv)?;
                 }
             }
@@ -1357,7 +1644,12 @@ impl KernelBank {
         Ok(())
     }
 
-    pub fn sum_sq_launch(&self, env: &CudaEnv, x: &CudaSlice<f32>, n: usize) -> Result<CudaSlice<f32>> {
+    pub fn sum_sq_launch(
+        &self,
+        env: &CudaEnv,
+        x: &CudaSlice<f32>,
+        n: usize,
+    ) -> Result<CudaSlice<f32>> {
         let block = 256u32;
         let blocks = (n as u32).div_ceil(block);
         let mut partials = env.alloc_f32(blocks as usize)?;
@@ -1384,7 +1676,13 @@ impl KernelBank {
         Ok(host.iter().map(|&v| v as f64).sum())
     }
 
-    pub fn scale_inplace(&self, env: &CudaEnv, x: &mut CudaSlice<f32>, s: f32, n: usize) -> Result<()> {
+    pub fn scale_inplace(
+        &self,
+        env: &CudaEnv,
+        x: &mut CudaSlice<f32>,
+        s: f32,
+        n: usize,
+    ) -> Result<()> {
         let cfg = LaunchConfig::for_num_elems(n as u32);
         let ni = n as i32;
         unsafe {
@@ -1398,7 +1696,13 @@ impl KernelBank {
         Ok(())
     }
 
-    pub fn add_scalar_bias(&self, env: &CudaEnv, x: &mut CudaSlice<f32>, bias: &CudaSlice<f32>, n: usize) -> Result<()> {
+    pub fn add_scalar_bias(
+        &self,
+        env: &CudaEnv,
+        x: &mut CudaSlice<f32>,
+        bias: &CudaSlice<f32>,
+        n: usize,
+    ) -> Result<()> {
         let cfg = LaunchConfig::for_num_elems(n as u32);
         let ni = n as i32;
         unsafe {
@@ -1412,7 +1716,13 @@ impl KernelBank {
         Ok(())
     }
 
-    pub fn sum_add_scalar(&self, env: &CudaEnv, x: &CudaSlice<f32>, out_scalar: &mut CudaSlice<f32>, n: usize) -> Result<()> {
+    pub fn sum_add_scalar(
+        &self,
+        env: &CudaEnv,
+        x: &CudaSlice<f32>,
+        out_scalar: &mut CudaSlice<f32>,
+        n: usize,
+    ) -> Result<()> {
         let block = 256u32;
         let blocks = (n as u32).div_ceil(block);
         let mut partials = env.alloc_uninit_f32(blocks as usize)?;
@@ -2300,11 +2610,7 @@ impl KernelBank {
     }
 
     #[allow(clippy::too_many_arguments)]
-    pub fn embedding_fwd_bf16<
-        T: DevicePtr<bf16>,
-        Tok: DevicePtr<i32>,
-        O: DevicePtrMut<bf16>,
-    >(
+    pub fn embedding_fwd_bf16<T: DevicePtr<bf16>, Tok: DevicePtr<i32>, O: DevicePtrMut<bf16>>(
         &self,
         env: &CudaEnv,
         table: &T,
@@ -2954,10 +3260,14 @@ impl KernelBank {
         prefix_len: usize,
     ) -> Result<()> {
         if dh == 0 || dh > 128 {
-            return Err(anyhow!("flash_attn_bf16_fwd supports 1 <= Dh <= 128, got {dh}"));
+            return Err(anyhow!(
+                "flash_attn_bf16_fwd supports 1 <= Dh <= 128, got {dh}"
+            ));
         }
         if hkv == 0 || hq % hkv != 0 {
-            return Err(anyhow!("flash_attn_bf16_fwd requires H_q % H_kv == 0, got H_q={hq}, H_kv={hkv}"));
+            return Err(anyhow!(
+                "flash_attn_bf16_fwd requires H_q % H_kv == 0, got H_q={hq}, H_kv={hkv}"
+            ));
         }
         if b == 0 || t == 0 {
             return Ok(());
@@ -3074,10 +3384,14 @@ impl KernelBank {
         pos_offset: usize,
     ) -> Result<()> {
         if dh == 0 || dh > 128 {
-            return Err(anyhow!("flash_attn_bf16_bwd supports 1 <= Dh <= 128, got {dh}"));
+            return Err(anyhow!(
+                "flash_attn_bf16_bwd supports 1 <= Dh <= 128, got {dh}"
+            ));
         }
         if hkv == 0 || hq % hkv != 0 {
-            return Err(anyhow!("flash_attn_bf16_bwd requires H_q % H_kv == 0, got H_q={hq}, H_kv={hkv}"));
+            return Err(anyhow!(
+                "flash_attn_bf16_bwd requires H_q % H_kv == 0, got H_q={hq}, H_kv={hkv}"
+            ));
         }
         if b == 0 || t == 0 {
             return Ok(());
@@ -3261,7 +3575,9 @@ impl KernelBank {
         causal: bool,
     ) -> Result<()> {
         if dh == 0 || dh > 128 {
-            return Err(anyhow!("flash_decode_bf16_fwd supports 1 <= Dh <= 128, got {dh}"));
+            return Err(anyhow!(
+                "flash_decode_bf16_fwd supports 1 <= Dh <= 128, got {dh}"
+            ));
         }
         if hkv == 0 || hq % hkv != 0 {
             return Err(anyhow!(

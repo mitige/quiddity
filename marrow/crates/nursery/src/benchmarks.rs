@@ -5,7 +5,9 @@ use crate::grammar::{
 use crate::scene::{
     CanonicalLf, EntityDesc, Mood, RelClause, SceneGraph, SpatialRel, encode_scene_obs,
 };
-use crate::world::{Action, Color, Entity, Material, RoomKind, Size, Stage, WorldConfig, WorldState};
+use crate::world::{
+    Action, Color, Entity, Material, RoomKind, Size, Stage, WorldConfig, WorldState,
+};
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::{Deserialize, Serialize};
@@ -156,7 +158,11 @@ pub fn generate_gcogs_episodes(seed: u64, stage: Stage, count: usize) -> Vec<Gro
                 }));
                 let mut l = CanonicalLf::new("take", Mood::Imperative);
                 l.patient = Some(pat);
-                (ConstructionId(48), l, vec![Action::Take { entity_id: item_id }])
+                (
+                    ConstructionId(48),
+                    l,
+                    vec![Action::Take { entity_id: item_id }],
+                )
             }
             4 => {
                 let mut l = CanonicalLf::new("give", Mood::Imperative);
@@ -210,10 +216,7 @@ pub fn generate_gcogs_episodes(seed: u64, stage: Stage, count: usize) -> Vec<Gro
             end_world.apply_action(1, a.clone());
         }
         let expected_end_scene = Some(SceneGraph::from_world(&end_world));
-        let target_response = format!(
-            "the {} is now handled",
-            format_np(&item_desc)
-        );
+        let target_response = format!("the {} is now handled", format_np(&item_desc));
 
         let mut metadata = BTreeMap::new();
         metadata.insert("construction".to_string(), spec.name.to_string());
@@ -246,7 +249,14 @@ pub fn generate_gcogs_episodes(seed: u64, stage: Stage, count: usize) -> Vec<Gro
 pub fn generate_gscan_episodes(seed: u64, stage: Stage, count: usize) -> Vec<GroundedEpisode> {
     let grammar = ParentGrammar::new();
     let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed ^ 0x65CA_4002_u64);
-    let manners = ["slowly", "quickly", "gently", "carefully", "firmly", "steadily"];
+    let manners = [
+        "slowly",
+        "quickly",
+        "gently",
+        "carefully",
+        "firmly",
+        "steadily",
+    ];
     let mut episodes = Vec::with_capacity(count);
 
     for idx in 0..count {
@@ -394,7 +404,11 @@ pub fn generate_gscan_episodes(seed: u64, stage: Stage, count: usize) -> Vec<Gro
 
 /// Grounded Fast-Mapping generator: novel nonce words mapped to novel referents
 /// via ostension and mutual exclusivity (<= 3 exposures, probed across dusk).
-pub fn generate_fast_mapping_episodes(seed: u64, stage: Stage, count: usize) -> Vec<GroundedEpisode> {
+pub fn generate_fast_mapping_episodes(
+    seed: u64,
+    stage: Stage,
+    count: usize,
+) -> Vec<GroundedEpisode> {
     let grammar = ParentGrammar::new();
     let nonces = [
         "dax", "blicket", "wug", "modi", "toma", "zav", "fep", "kiv", "pim", "gorp", "tupa", "nori",
@@ -654,7 +668,9 @@ pub fn generate_read_aloud_episodes(seed: u64, stage: Stage, count: usize) -> Ve
                 grammar.verbalize(ConstructionId(91), &l).unwrap(),
                 machine.rust_spec
             );
-            let resp = "sort_by_size orders entities by ascending size rank without modifying count".to_string();
+            let resp =
+                "sort_by_size orders entities by ascending size rank without modifying count"
+                    .to_string();
             let act = vec![Action::RunMachine {
                 machine_id: machine.id,
                 input_ids: world.entities.keys().copied().take(3).collect(),

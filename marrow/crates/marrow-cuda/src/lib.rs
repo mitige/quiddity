@@ -71,7 +71,8 @@ impl CudaEnv {
             .new_stream()
             .context("Failed to create async H2D/D2H copy stream")?;
         let blas = CudaBlas::new(stream.clone()).context("Failed to initialize cuBLAS")?;
-        let blas_tf32 = CudaBlas::new(stream.clone()).context("Failed to initialize cuBLAS TF32")?;
+        let blas_tf32 =
+            CudaBlas::new(stream.clone()).context("Failed to initialize cuBLAS TF32")?;
         unsafe {
             let _ = cublas_sys::cublasSetMathMode(
                 *blas_tf32.handle(),
@@ -99,7 +100,10 @@ impl CudaEnv {
     }
 
     pub fn device_info(&self) -> Result<DeviceInfo> {
-        let name = self.ctx.name().unwrap_or_else(|_| "Unknown CUDA GPU".to_string());
+        let name = self
+            .ctx
+            .name()
+            .unwrap_or_else(|_| "Unknown CUDA GPU".to_string());
         let sm_major = self
             .ctx
             .attribute(cu_sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR)?;
@@ -112,9 +116,9 @@ impl CudaEnv {
         let max_threads_per_block = self
             .ctx
             .attribute(cu_sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_MAX_THREADS_PER_BLOCK)?;
-        let shared_mem_per_block = self
-            .ctx
-            .attribute(cu_sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_MAX_SHARED_MEMORY_PER_BLOCK)?;
+        let shared_mem_per_block = self.ctx.attribute(
+            cu_sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_MAX_SHARED_MEMORY_PER_BLOCK,
+        )?;
         let warp_size = self
             .ctx
             .attribute(cu_sys::CUdevice_attribute::CU_DEVICE_ATTRIBUTE_WARP_SIZE)?;
@@ -211,8 +215,8 @@ impl CudaEnv {
         &self,
         len: usize,
     ) -> Result<PinnedHostSlice<T>> {
-        let mut slice = unsafe { self.ctx.alloc_pinned::<T>(len) }
-            .context("alloc_pinned failed")?;
+        let mut slice =
+            unsafe { self.ctx.alloc_pinned::<T>(len) }.context("alloc_pinned failed")?;
         let host_mut = slice.as_mut_slice()?;
         unsafe {
             std::ptr::write_bytes(host_mut.as_mut_ptr(), 0, host_mut.len());
@@ -881,10 +885,7 @@ mod tests {
                 .zip(c_gpu.iter())
                 .map(|(x, y)| (x - y).abs())
                 .fold(0.0f32, f32::max);
-            assert!(
-                max_err < 1e-5,
-                "ta={ta}, tb={tb}: max_err={max_err}"
-            );
+            assert!(max_err < 1e-5, "ta={ta}, tb={tb}: max_err={max_err}");
         }
     }
 
@@ -1064,7 +1065,10 @@ mod tests {
         use std::time::Instant;
         let env = CudaEnv::new(0).expect("CUDA init");
         // Benchmark realistic Transformer MLP shape [M=8192, N=2048, K=768] and square [2048, 2048, 2048]
-        for &(m, n, k, iters) in &[(8192usize, 2048usize, 768usize, 40usize), (2048, 2048, 2048, 40)] {
+        for &(m, n, k, iters) in &[
+            (8192usize, 2048usize, 768usize, 40usize),
+            (2048, 2048, 2048, 40),
+        ] {
             let a_bf = env.alloc_bf16(m * k).unwrap();
             let b_bf = env.alloc_bf16(k * n).unwrap();
             let mut c_bf = env.alloc_bf16(m * n).unwrap();
@@ -1074,9 +1078,12 @@ mod tests {
 
             // Warmup
             for _ in 0..5 {
-                env.gemm_bf16(false, false, m, n, k, 1.0, &a_bf, &b_bf, 0.0, &mut c_bf).unwrap();
-                env.gemm_bf16_to_f32(false, false, m, n, k, 1.0, &a_bf, &b_bf, 1.0, &mut c_f32).unwrap();
-                env.gemm_f32_tf32(false, false, m, n, k, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32).unwrap();
+                env.gemm_bf16(false, false, m, n, k, 1.0, &a_bf, &b_bf, 0.0, &mut c_bf)
+                    .unwrap();
+                env.gemm_bf16_to_f32(false, false, m, n, k, 1.0, &a_bf, &b_bf, 1.0, &mut c_f32)
+                    .unwrap();
+                env.gemm_f32_tf32(false, false, m, n, k, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32)
+                    .unwrap();
             }
             env.sync().unwrap();
 
@@ -1084,7 +1091,8 @@ mod tests {
 
             let t0 = Instant::now();
             for _ in 0..iters {
-                env.gemm_bf16(false, false, m, n, k, 1.0, &a_bf, &b_bf, 0.0, &mut c_bf).unwrap();
+                env.gemm_bf16(false, false, m, n, k, 1.0, &a_bf, &b_bf, 0.0, &mut c_bf)
+                    .unwrap();
             }
             env.sync().unwrap();
             let dt_bf = t0.elapsed().as_secs_f64() / iters as f64;
@@ -1092,7 +1100,8 @@ mod tests {
 
             let t1 = Instant::now();
             for _ in 0..iters {
-                env.gemm_bf16_to_f32(false, false, m, n, k, 1.0, &a_bf, &b_bf, 1.0, &mut c_f32).unwrap();
+                env.gemm_bf16_to_f32(false, false, m, n, k, 1.0, &a_bf, &b_bf, 1.0, &mut c_f32)
+                    .unwrap();
             }
             env.sync().unwrap();
             let dt_bf32 = t1.elapsed().as_secs_f64() / iters as f64;
@@ -1100,7 +1109,8 @@ mod tests {
 
             let t2 = Instant::now();
             for _ in 0..iters {
-                env.gemm_lt_bf16(false, false, m, n, k, 1.0, &a_bf, &b_bf, 0.0, &mut c_bf).unwrap();
+                env.gemm_lt_bf16(false, false, m, n, k, 1.0, &a_bf, &b_bf, 0.0, &mut c_bf)
+                    .unwrap();
             }
             env.sync().unwrap();
             let dt_lt = t2.elapsed().as_secs_f64() / iters as f64;
@@ -1108,7 +1118,8 @@ mod tests {
 
             let t3 = Instant::now();
             for _ in 0..iters {
-                env.gemm_f32_tf32(false, false, m, n, k, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32).unwrap();
+                env.gemm_f32_tf32(false, false, m, n, k, 1.0, &a_f32, &b_f32, 0.0, &mut c_f32)
+                    .unwrap();
             }
             env.sync().unwrap();
             let dt_tf32 = t3.elapsed().as_secs_f64() / iters as f64;
@@ -1116,7 +1127,14 @@ mod tests {
 
             println!(
                 "[BENCH GEMM {m}x{n}x{k}] gemm_bf16: {:.3}ms ({:.2} TFLOPS) | gemm_bf16_to_f32: {:.3}ms ({:.2} TFLOPS) | gemm_lt_bf16: {:.3}ms ({:.2} TFLOPS) | gemm_f32_tf32: {:.3}ms ({:.2} TFLOPS)",
-                dt_bf * 1e3, tf_bf, dt_bf32 * 1e3, tf_bf32, dt_lt * 1e3, tf_lt, dt_tf32 * 1e3, tf_tf32
+                dt_bf * 1e3,
+                tf_bf,
+                dt_bf32 * 1e3,
+                tf_bf32,
+                dt_lt * 1e3,
+                tf_lt,
+                dt_tf32 * 1e3,
+                tf_tf32
             );
         }
     }

@@ -136,7 +136,8 @@ impl RsiV2DeltaPayload {
     pub fn requires_pulley_verification(&self) -> bool {
         matches!(
             self,
-            RsiV2DeltaPayload::HaecStdModuleDelta { .. } | RsiV2DeltaPayload::PulleyToolDelta { .. }
+            RsiV2DeltaPayload::HaecStdModuleDelta { .. }
+                | RsiV2DeltaPayload::PulleyToolDelta { .. }
         )
     }
 
@@ -183,7 +184,9 @@ impl RsiV2DeltaPayload {
                     bail!("HaecStdModuleDelta hashes must be non-empty");
                 }
                 if !warnings_clean {
-                    bail!("HaecStdModuleDelta `{module_name}` is not warnings-clean (-D warnings required)");
+                    bail!(
+                        "HaecStdModuleDelta `{module_name}` is not warnings-clean (-D warnings required)"
+                    );
                 }
             }
             RsiV2DeltaPayload::PulleyToolDelta {
@@ -259,7 +262,10 @@ impl RsiV2Proposal {
             bail!("refusing RSI v2 proposal with empty delta_id");
         }
         if self.parent_sha256.trim().is_empty() {
-            bail!("refusing RSI v2 proposal {}: empty parent_sha256", self.delta_id);
+            bail!(
+                "refusing RSI v2 proposal {}: empty parent_sha256",
+                self.delta_id
+            );
         }
 
         // Axiom A5: Parent MUST be strictly out of the adulthood RSI loop.
@@ -554,7 +560,10 @@ impl SignedRsiV2Revert {
             || self.ks_trigger.trim().is_empty()
             || self.restored_checkpoint_sha256.trim().is_empty()
         {
-            bail!("RSI v2 revert `{}` contains empty required field", self.revert_id);
+            bail!(
+                "RSI v2 revert `{}` contains empty required field",
+                self.revert_id
+            );
         }
         let msg = Self::signing_message_fields(
             &self.revert_id,
@@ -961,10 +970,7 @@ impl RsiV2Ledger {
             .last()
             .map(|e| e.payload_sha256.clone())
             .unwrap_or_else(|| self.baseline_sha256.clone());
-        let active_generations = active_stack
-            .iter()
-            .map(|e| e.proposal.generation)
-            .collect();
+        let active_generations = active_stack.iter().map(|e| e.proposal.generation).collect();
 
         Ok(RsiV2ChainAudit {
             total_records: self.records.len(),

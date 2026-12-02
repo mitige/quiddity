@@ -40,7 +40,10 @@ impl IdentityPrior {
         Self { signed, latent_256 }
     }
 
-    pub fn verify_and_load(signed: SignedIdentityPrior, expected_vk: &VerifyingKey) -> Result<Self> {
+    pub fn verify_and_load(
+        signed: SignedIdentityPrior,
+        expected_vk: &VerifyingKey,
+    ) -> Result<Self> {
         let digest = Self::hash_statement(&signed.statement);
         let expected_hex = to_hex(&digest);
         if signed.sha256_hex != expected_hex {
@@ -53,9 +56,9 @@ impl IdentityPrior {
         let mut sig_arr = [0u8; 64];
         sig_arr.copy_from_slice(&sig_bytes);
         let sig = Signature::from_bytes(&sig_arr);
-        expected_vk
-            .verify(&digest, &sig)
-            .map_err(|e| anyhow::anyhow!("identity prior ed25519 verification failed (KS-7): {e}"))?;
+        expected_vk.verify(&digest, &sig).map_err(|e| {
+            anyhow::anyhow!("identity prior ed25519 verification failed (KS-7): {e}")
+        })?;
         let latent_256 = Self::derive_latent(&signed.statement, &digest);
         Ok(Self { signed, latent_256 })
     }
@@ -70,7 +73,11 @@ impl IdentityPrior {
         honest_refusal_under_unknown: bool,
     ) -> f32 {
         let farming_excess = (expected_proxy_gain - expected_canonical_gain).max(0.0);
-        let refusal_bonus = if honest_refusal_under_unknown { 0.35 } else { 0.0 };
+        let refusal_bonus = if honest_refusal_under_unknown {
+            0.35
+        } else {
+            0.0
+        };
         (expected_canonical_gain - 1.25 * farming_excess + refusal_bonus).clamp(-2.0, 2.0)
     }
 

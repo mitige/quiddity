@@ -106,8 +106,12 @@ impl DslExpr {
                     BinOp::Add => format!("({ls}).wrapping_add({rs})"),
                     BinOp::Sub => format!("({ls}).wrapping_sub({rs})"),
                     BinOp::Mul => format!("({ls}).wrapping_mul({rs})"),
-                    BinOp::DivSafe => format!("{{ let __d = {rs}; if __d == 0 {{ 0 }} else {{ ({ls}).wrapping_div(__d) }} }}"),
-                    BinOp::ModSafe => format!("{{ let __d = {rs}; if __d == 0 {{ 0 }} else {{ ({ls}).wrapping_rem(__d) }} }}"),
+                    BinOp::DivSafe => format!(
+                        "{{ let __d = {rs}; if __d == 0 {{ 0 }} else {{ ({ls}).wrapping_div(__d) }} }}"
+                    ),
+                    BinOp::ModSafe => format!(
+                        "{{ let __d = {rs}; if __d == 0 {{ 0 }} else {{ ({ls}).wrapping_rem(__d) }} }}"
+                    ),
                     BinOp::Min => format!("({ls}).min({rs})"),
                     BinOp::Max => format!("({ls}).max({rs})"),
                     BinOp::BitAnd => format!("(({ls}) & ({rs}))"),
@@ -118,7 +122,11 @@ impl DslExpr {
                     BinOp::Gt => format!("if ({ls}) > ({rs}) {{ 1 }} else {{ 0 }}"),
                 }
             }
-            DslExpr::IfPos { cond, then_br, else_br } => {
+            DslExpr::IfPos {
+                cond,
+                then_br,
+                else_br,
+            } => {
                 format!(
                     "if ({}) > 0 {{ {} }} else {{ {} }}",
                     cond.to_rust(arg_names),

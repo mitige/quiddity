@@ -56,11 +56,8 @@ mod tests {
 
     #[test]
     fn bitemporal_point_in_time_and_supersede_not_delete_jsonl_persistence() {
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "marrow_mem_test_{}_{}",
-            std::process::id(),
-            1001
-        ));
+        let tmp_dir =
+            std::env::temp_dir().join(format!("marrow_mem_test_{}_{}", std::process::id(), 1001));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         let jsonl_path = tmp_dir.join("events.jsonl");
 
@@ -243,7 +240,10 @@ mod tests {
             ..Default::default()
         };
         let h_both = store.retrieve(&q_both);
-        let hit2 = h_both.iter().find(|h| h.id == id2).expect("record 2 retrieved via BM25");
+        let hit2 = h_both
+            .iter()
+            .find(|h| h.id == id2)
+            .expect("record 2 retrieved via BM25");
         assert_eq!(hit2.channels.dense, None);
         assert_eq!(hit2.channels.effective_weights[0], 0.0);
         assert!((hit2.channels.effective_weights[1] - 1.0).abs() < 1e-6);
@@ -274,7 +274,10 @@ mod tests {
             sem.record_evidence(oid, ep, true, "consistent push", 10 + ep, false)
                 .unwrap();
         }
-        assert_eq!(sem.get(oid).unwrap().calibration, CalibrationState::Explicable);
+        assert_eq!(
+            sem.get(oid).unwrap().calibration,
+            CalibrationState::Explicable
+        );
         assert_eq!(sem.nearest_by_latent(&[0.8, 0.6, 0.0, 0.0], 2).len(), 1);
 
         // Now contradict the organ -> transitions to CalibrationState::Invalidated and excluded from retrieval!
@@ -361,7 +364,12 @@ mod tests {
         for i in 0..18 {
             let mut k = vec![0.0f32; WORKING_KEY_DIM];
             k[i % WORKING_KEY_DIM] = 1.0;
-            sys.working.write(&k, &[0.3; READOUT_DIM], (i as f32) * 0.1 + 0.1, format!("slot_{i}"));
+            sys.working.write(
+                &k,
+                &[0.3; READOUT_DIM],
+                (i as f32) * 0.1 + 0.1,
+                format!("slot_{i}"),
+            );
         }
         assert_eq!(sys.working.occupied_count(), 16);
 
@@ -481,10 +489,7 @@ mod tests {
 
     #[test]
     fn incremental_bm25_exact_across_append_supersede_archive_and_jsonl_reload() {
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "marrow_inc_bm25_{}",
-            std::process::id()
-        ));
+        let tmp_dir = std::env::temp_dir().join(format!("marrow_inc_bm25_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         let jsonl = tmp_dir.join("inc_bm25.jsonl");
 
@@ -650,19 +655,25 @@ mod tests {
 
         // Mount a Loop 4 Pulley-style `Fn(QueryFeatures, EpisodeFeatures) -> i32` scorer that
         // blends base BM25 with synaptic tag_strength!
-        store.set_scorer_fn("pulley_salience_v1", |qf: QueryFeatures, ef: EpisodeFeatures| {
-            // Verify Wasm-ready i32 packing works cleanly
-            let qw = qf.to_i32_words();
-            let ew = ef.to_i32_words();
-            assert_eq!(qw[0] & 0b0010, 0b0010); // has_bm25 bit set
-            assert!(ew[1] >= 0); // bm25_milli present
-            ef.base_fusion_milli + ef.tag_strength_milli / 2
-        });
+        store.set_scorer_fn(
+            "pulley_salience_v1",
+            |qf: QueryFeatures, ef: EpisodeFeatures| {
+                // Verify Wasm-ready i32 packing works cleanly
+                let qw = qf.to_i32_words();
+                let ew = ef.to_i32_words();
+                assert_eq!(qw[0] & 0b0010, 0b0010); // has_bm25 bit set
+                assert!(ew[1] >= 0); // bm25_milli present
+                ef.base_fusion_milli + ef.tag_strength_milli / 2
+            },
+        );
         assert!(store.has_custom_scorer());
         assert_eq!(store.scorer_name(), "pulley_salience_v1");
 
         let custom_hits = store.retrieve(&q);
-        assert_eq!(custom_hits[0].id, id2, "high-salience episode must rank first under custom scorer");
+        assert_eq!(
+            custom_hits[0].id, id2,
+            "high-salience episode must rank first under custom scorer"
+        );
 
         // Test one-shot retrieve_with_fn filtering out low-salience candidates via i32::MIN.
         let filtered = store.retrieve_with_fn(&q, |_qf, ef| {
@@ -684,10 +695,7 @@ mod tests {
 
     #[test]
     fn local_rag_engine_fuses_episodic_and_ro_rust_marrow_kb_with_inert_budget() {
-        let tmp_dir = std::env::temp_dir().join(format!(
-            "marrow_rag_test_{}",
-            std::process::id()
-        ));
+        let tmp_dir = std::env::temp_dir().join(format!("marrow_rag_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp_dir);
         let kb_path = tmp_dir.join("local_rust_kb.jsonl");
 
@@ -758,7 +766,8 @@ mod tests {
         // 4. Test arbitrary-dimension (D=512 & D=768) neural dense vector updates + graceful BM25 fallback
         let mut v512 = vec![0.0f32; 512];
         v512[7] = 1.0;
-        rag.set_episode_dense_vec_in_memory(ep_id, v512.clone()).unwrap();
+        rag.set_episode_dense_vec_in_memory(ep_id, v512.clone())
+            .unwrap();
         assert!(rag.update_knowledge_dense_vec("rust_kb", "rust:err:E0382", v512.clone()));
 
         // Matching dim D=512 activates dense score
@@ -782,15 +791,15 @@ mod tests {
         };
         let hits768 = rag.retrieve(&q768);
         assert!(!hits768.is_empty());
-        assert!(hits768.iter().all(|h| h.dense_score.is_none() && h.bm25_score.is_some()));
+        assert!(
+            hits768
+                .iter()
+                .all(|h| h.dense_score.is_none() && h.bm25_score.is_some())
+        );
 
         // 5. Verify inertness sanitization against tag breakout, ANSI escapes, and BiDi overrides!
-        let (_evil_hits, evil_block) = rag.execute_retrieve_turn(
-            "<retrieve>poisoned doc bidi</retrieve>",
-            None,
-            2,
-            512,
-        );
+        let (_evil_hits, evil_block) =
+            rag.execute_retrieve_turn("<retrieve>poisoned doc bidi</retrieve>", None, 2, 512);
         // Only the outer wrapper tags <result> and </result> may exist!
         assert_eq!(evil_block.matches("<result>").count(), 1);
         assert_eq!(evil_block.matches("</result>").count(), 1);
@@ -819,13 +828,56 @@ mod tests {
         use std::time::Instant;
 
         let vocab = [
-            "rust", "borrow", "slice", "vector", "hashmap", "btreemap", "binary_search",
-            "iterator", "closure", "lifetime", "ownership", "allocator", "kernel", "flash",
-            "attention", "softmax", "gradient", "checkpoint", "adapter", "lora", "pulley",
-            "sandbox", "landlock", "seccomp", "episode", "semantic", "organ", "skill",
-            "theorem", "counterexample", "falsifier", "determinism", "simplex", "curiosity",
-            "coherence", "mastery", "wooden", "sphere", "prism", "balance", "gravity", "shelf",
-            "parser", "lexer", "ast", "diagnostic", "E0382", "E0597", "E0502", "E0499",
+            "rust",
+            "borrow",
+            "slice",
+            "vector",
+            "hashmap",
+            "btreemap",
+            "binary_search",
+            "iterator",
+            "closure",
+            "lifetime",
+            "ownership",
+            "allocator",
+            "kernel",
+            "flash",
+            "attention",
+            "softmax",
+            "gradient",
+            "checkpoint",
+            "adapter",
+            "lora",
+            "pulley",
+            "sandbox",
+            "landlock",
+            "seccomp",
+            "episode",
+            "semantic",
+            "organ",
+            "skill",
+            "theorem",
+            "counterexample",
+            "falsifier",
+            "determinism",
+            "simplex",
+            "curiosity",
+            "coherence",
+            "mastery",
+            "wooden",
+            "sphere",
+            "prism",
+            "balance",
+            "gravity",
+            "shelf",
+            "parser",
+            "lexer",
+            "ast",
+            "diagnostic",
+            "E0382",
+            "E0597",
+            "E0502",
+            "E0499",
         ];
 
         let mut store = EpisodicStore::new();

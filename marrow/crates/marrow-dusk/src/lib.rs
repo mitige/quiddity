@@ -107,9 +107,10 @@ mod tests {
         cfg.replay.max_priority_items = 60;
         let engine = DuskEngine::new(cfg);
 
-        let probes = vec![RetentionProbe::new("task_a_probe", |m: &ToyContinualMlp| {
-            m.evaluate_accuracy_pct(&task_a_probe)
-        })];
+        let probes = vec![RetentionProbe::new(
+            "task_a_probe",
+            |m: &ToyContinualMlp| m.evaluate_accuracy_pct(&task_a_probe),
+        )];
 
         let report = engine
             .run_dusk_cycle(&mut memory, &mut mlp, &probes, &[], &[], 200)
@@ -119,12 +120,18 @@ mod tests {
             report.consolidation.ks1_triggered,
             "KS-1 must trigger when probe drops > 3 pts"
         );
-        assert!(report.consolidation.rolled_back, "rollback must execute on KS-1");
+        assert!(
+            report.consolidation.rolled_back,
+            "rollback must execute on KS-1"
+        );
         assert!(
             report.consolidation.violations[0].drop_pts > 3.0,
             "violation drop must exceed 3.0 pts"
         );
-        assert_eq!(mlp, pre_snapshot, "weights must match pre-consolidation snapshot bit-for-bit");
+        assert_eq!(
+            mlp, pre_snapshot,
+            "weights must match pre-consolidation snapshot bit-for-bit"
+        );
         assert_eq!(
             mlp.evaluate_accuracy_pct(&task_a_probe),
             pre_acc,
@@ -256,7 +263,14 @@ mod tests {
 
         let engine = DuskEngine::new(cfg);
         let report = engine
-            .run_dusk_cycle(&mut memory, &mut dummy_mlp, &[], &[skill_cand], &[trace], 100)
+            .run_dusk_cycle(
+                &mut memory,
+                &mut dummy_mlp,
+                &[],
+                &[skill_cand],
+                &[trace],
+                100,
+            )
             .unwrap();
 
         // Phase 2 nursery rollouts generated

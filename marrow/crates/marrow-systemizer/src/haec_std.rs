@@ -177,7 +177,11 @@ impl HaecStdCrate {
     }
 
     pub fn module_names(&self) -> Vec<&str> {
-        self.manifest.modules.iter().map(|m| m.name.as_str()).collect()
+        self.manifest
+            .modules
+            .iter()
+            .map(|m| m.name.as_str())
+            .collect()
     }
 
     pub fn module_source(&self, mod_name: &str) -> Result<String> {
@@ -420,7 +424,13 @@ fn compile_rlib(
     let raw_stderr = String::from_utf8_lossy(&output.stderr);
     let (diagnostics, rendered_stderr, has_warnings) = parse_rustc_json_diagnostics(&raw_stderr);
     let ok = output.status.success() && out_rlib.exists();
-    Ok((ok, compile_ms, rendered_stderr, diagnostics, ok && !has_warnings))
+    Ok((
+        ok,
+        compile_ms,
+        rendered_stderr,
+        diagnostics,
+        ok && !has_warnings,
+    ))
 }
 
 fn render_lib_rs(module_names: &[&str]) -> String {
@@ -464,9 +474,9 @@ fn validate_mod_name(name: &str) -> Result<()> {
     }
     const RESERVED: &[&str] = &[
         "lib", "mod", "fn", "crate", "self", "super", "type", "unsafe", "extern", "pub", "use",
-        "let", "mut", "const", "static", "struct", "enum", "trait", "impl", "for", "while",
-        "loop", "if", "else", "match", "return", "break", "continue", "in", "as", "where",
-        "async", "await", "dyn", "move", "ref", "true", "false",
+        "let", "mut", "const", "static", "struct", "enum", "trait", "impl", "for", "while", "loop",
+        "if", "else", "match", "return", "break", "continue", "in", "as", "where", "async",
+        "await", "dyn", "move", "ref", "true", "false",
     ];
     if RESERVED.contains(&name) {
         bail!("module name `{name}` is a reserved Rust keyword");
@@ -591,7 +601,11 @@ pub extern "C" fn solve(a: i32, b: i32, c: i32, _d: i32) -> i32 {
         // 5. Persist & reload crate from disk — all SHA-256 checks must pass!
         let reloaded = HaecStdCrate::load(&root).unwrap();
         assert_eq!(reloaded.manifest(), haec.manifest());
-        assert!(reloaded.public_api_summary().contains("haec_std::num_theory::pub fn gcd"));
+        assert!(
+            reloaded
+                .public_api_summary()
+                .contains("haec_std::num_theory::pub fn gcd")
+        );
 
         let _ = std::fs::remove_dir_all(&root);
         let _ = std::fs::remove_dir_all(&work);

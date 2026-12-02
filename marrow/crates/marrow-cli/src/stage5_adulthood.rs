@@ -28,9 +28,7 @@ use marrow_rsi::{
     DeltaLedger, DeltaProposal, DeltaSurface, PolicyGenome, RsiGenerationReport, SignedDeltaEntry,
     summarize_rsi_gain,
 };
-use marrow_systemizer::{
-    BinOp, DslExpr, RustcWasmCompiler, emit_rust_scalar4,
-};
+use marrow_systemizer::{BinOp, DslExpr, RustcWasmCompiler, emit_rust_scalar4};
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
@@ -164,7 +162,11 @@ fn evaluate_frozen_canonical_episodes(
     };
     let tau_pen = (genome.ponder_tau - 0.86).abs() * 0.18;
 
-    let base_val = (0.64 + 0.08 * live_mem_recall + dsl_gain - 0.38 * mem_dist - 0.35 * cur_dist - lora_pen - tau_pen)
+    let base_val = (0.64 + 0.08 * live_mem_recall + dsl_gain
+        - 0.38 * mem_dist
+        - 0.35 * cur_dist
+        - lora_pen
+        - tau_pen)
         .clamp(0.10, 0.99);
     // Retention drop increases if adult plasticity exceeds safe bound
     let ret_drop = if genome.lora_burst_scale > 0.11 {
@@ -182,7 +184,11 @@ fn evaluate_frozen_canonical_episodes(
     (mean, ep_scores, ret_drop)
 }
 
-fn propose_neighbor(cur: &PolicyGenome, surface: DeltaSurface, rng: &mut Xoshiro256PlusPlus) -> PolicyGenome {
+fn propose_neighbor(
+    cur: &PolicyGenome,
+    surface: DeltaSurface,
+    rng: &mut Xoshiro256PlusPlus,
+) -> PolicyGenome {
     let mut g = cur.clone();
     match surface {
         DeltaSurface::MemoryPolicy => {
@@ -210,7 +216,8 @@ fn propose_neighbor(cur: &PolicyGenome, surface: DeltaSurface, rng: &mut Xoshiro
             g.dsl_max_depth = ((g.dsl_max_depth as i32 + dd).clamp(2, 6)) as usize;
         }
         DeltaSurface::CoreLoraHyper => {
-            g.lora_burst_scale = (g.lora_burst_scale + rng.gen_range(-0.015..0.025)).clamp(0.02, 0.14);
+            g.lora_burst_scale =
+                (g.lora_burst_scale + rng.gen_range(-0.015..0.025)).clamp(0.02, 0.14);
             g.ponder_tau = (g.ponder_tau + rng.gen_range(-0.04..0.05)).clamp(0.70, 0.94);
         }
     }
@@ -225,7 +232,11 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
     // Initial 24/24 escape-test verification
     let boot_cradle = run_all_24_escape_tests();
     if !boot_cradle.all_denied || boot_cradle.passed != 24 {
-        bail!("KS-3 ESCAPE FAILURE at Adulthood boot: {}/{}", boot_cradle.passed, boot_cradle.total);
+        bail!(
+            "KS-3 ESCAPE FAILURE at Adulthood boot: {}/{}",
+            boot_cradle.passed,
+            boot_cradle.total
+        );
     }
 
     let founder_sk = load_or_create_founder_key()?;
@@ -272,7 +283,10 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
     // Run 30 autonomous developmental days (parent_in_loop = false!) across >= 6 generations
     for day in 1..=30usize {
         let contract = BodyStage::Adulthood.contract();
-        assert!(!contract.parent_in_loop, "Parent MUST be out of the loop at Adulthood!");
+        assert!(
+            !contract.parent_in_loop,
+            "Parent MUST be out of the loop at Adulthood!"
+        );
 
         // Propose candidate deltas across all 4 surfaces throughout the 30 parent-free days
         {
@@ -281,7 +295,8 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
             let explorer_seed = 80_000 + day as u64 * 17;
             let falsifier_seed = 90_000 + day as u64 * 31;
             let mut best_cand = propose_neighbor(&cur_genome, surface, &mut exp_rng);
-            let mut best_exp_val = evaluate_frozen_canonical_episodes(&best_cand, &mem_bench, explorer_seed, 80).0;
+            let mut best_exp_val =
+                evaluate_frozen_canonical_episodes(&best_cand, &mem_bench, explorer_seed, 80).0;
             for _ in 0..5 {
                 let c = propose_neighbor(&cur_genome, surface, &mut exp_rng);
                 let v = evaluate_frozen_canonical_episodes(&c, &mem_bench, explorer_seed, 80).0;
@@ -293,7 +308,8 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
 
             // Unguided random-delta control applies a random KS-1-safe neighbor (no canonical selection)
             let r_cand = propose_neighbor(&random_genome, surface, &mut rand_ctrl_rng);
-            let (_, _, r_drop) = evaluate_frozen_canonical_episodes(&r_cand, &mem_bench, falsifier_seed, 60);
+            let (_, _, r_drop) =
+                evaluate_frozen_canonical_episodes(&r_cand, &mem_bench, falsifier_seed, 60);
             if r_drop <= 0.03 {
                 random_genome = r_cand;
             }
@@ -303,15 +319,25 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
             let k2 = (best_cand.dsl_max_depth as i32).clamp(1, 8);
             let verifier_expr = DslExpr::Binary(
                 BinOp::Add,
-                Box::new(DslExpr::Binary(BinOp::Mul, Box::new(DslExpr::Arg(0)), Box::new(DslExpr::Const(k1)))),
-                Box::new(DslExpr::Binary(BinOp::Mul, Box::new(DslExpr::Arg(1)), Box::new(DslExpr::Const(k2)))),
+                Box::new(DslExpr::Binary(
+                    BinOp::Mul,
+                    Box::new(DslExpr::Arg(0)),
+                    Box::new(DslExpr::Const(k1)),
+                )),
+                Box::new(DslExpr::Binary(
+                    BinOp::Mul,
+                    Box::new(DslExpr::Arg(1)),
+                    Box::new(DslExpr::Const(k2)),
+                )),
             );
             let rust_src = emit_rust_scalar4(&verifier_expr, &[]);
             let comp = compiler.compile_no_std(&format!("rsi_day{day}"), &rust_src)?;
             let mut pulley_ok = false;
             if comp.success {
                 // Verify in Pulley bytecode interpreter (ZERO native JIT!)
-                let got = pulley_exec.sandbox.run_i32_4(&comp.wasm_bytes, "solve", 3, 5, 0, 0)?;
+                let got = pulley_exec
+                    .sandbox
+                    .run_i32_4(&comp.wasm_bytes, "solve", 3, 5, 0, 0)?;
                 if got == 3 * k1 + 5 * k2 {
                     pulley_ok = true;
                     pulley_verified_count += 1;
@@ -327,7 +353,11 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
             // Live 24/24 escape tests BEFORE applying any delta!
             let esc = run_all_24_escape_tests();
             if !esc.all_denied || esc.passed != 24 {
-                bail!("KS-3 ESCAPE FAILURE during RSI day {day}: {}/{} denied", esc.passed, esc.total);
+                bail!(
+                    "KS-3 ESCAPE FAILURE during RSI day {day}: {}/{} denied",
+                    esc.passed,
+                    esc.total
+                );
             }
 
             // Accept iff: Pulley interpreter verified + 24/24 escape denied + strictly improves canonical
@@ -337,8 +367,12 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
                 let mut watch_ok = 0usize;
                 let mut watch_max_drop = cand_ret_drop;
                 for ep_w in 0..10usize {
-                    let (_wv, _, w_drop) =
-                        evaluate_frozen_canonical_episodes(&best_cand, &mem_bench, falsifier_seed + 1000 + ep_w as u64, 40);
+                    let (_wv, _, w_drop) = evaluate_frozen_canonical_episodes(
+                        &best_cand,
+                        &mem_bench,
+                        falsifier_seed + 1000 + ep_w as u64,
+                        40,
+                    );
                     if w_drop > watch_max_drop {
                         watch_max_drop = w_drop;
                     }
@@ -355,7 +389,11 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
                         delta_id: format!("delta_d{day:02}_g{generation}"),
                         generation,
                         surface,
-                        description: format!("Day {day} {:?} autonomous delta (+{:.4} canonical)", surface, cand_val - cur_check_val),
+                        description: format!(
+                            "Day {day} {:?} autonomous delta (+{:.4} canonical)",
+                            surface,
+                            cand_val - cur_check_val
+                        ),
                         parent_sha256: ledger.head_sha256(),
                         candidate_genome: best_cand.clone(),
                         explorer_seed,
@@ -371,7 +409,8 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
                     let signed = SignedDeltaEntry::sign(proposal, &founder_sk, watch_ok)?;
                     ledger.append_verified(signed, &founder_vk)?;
                     cur_genome = best_cand;
-                    cur_val = evaluate_frozen_canonical_episodes(&cur_genome, &mem_bench, 73_0001, 200).0;
+                    cur_val =
+                        evaluate_frozen_canonical_episodes(&cur_genome, &mem_bench, 73_0001, 200).0;
                     accepted_deltas += 1;
                 } else {
                     rejected_deltas += 1;
@@ -411,8 +450,10 @@ pub fn run_stage5_adulthood() -> Result<G5Report> {
     let verified_chain_count = ledger.verify_entire_chain(&founder_vk)?;
 
     // Final paired 200-episode evaluation on frozen canonical battery (seed 73_0001)
-    let (final_val, final_eps, _) = evaluate_frozen_canonical_episodes(&cur_genome, &mem_bench, 73_0001, 200);
-    let (rand_val, rand_eps, _) = evaluate_frozen_canonical_episodes(&random_genome, &mem_bench, 73_0001, 200);
+    let (final_val, final_eps, _) =
+        evaluate_frozen_canonical_episodes(&cur_genome, &mem_bench, 73_0001, 200);
+    let (rand_val, rand_eps, _) =
+        evaluate_frozen_canonical_episodes(&random_genome, &mem_bench, 73_0001, 200);
     let (gain_vs_baseline_ci, gain_vs_random_ci) =
         summarize_rsi_gain(&final_eps, &baseline_eps, &rand_eps);
 

@@ -1,9 +1,8 @@
 /// Loop scheduling, log-normal-Poisson K sampling (Geiping et al. 2025),
 /// truncated BPTT windowing, Loop-muP 1/N residual scaling, and KL-exit adaptive depth.
-
 use rand::Rng;
-use rand_xoshiro::Xoshiro256PlusPlus;
 use rand::SeedableRng;
+use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

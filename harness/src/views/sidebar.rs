@@ -19,17 +19,11 @@ pub fn sidebar_view(state: &AppState, p: &Palette) -> El {
             row()
                 .gap(7.0)
                 .items_center()
-                .child(
-                    el()
-                        .size(7.0, 7.0)
-                        .radius(999.0)
-                        .fill(p.ink),
-                )
+                .child(el().size(7.0, 7.0).radius(999.0).fill(p.ink))
                 .child(text("human").font(FONT_WORDMARK).color(p.ink)),
         )
         .child(
-            el()
-                .key("sidebar-close")
+            el().key("sidebar-close")
                 .label("Collapse sidebar")
                 .h(26.0)
                 .px(8.0)
@@ -93,8 +87,7 @@ pub fn sidebar_view(state: &AppState, p: &Palette) -> El {
 
         if is_active && has_msgs {
             item = item.child(
-                el()
-                    .key(format!("sess-del-{sid}"))
+                el().key(format!("sess-del-{sid}"))
                     .label("Delete session")
                     .size(20.0, 20.0)
                     .center()
@@ -115,7 +108,9 @@ pub fn sidebar_view(state: &AppState, p: &Palette) -> El {
         .grow(1.0)
         .min_h(0.0)
         .shrink()
-        .scroll(ScrollSpec { stick_bottom: false })
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
         .child(sessions_col);
 
     // Compact checkpoint selector section.
@@ -219,12 +214,7 @@ pub fn sidebar_view(state: &AppState, p: &Palette) -> El {
                         .grow(1.0)
                         .min_h(0.0)
                         .gap(5.0)
-                        .child(
-                            text("recent")
-                                .font(FONT_MICRO)
-                                .color(p.ink_faint)
-                                .px(6.0),
-                        )
+                        .child(text("recent").font(FONT_MICRO).color(p.ink_faint).px(6.0))
                         .child(sessions_scroll),
                 )
                 .child(ckpt_section)

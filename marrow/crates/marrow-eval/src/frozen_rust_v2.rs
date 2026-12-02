@@ -29,7 +29,9 @@ pub(crate) fn build_canonical_rust_ood_v2() -> Vec<FrozenRustTaskSpec> {
 }
 
 fn seed_for(family_idx: u64, task_idx: u64) -> u64 {
-    0xF00D_CAFE_0000_0000u64 ^ (family_idx.wrapping_mul(0x9E37_79B9_7F4A_7C15)) ^ (task_idx.wrapping_mul(0xBF58_476D_1CE4_E5B9))
+    0xF00D_CAFE_0000_0000u64
+        ^ (family_idx.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+        ^ (task_idx.wrapping_mul(0xBF58_476D_1CE4_E5B9))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -599,7 +601,12 @@ fn build_family_02_number_theory(out: &mut Vec<FrozenRustTaskSpec>) {
         None,
         None,
         &[[1, 0, 0, 0], [12, 0, 0, 0], [36, 0, 0, 0]],
-        &[[0, 0, 0, 0], [1, 0, 0, 0], [99991, 0, 0, 0], [-180_000, 0, 0, 0]],
+        &[
+            [0, 0, 0, 0],
+            [1, 0, 0, 0],
+            [99991, 0, 0, 0],
+            [-180_000, 0, 0, 0],
+        ],
         |rng| [rng.gen_range(1..=150_000), 0, 0, 0],
         |a, _b, _c, _d| {
             let n = a.unsigned_abs().clamp(1, 200_000);
@@ -1473,9 +1480,13 @@ fn build_family_05_sorting_order_search(out: &mut Vec<FrozenRustTaskSpec>) {
 
     out.push(make_slice_task(
         "rust_srch_05_count_inversions",
-        fam, abi, None, seed_for(5, 5),
+        fam,
+        abi,
+        None,
+        seed_for(5, 5),
         "Return the number of inversion pairs `(i < j)` in `xs` satisfying `xs[i] > xs[j]`.",
-        None, None,
+        None,
+        None,
         &[vec![2, 4, 1, 3, 5], vec![1, 2, 3, 4], vec![4, 3, 2, 1]],
         &[vec![], vec![9], vec![2, 2, 2], vec![5, 1, 5, 1]],
         |rng| {
@@ -1486,7 +1497,9 @@ fn build_family_05_sorting_order_search(out: &mut Vec<FrozenRustTaskSpec>) {
             let mut inv = 0i32;
             for i in 0..xs.len() {
                 for j in (i + 1)..xs.len() {
-                    if xs[i] > xs[j] { inv += 1; }
+                    if xs[i] > xs[j] {
+                        inv += 1;
+                    }
                 }
             }
             inv
@@ -1657,9 +1670,13 @@ fn build_family_06_fsm_parsing_rle(out: &mut Vec<FrozenRustTaskSpec>) {
 
     out.push(make_slice_task(
         "rust_fsm_01_rle_run_count",
-        fam, abi, None, seed_for(6, 1),
+        fam,
+        abi,
+        None,
+        seed_for(6, 1),
         "Count the number of maximal contiguous runs of equal elements in `xs` (`0` if empty).",
-        None, None,
+        None,
+        None,
         &[vec![1, 1, 2, 2, 2, 1], vec![5, 5, 5], vec![1, 2, 3]],
         &[vec![], vec![42], vec![0, 0, 1, 1, 0], vec![-1, -1, 2, -1]],
         |rng| {
@@ -1667,7 +1684,9 @@ fn build_family_06_fsm_parsing_rle(out: &mut Vec<FrozenRustTaskSpec>) {
             (0..n).map(|_| rng.gen_range(0..=3)).collect()
         },
         |xs| {
-            if xs.is_empty() { return 0; }
+            if xs.is_empty() {
+                return 0;
+            }
             1 + xs.windows(2).filter(|w| w[0] != w[1]).count() as i32
         },
         false,
@@ -1987,7 +2006,13 @@ fn build_family_06_fsm_parsing_rle(out: &mut Vec<FrozenRustTaskSpec>) {
 // ============================================================================
 // FAMILY 7: Grid, Matrix & 2D Stencils (10 tasks, SliceI32NoStd)
 // ============================================================================
-fn rand_grid(rng: &mut Xoshiro256PlusPlus, min_d: usize, max_d: usize, lo: i32, hi: i32) -> Vec<i32> {
+fn rand_grid(
+    rng: &mut Xoshiro256PlusPlus,
+    min_d: usize,
+    max_d: usize,
+    lo: i32,
+    hi: i32,
+) -> Vec<i32> {
     let r = rng.gen_range(min_d..=max_d);
     let c = rng.gen_range(min_d..=max_d);
     let mut v = Vec::with_capacity(2 + r * c);
@@ -1999,7 +2024,13 @@ fn rand_grid(rng: &mut Xoshiro256PlusPlus, min_d: usize, max_d: usize, lo: i32, 
     v
 }
 
-fn rand_sq_grid(rng: &mut Xoshiro256PlusPlus, min_n: usize, max_n: usize, lo: i32, hi: i32) -> Vec<i32> {
+fn rand_sq_grid(
+    rng: &mut Xoshiro256PlusPlus,
+    min_n: usize,
+    max_n: usize,
+    lo: i32,
+    hi: i32,
+) -> Vec<i32> {
     let n = rng.gen_range(min_n..=max_n);
     let mut v = Vec::with_capacity(1 + n * n);
     v.push(n as i32);

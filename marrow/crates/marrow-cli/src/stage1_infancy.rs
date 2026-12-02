@@ -38,11 +38,11 @@ const T_Q_ATTR: i32 = 5;
 const T_Q_BOTH: i32 = 6;
 const T_EOS: i32 = 7;
 
-const SHAPE_BASE: i32 = 10;   // 10..30 (20 primary shapes)
+const SHAPE_BASE: i32 = 10; // 10..30 (20 primary shapes)
 const SUBSHAPE_BASE: i32 = 30; // 30..40 (10 sub-shape modifiers -> 20*10 = 200 distinct noun referents!)
-const COLOR_BASE: i32 = 42;   // 42..54 (12 colors)
-const SIZE_BASE: i32 = 56;    // 56..64 (8 sizes)
-const ROOM_BASE: i32 = 66;    // 66..74 (8 rooms)
+const COLOR_BASE: i32 = 42; // 42..54 (12 colors)
+const SIZE_BASE: i32 = 56; // 56..64 (8 sizes)
+const ROOM_BASE: i32 = 66; // 66..74 (8 rooms)
 const ATTR_WORD_BASE: i32 = 76; // 76..88 (12 color attribute words)
 const NOUN_WORD_BASE: i32 = 96; // 96..296 (200 genuine English nouns from nursery::Lexicon!)
 const UNKNOWN_SHAPE_BASE: i32 = 298; // 298..318 (unseen novel shapes for calibration unknown probe!)
@@ -316,7 +316,18 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
             };
 
             model.zero_grads(&env)?;
-            let fm = model.forward_backward_lm(&env, &bank, &inp, &tgt, batch, t_seq, k, k.min(4), 1.0, 0)?;
+            let fm = model.forward_backward_lm(
+                &env,
+                &bank,
+                &inp,
+                &tgt,
+                batch,
+                t_seq,
+                k,
+                k.min(4),
+                1.0,
+                0,
+            )?;
             model.adamw_step(&env, &bank, lr, 0.01, 1.0)?;
             final_loss = fm.loss;
 
@@ -363,7 +374,18 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
                 }
                 if b_cnt >= 8 {
                     model.zero_grads(&env)?;
-                    let _ = model.forward_backward_lm(&env, &bank, &b_inp, &b_tgt, b_cnt, t_seq, k, k.min(4), 1.0, 0)?;
+                    let _ = model.forward_backward_lm(
+                        &env,
+                        &bank,
+                        &b_inp,
+                        &b_tgt,
+                        b_cnt,
+                        t_seq,
+                        k,
+                        k.min(4),
+                        1.0,
+                        0,
+                    )?;
                     model.adamw_step(&env, &bank, lr * 0.75, 0.01, 1.0)?;
                 }
             }
@@ -395,7 +417,10 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
                     recorded_at: step as u64,
                     superseded_by: None,
                     coord: [0.1, 0.2, 0.3, 0.4],
-                    text: format!("infancy_scene noun:{} label:{true_label}", real_nouns[step % N_NOUNS]),
+                    text: format!(
+                        "infancy_scene noun:{} label:{true_label}",
+                        real_nouns[step % N_NOUNS]
+                    ),
                     dense_vec: vec16,
                     tag_strength: 0.85,
                     drive_state: drives.deviations,
@@ -409,12 +434,16 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
 
             // Daily Dusk consolidation + KS-1 retention kill-switch check!
             if (step + 1) % dusk_interval == 0 {
-                let pre_ret = eval_infancy_novel_acc(&env, &bank, &model, seed ^ 0x9999, 200, active_vocab)?.0 * 100.0;
+                let pre_ret =
+                    eval_infancy_novel_acc(&env, &bank, &model, seed ^ 0x9999, 200, active_vocab)?
+                        .0
+                        * 100.0;
                 let pre_mlp_acc = semantic_mlp.evaluate_accuracy_pct(&ret_probe_data);
                 // Run Dusk engine over bitemporal memory -> semantic organ distillation + replay + KS-1 rollback
-                let probes = vec![RetentionProbe::new("infancy_semantic_probe", |m: &ToyContinualMlp| {
-                    m.evaluate_accuracy_pct(&ret_probe_data)
-                })];
+                let probes = vec![RetentionProbe::new(
+                    "infancy_semantic_probe",
+                    |m: &ToyContinualMlp| m.evaluate_accuracy_pct(&ret_probe_data),
+                )];
                 let _drep = dusk_engine.run_dusk_cycle(
                     &mut memory,
                     &mut semantic_mlp,
@@ -441,15 +470,23 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
                         r_tgt.extend_from_slice(&y);
                     }
                     model.zero_grads(&env)?;
-                    let _ = model.forward_backward_lm(&env, &bank, &r_inp, &r_tgt, batch, t_seq, 3, 3, 1.0, 0)?;
+                    let _ = model.forward_backward_lm(
+                        &env, &bank, &r_inp, &r_tgt, batch, t_seq, 3, 3, 1.0, 0,
+                    )?;
                     model.adamw_step(&env, &bank, lr * 0.15, 0.01, 1.0)?;
                 }
-                let post_ret = eval_infancy_novel_acc(&env, &bank, &model, seed ^ 0x9999, 200, active_vocab)?.0 * 100.0;
+                let post_ret =
+                    eval_infancy_novel_acc(&env, &bank, &model, seed ^ 0x9999, 200, active_vocab)?
+                        .0
+                        * 100.0;
                 let drop = (pre_ret - post_ret).max(0.0).max(mlp_drop);
                 if drop > dusk_max_drop {
                     dusk_max_drop = drop;
                 }
-                drives.step(&DriveFeedback { dusk_completed: true, ..Default::default() });
+                drives.step(&DriveFeedback {
+                    dusk_completed: true,
+                    ..Default::default()
+                });
             }
         }
         env.sync()?;
@@ -471,8 +508,14 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
 
         eprintln!(
             "[G1 seed={seed}] xSit={:.3} vocab80={:3} 2w={:.3} (parent2w={:.3}) prefAttn={:.3} calAUC={:.3} maxDrop={:.2}pt ({:.1}s)",
-            cross_sit_acc, productive_words_ge80, two_word_rate, parent_two_word_rate,
-            pass2_pref_attn, cal_auc, dusk_max_drop, wall_s
+            cross_sit_acc,
+            productive_words_ge80,
+            two_word_rate,
+            parent_two_word_rate,
+            pass2_pref_attn,
+            cal_auc,
+            dusk_max_drop,
+            wall_s
         );
 
         seed_results.push(InfancySeedResult {
@@ -493,10 +536,22 @@ pub fn run_stage1_infancy(seeds: &[u64], steps_per_seed: usize) -> Result<G1Repo
         span.sample_vram();
     }
 
-    let x_vals: Vec<f64> = seed_results.iter().map(|r| r.cross_situational_novel_acc).collect();
-    let v_vals: Vec<f64> = seed_results.iter().map(|r| r.productive_words_ge80 as f64).collect();
-    let tw_vals: Vec<f64> = seed_results.iter().map(|r| r.spontaneous_two_word_rate).collect();
-    let pa_vals: Vec<f64> = seed_results.iter().map(|r| r.pass2_scene_prefix_attn).collect();
+    let x_vals: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.cross_situational_novel_acc)
+        .collect();
+    let v_vals: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.productive_words_ge80 as f64)
+        .collect();
+    let tw_vals: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.spontaneous_two_word_rate)
+        .collect();
+    let pa_vals: Vec<f64> = seed_results
+        .iter()
+        .map(|r| r.pass2_scene_prefix_attn)
+        .collect();
     let auc_vals: Vec<f64> = seed_results.iter().map(|r| r.calibration_auroc).collect();
     let max_ret_drop = seed_results
         .iter()
@@ -596,7 +651,8 @@ fn eval_infancy_novel_acc(
             gold_nouns.push((ni, n_tok));
         }
         let logits = model.forward_logits_last(env, bank, &inp12, cur_b, 12, 3)?;
-        let fm = model.forward_eval_lm(env, bank, &inp13, &tgt13, cur_b, 13, 3, SCENE_PREFIX_LEN)?;
+        let fm =
+            model.forward_eval_lm(env, bank, &inp13, &tgt13, cur_b, 13, 3, SCENE_PREFIX_LEN)?;
         pref_attn_sum += fm.pass2_plus_prefix_attn as f64;
         pref_attn_cnt += 1;
 

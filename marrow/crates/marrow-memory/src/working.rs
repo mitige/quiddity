@@ -422,11 +422,31 @@ impl MemorySystem {
         // Renormalize weights strictly over present stores.
         let parts = [ep_vec, sem_vec, proc_vec, wm_vec, intent_vec];
         let raw_w = [
-            if ep_vec.is_some() { query.store_weights.episodic.max(0.0) } else { 0.0 },
-            if sem_vec.is_some() { query.store_weights.semantic.max(0.0) } else { 0.0 },
-            if proc_vec.is_some() { query.store_weights.procedural.max(0.0) } else { 0.0 },
-            if wm_vec.is_some() { query.store_weights.working.max(0.0) } else { 0.0 },
-            if intent_vec.is_some() { query.store_weights.intentions.max(0.0) } else { 0.0 },
+            if ep_vec.is_some() {
+                query.store_weights.episodic.max(0.0)
+            } else {
+                0.0
+            },
+            if sem_vec.is_some() {
+                query.store_weights.semantic.max(0.0)
+            } else {
+                0.0
+            },
+            if proc_vec.is_some() {
+                query.store_weights.procedural.max(0.0)
+            } else {
+                0.0
+            },
+            if wm_vec.is_some() {
+                query.store_weights.working.max(0.0)
+            } else {
+                0.0
+            },
+            if intent_vec.is_some() {
+                query.store_weights.intentions.max(0.0)
+            } else {
+                0.0
+            },
         ];
         let wsum: f32 = raw_w.iter().sum();
         let mut eff = [0.0f32; 5];

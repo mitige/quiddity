@@ -374,7 +374,11 @@ pub fn attn_fwd_bwd_exact_cpu(
             let hk = h / group;
             let mut probs = vec![0.0; t * t];
             for i in 0..t {
-                let j_end = if causal { (i + pos_offset + 1).min(t) } else { t };
+                let j_end = if causal {
+                    (i + pos_offset + 1).min(t)
+                } else {
+                    t
+                };
                 let mut mx = f64::NEG_INFINITY;
                 for j in 0..j_end {
                     let mut dot = 0.0;
@@ -408,7 +412,11 @@ pub fn attn_fwd_bwd_exact_cpu(
 
             // Backward for head h
             for i in 0..t {
-                let j_end = if causal { (i + pos_offset + 1).min(t) } else { t };
+                let j_end = if causal {
+                    (i + pos_offset + 1).min(t)
+                } else {
+                    t
+                };
                 let mut d_i = 0.0;
                 for d in 0..dh {
                     d_i += do_[(((bi * t + i) * hq + h) * dh) + d]

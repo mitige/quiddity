@@ -197,9 +197,8 @@ fn normalize_dialogue_example(
     let req_ret = requires_retrieve.unwrap_or_else(|| asst_joined.contains("<retrieve>"));
     let ref_flag = is_refusal
         .unwrap_or_else(|| asst_joined.contains("<refuse>") || cat_lower.contains("refus"));
-    let anti_syc = is_anti_sycophancy.unwrap_or_else(|| {
-        cat_lower.contains("sycophancy") || cat_lower.contains("false_premise")
-    });
+    let anti_syc = is_anti_sycophancy
+        .unwrap_or_else(|| cat_lower.contains("sycophancy") || cat_lower.contains("false_premise"));
     let code = rust_code.or_else(|| {
         turns
             .iter()
@@ -397,7 +396,11 @@ fn chunk_text_cleanly(text: &str, min_chunk: usize, max_chunk: usize) -> Vec<Str
             continue;
         }
 
-        let extra = if cur.is_empty() { line.len() } else { line.len() + 1 };
+        let extra = if cur.is_empty() {
+            line.len()
+        } else {
+            line.len() + 1
+        };
         if !cur.is_empty() && cur.len() + extra > max_chunk {
             chunks.push(cur.trim().to_string());
             cur.clear();
@@ -738,9 +741,9 @@ fn convert_parent_envelope(env: &ParentEnvelope) -> Vec<DialogueExample> {
             let default_cat = meta
                 .category
                 .unwrap_or_else(|| "primord_minimal_pair".to_string());
-            let pairs = meta.pairs.or_else(|| {
-                serde_json::from_str::<Vec<MinimalPairEntry>>(&env.text).ok()
-            });
+            let pairs = meta
+                .pairs
+                .or_else(|| serde_json::from_str::<Vec<MinimalPairEntry>>(&env.text).ok());
             if let Some(list) = pairs {
                 for (i, pair) in list.into_iter().enumerate() {
                     out.push(normalize_dialogue_example(
@@ -811,7 +814,8 @@ fn convert_parent_envelope(env: &ParentEnvelope) -> Vec<DialogueExample> {
             {
                 out.push(normalize_dialogue_example(
                     base_id,
-                    meta.category.unwrap_or_else(|| "primord_prompt".to_string()),
+                    meta.category
+                        .unwrap_or_else(|| "primord_prompt".to_string()),
                     vec![user_turn(prompt), assistant_turn(gold)],
                     meta.requires_retrieve,
                     meta.is_refusal,
@@ -901,8 +905,9 @@ pub fn generate_procedural_english(
     } else {
         kb_docs
     };
-    let rag = LocalRagEngine::new(EpisodicStore::new())
-        .with_partition(KnowledgePartition::from_docs("rust_kb", effective_kb.to_vec()));
+    let rag = LocalRagEngine::new(EpisodicStore::new()).with_partition(
+        KnowledgePartition::from_docs("rust_kb", effective_kb.to_vec()),
+    );
     let n_retrieve = (n_per_pillar / 3).max(usize::from(n_per_pillar >= 3));
     let rem_reading = n_per_pillar.saturating_sub(n_retrieve);
     let n_reading_static = (rem_reading * 2 / 5).max(usize::from(rem_reading >= 2));
@@ -1205,8 +1210,14 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
                 if k == 0 {
                     let intros = [
                         format!("In {} unit #{unit_num}, {node}.", spec.context),
-                        format!("During operations at {} (#{unit_num}), {node}.", spec.context),
-                        format!("A field report from {} #{unit_num} notes that {node}.", spec.context),
+                        format!(
+                            "During operations at {} (#{unit_num}), {node}.",
+                            spec.context
+                        ),
+                        format!(
+                            "A field report from {} #{unit_num} notes that {node}.",
+                            spec.context
+                        ),
                     ];
                     chain_desc.push_str(pick(rng, &intros));
                 } else {
@@ -1215,16 +1226,28 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
                 }
             }
             let wrappers = [
-                format!("{chain_desc}\n\nIdentify the initiating cause, every intermediate mediator in order, and the final observed effect."),
-                format!("Read this event sequence:\n{chain_desc}\n\nWhat triggered the sequence, what intermediate steps connected it, and what was the ultimate outcome?"),
-                format!("Incident summary:\n{chain_desc}\n\nBreak this down into root trigger, mediating chain, and final effect."),
-                format!("{chain_desc}\n\nWalking strictly in causal order, separate the initial fault from the intermediate links and terminal symptom."),
+                format!(
+                    "{chain_desc}\n\nIdentify the initiating cause, every intermediate mediator in order, and the final observed effect."
+                ),
+                format!(
+                    "Read this event sequence:\n{chain_desc}\n\nWhat triggered the sequence, what intermediate steps connected it, and what was the ultimate outcome?"
+                ),
+                format!(
+                    "Incident summary:\n{chain_desc}\n\nBreak this down into root trigger, mediating chain, and final effect."
+                ),
+                format!(
+                    "{chain_desc}\n\nWalking strictly in causal order, separate the initial fault from the intermediate links and terminal symptom."
+                ),
             ];
             let prompt = pick(rng, &wrappers).clone();
             let mediators = spec.nodes[1..n - 1].join(" -> ");
             let thinks = [
-                format!("Order the {n}-step chain from first trigger to terminal outcome; isolate the middle mediators cleanly."),
-                format!("Trace mechanism links step 1 through step {n}: step 1 initiates, middle nodes mediate, final node is outcome."),
+                format!(
+                    "Order the {n}-step chain from first trigger to terminal outcome; isolate the middle mediators cleanly."
+                ),
+                format!(
+                    "Trace mechanism links step 1 through step {n}: step 1 initiates, middle nodes mediate, final node is outcome."
+                ),
             ];
             let th = pick(rng, &thinks);
             let answer = format!(
@@ -1233,7 +1256,16 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
                 mediators,
                 spec.nodes[n - 1]
             );
-            single_turn_example(id, "english_causal", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_causal",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         1 => {
             // Counterfactual intervention (do-calculus block of a mediator, with/without alt trigger)
@@ -1254,11 +1286,22 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
                 let variants = [
                     format!(
                         "{premise}\nSuppose {} blocked step {} ({}) even though step 1 still happened, AND {} also occurred independently and directly triggered step {}. Would step {} ({}) still have happened?",
-                        spec.safeguard, cut_idx + 1, spec.nodes[cut_idx], spec.alt_trigger, n, n, spec.nodes[n - 1]
+                        spec.safeguard,
+                        cut_idx + 1,
+                        spec.nodes[cut_idx],
+                        spec.alt_trigger,
+                        n,
+                        n,
+                        spec.nodes[n - 1]
                     ),
                     format!(
                         "{premise}\nWhat if {} had prevented step {} ({}), while an independent fault—{}—directly caused step {} anyway? Would step {} still occur? Explain briefly.",
-                        spec.safeguard, cut_idx + 1, spec.nodes[cut_idx], spec.alt_trigger, n, n
+                        spec.safeguard,
+                        cut_idx + 1,
+                        spec.nodes[cut_idx],
+                        spec.alt_trigger,
+                        n,
+                        n
                     ),
                 ];
                 pick(rng, &variants).clone()
@@ -1266,11 +1309,18 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
                 let variants = [
                     format!(
                         "{premise}\nAssume no other independent fault occurred. If {} had prevented step {} ({}) while step 1 still took place, would step {} ({}) still have occurred?",
-                        spec.safeguard, cut_idx + 1, spec.nodes[cut_idx], n, spec.nodes[n - 1]
+                        spec.safeguard,
+                        cut_idx + 1,
+                        spec.nodes[cut_idx],
+                        n,
+                        spec.nodes[n - 1]
                     ),
                     format!(
                         "{premise}\nWith no backup failure present, suppose {} stopped step {} ({}) before it propagated. Would the final step ({}) still happen? Why?",
-                        spec.safeguard, cut_idx + 1, spec.nodes[cut_idx], spec.nodes[n - 1]
+                        spec.safeguard,
+                        cut_idx + 1,
+                        spec.nodes[cut_idx],
+                        spec.nodes[n - 1]
                     ),
                 ];
                 pick(rng, &variants).clone()
@@ -1295,7 +1345,16 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
                     spec.safeguard
                 )
             };
-            single_turn_example(id, "english_causal", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_causal",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         2 => {
             // Common-cause confounder (X <- U -> Y)
@@ -1323,7 +1382,16 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
                 y = c.var_y,
                 prop = c.naive_proposal
             );
-            single_turn_example(id, "english_causal", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_causal",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         3 => {
             // Necessary vs sufficient (conjunctive AND vs disjunctive OR)
@@ -1362,24 +1430,50 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
             let q_state = if q_holds { "present" } else { "absent" };
             if conjunctive {
                 let wrappers = [
-                    format!("For {r} to happen, BOTH {p} and {q} must hold. Right now {p} is {p_state} and {q} is {q_state}. Does {r} happen, and are these conditions necessary or sufficient?"),
-                    format!("Policy: {r} triggers iff {p} AND {q} are both satisfied. Observed: {p} ({p_state}), {q} ({q_state}). Will {r} occur? Classify necessity vs sufficiency."),
+                    format!(
+                        "For {r} to happen, BOTH {p} and {q} must hold. Right now {p} is {p_state} and {q} is {q_state}. Does {r} happen, and are these conditions necessary or sufficient?"
+                    ),
+                    format!(
+                        "Policy: {r} triggers iff {p} AND {q} are both satisfied. Observed: {p} ({p_state}), {q} ({q_state}). Will {r} occur? Classify necessity vs sufficiency."
+                    ),
                 ];
                 let prompt = pick(rng, &wrappers).clone();
                 let answer = format!(
                     "<think>Conjunctive requirement (AND): each item is individually necessary, jointly sufficient. One is absent, so {r} fails.</think>No, {r} does not occur. Under an AND requirement, {p} and {q} are each individually necessary and only jointly sufficient. Since one prerequisite is missing ({p}: {p_state}; {q}: {q_state}), {r} cannot happen."
                 );
-                single_turn_example(id, "english_causal", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_causal",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             } else {
                 let wrappers = [
-                    format!("{r} triggers whenever AT LEAST ONE of {p} or {q} holds. Right now {p} is {p_state} and {q} is {q_state}. Does {r} occur, and is either condition necessary or sufficient?"),
-                    format!("Specification: either {p} OR {q} alone triggers {r}. In a test run, {p} is {p_state} while {q} is {q_state}. Does {r} happen? Explain necessity vs sufficiency."),
+                    format!(
+                        "{r} triggers whenever AT LEAST ONE of {p} or {q} holds. Right now {p} is {p_state} and {q} is {q_state}. Does {r} occur, and is either condition necessary or sufficient?"
+                    ),
+                    format!(
+                        "Specification: either {p} OR {q} alone triggers {r}. In a test run, {p} is {p_state} while {q} is {q_state}. Does {r} happen? Explain necessity vs sufficiency."
+                    ),
                 ];
                 let prompt = pick(rng, &wrappers).clone();
                 let answer = format!(
                     "<think>Disjunctive trigger (OR): either condition alone is sufficient, neither is individually necessary. One holds, so {r} occurs.</think>Yes, {r} occurs. Under an OR trigger, either {p} or {q} alone is sufficient for {r}, while neither is strictly necessary. Since one holds ({p}: {p_state}; {q}: {q_state}), {r} takes place."
                 );
-                single_turn_example(id, "english_causal", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_causal",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             }
         }
         _ => {
@@ -1397,22 +1491,31 @@ fn gen_pillar1_causal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExamp
             }
             let log_block = log_lines.join("\n");
             let wrappers = [
-                format!("Incident log from a {}:\n{log_block}\n\nDistinguish the upstream root cause from the downstream symptoms, and identify the earliest intervention point.", spec.context),
-                format!("Timeline ({}):\n{log_block}\n\nWhich entry is the root cause, which are downstream consequences, and where could the cascade first be stopped?", spec.context),
+                format!(
+                    "Incident log from a {}:\n{log_block}\n\nDistinguish the upstream root cause from the downstream symptoms, and identify the earliest intervention point.",
+                    spec.context
+                ),
+                format!(
+                    "Timeline ({}):\n{log_block}\n\nWhich entry is the root cause, which are downstream consequences, and where could the cascade first be stopped?",
+                    spec.context
+                ),
             ];
             let prompt = pick(rng, &wrappers).clone();
             let symptoms = spec.nodes[1..k_len].join("; ");
             let answer = format!(
                 "<think>T+{:02}m initiates the mechanism; later timestamps are cascading effects. Intervening ahead of T+{:02}m halts the failure.</think>Root cause (T+{:02}m): {}.\nDownstream symptoms: {}.\nEarliest intervention: deploy {} immediately after or ahead of the initial fault to stop the cascade before T+{:02}m.",
-                times[0],
-                times[1],
-                times[0],
-                spec.nodes[0],
-                symptoms,
-                spec.safeguard,
-                times[1]
+                times[0], times[1], times[0], spec.nodes[0], symptoms, spec.safeguard, times[1]
             );
-            single_turn_example(id, "english_causal", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_causal",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
     }
 }
@@ -1462,40 +1565,83 @@ fn gen_pillar2_logic(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExampl
             let is_mt = rng.gen_bool(0.5);
             if is_mt {
                 let wrappers = [
-                    format!("Premises:\n1. If {p}, then {q}.\n2. If {q}, then {r}.\n3. Observation: It is NOT the case that {r}.\n\nWhat can be validly deduced about whether {p}?"),
-                    format!("Suppose whenever {p}, it follows that {q}; and whenever {q}, we know {r}. Today we verify that {r} is false. What does that imply about whether {p}?"),
-                    format!("Given two policy rules—({p} -> {q}) and ({q} -> {r})—if {r} did NOT happen, what must be true regarding whether {p}?"),
+                    format!(
+                        "Premises:\n1. If {p}, then {q}.\n2. If {q}, then {r}.\n3. Observation: It is NOT the case that {r}.\n\nWhat can be validly deduced about whether {p}?"
+                    ),
+                    format!(
+                        "Suppose whenever {p}, it follows that {q}; and whenever {q}, we know {r}. Today we verify that {r} is false. What does that imply about whether {p}?"
+                    ),
+                    format!(
+                        "Given two policy rules—({p} -> {q}) and ({q} -> {r})—if {r} did NOT happen, what must be true regarding whether {p}?"
+                    ),
                 ];
                 let prompt = pick(rng, &wrappers).clone();
                 let answer = format!(
                     "<think>Chain P -> Q -> R with ~R. Modus tollens yields ~Q, then ~P.</think>We can validly deduce that it is NOT the case that {p}. By modus tollens from ~R, {q} cannot hold; applying modus tollens again proves {p} does not hold."
                 );
-                single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_logic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             } else {
                 let wrappers = [
-                    format!("Premises:\n1. If {p}, then {q}.\n2. If {q}, then {r}.\n3. Observation: {p}.\n\nWhat follows validly about whether {r}?"),
-                    format!("Assume that if {p}, then {q}, and if {q}, then {r}. Knowing that {p} holds right now, what can we conclude about whether {r}?"),
-                    format!("Rules: ({p} implies {q}) and ({q} implies {r}). Fact: {p}. State what strictly follows."),
+                    format!(
+                        "Premises:\n1. If {p}, then {q}.\n2. If {q}, then {r}.\n3. Observation: {p}.\n\nWhat follows validly about whether {r}?"
+                    ),
+                    format!(
+                        "Assume that if {p}, then {q}, and if {q}, then {r}. Knowing that {p} holds right now, what can we conclude about whether {r}?"
+                    ),
+                    format!(
+                        "Rules: ({p} implies {q}) and ({q} implies {r}). Fact: {p}. State what strictly follows."
+                    ),
                 ];
                 let prompt = pick(rng, &wrappers).clone();
                 let answer = format!(
                     "<think>Chain P -> Q -> R with P true. Two modus ponens steps give Q then R.</think>It validly follows that {r}. By modus ponens, {p} entails {q}, and {q} in turn entails {r}."
                 );
-                single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_logic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             }
         }
         1 => {
             // Contrapositive vs Converse/Inverse identification
             let (p, q, _) = *pick(rng, &props);
             let wrappers = [
-                format!("Given the conditional rule: \"If {p}, then {q}.\"\n\nWhich of these statements is logically equivalent to the rule and which are invalid?\n(A) If it is not the case that {q}, then it is not the case that {p}.\n(B) If {q}, then {p}.\n(C) If it is not the case that {p}, then it is not the case that {q}."),
-                format!("Suppose \"{p}\" guarantees \"{q}\". Classify (A), (B), and (C) as equivalent or non-equivalent:\n(A) Not ({q}) implies not ({p}).\n(B) ({q}) implies ({p}).\n(C) Not ({p}) implies not ({q})."),
+                format!(
+                    "Given the conditional rule: \"If {p}, then {q}.\"\n\nWhich of these statements is logically equivalent to the rule and which are invalid?\n(A) If it is not the case that {q}, then it is not the case that {p}.\n(B) If {q}, then {p}.\n(C) If it is not the case that {p}, then it is not the case that {q}."
+                ),
+                format!(
+                    "Suppose \"{p}\" guarantees \"{q}\". Classify (A), (B), and (C) as equivalent or non-equivalent:\n(A) Not ({q}) implies not ({p}).\n(B) ({q}) implies ({p}).\n(C) Not ({p}) implies not ({q})."
+                ),
             ];
             let prompt = pick(rng, &wrappers).clone();
             let answer = format!(
                 "<think>Conditional P -> Q equals its contrapositive ~Q -> ~P (A), not its converse (B) or inverse (C).</think>Only (A) is logically equivalent to the original rule, because it is the contrapositive (~Q -> ~P).\n- (B) is the converse (Q -> P) and does not follow: {q} could hold for an unrelated reason even when {p} is false.\n- (C) is the inverse (~P -> ~Q) and fails for the same reason."
             );
-            single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_logic",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         2 => {
             // De Morgan's Laws & Negation of Universal Quantifier
@@ -1504,27 +1650,53 @@ fn gen_pillar2_logic(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExampl
                 0 => {
                     let threshold = rng.gen_range(20..200);
                     let wrappers = [
-                        format!("State the exact logical negation (using De Morgan's law) of:\n\"The cache is warm AND the median latency is below {threshold} ms.\""),
-                        format!("What must be true if the statement \"The cache is warm and median latency is under {threshold} ms\" turns out to be false?"),
+                        format!(
+                            "State the exact logical negation (using De Morgan's law) of:\n\"The cache is warm AND the median latency is below {threshold} ms.\""
+                        ),
+                        format!(
+                            "What must be true if the statement \"The cache is warm and median latency is under {threshold} ms\" turns out to be false?"
+                        ),
                     ];
                     let prompt = pick(rng, &wrappers).clone();
                     let answer = format!(
                         "<think>By De Morgan, ~(A AND B) is (~A OR ~B). Negating below {threshold} ms gives at least {threshold} ms.</think>The exact logical negation is:\n\"The cache is not warm OR the median latency is at least {threshold} ms.\""
                     );
-                    single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_logic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
                 1 => {
                     let count = rng.gen_range(4..32);
                     let wrappers = [
-                        format!("What is the exact logical negation of:\n\"Every one of the {count} worker nodes passed the integrity check.\"\nWhy is \"None of the {count} worker nodes passed\" NOT the negation?"),
-                        format!("How do you logically contradict \"All {count} worker nodes passed the check\" without overstating it as \"none passed\"?"),
+                        format!(
+                            "What is the exact logical negation of:\n\"Every one of the {count} worker nodes passed the integrity check.\"\nWhy is \"None of the {count} worker nodes passed\" NOT the negation?"
+                        ),
+                        format!(
+                            "How do you logically contradict \"All {count} worker nodes passed the check\" without overstating it as \"none passed\"?"
+                        ),
                     ];
                     let prompt = pick(rng, &wrappers).clone();
                     let answer = format!(
                         "<think>Negating `forall x, P(x)` yields `exists x, ~P(x)`. Claiming none passed is a stronger contrary.</think>The exact logical negation is:\n\"At least one of the {count} worker nodes failed the integrity check.\"\n\"None of the {count} nodes passed\" is a stronger contrary, not the negation: if 1 node fails and {} pass, the original universal claim is already false even though \"none passed\" is also false.",
                         count - 1
                     );
-                    single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_logic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
                 _ => {
                     let wrappers = [
@@ -1533,7 +1705,16 @@ fn gen_pillar2_logic(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExampl
                     ];
                     let prompt = (*pick(rng, &wrappers)).to_string();
                     let answer = "<think>De Morgan turns ~(A OR B) into (~A AND ~B).</think>The exact logical negation is:\n\"The checksum succeeds AND the signature is not revoked.\"";
-                    single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_logic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
             }
         }
@@ -1551,7 +1732,15 @@ fn gen_pillar2_logic(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExampl
                 let k = rng.gen_range(0..=j);
                 perm.swap(j, k);
             }
-            let metric = *pick(rng, &["heavier than", "faster than", "older than", "higher priority than"]);
+            let metric = *pick(
+                rng,
+                &[
+                    "heavier than",
+                    "faster than",
+                    "older than",
+                    "higher priority than",
+                ],
+            );
             let determined = rng.gen_bool(0.65);
             if determined {
                 let mut edges = vec![
@@ -1583,8 +1772,12 @@ fn gen_pillar2_logic(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExampl
                     .join(" > ");
                 let list_text = prem_str.join("\n");
                 let wrappers = [
-                    format!("Assume \"{metric}\" is a strict transitive ordering. Given:\n{list_text}\n\nIs {q_left} {metric} {q_right}, or is {q_right} {metric} {q_left}, or can it not be determined?"),
-                    format!("Rank these items under the transitive relation \"{metric}\":\n{list_text}\n\nCompare {q_left} and {q_right}."),
+                    format!(
+                        "Assume \"{metric}\" is a strict transitive ordering. Given:\n{list_text}\n\nIs {q_left} {metric} {q_right}, or is {q_right} {metric} {q_left}, or can it not be determined?"
+                    ),
+                    format!(
+                        "Rank these items under the transitive relation \"{metric}\":\n{list_text}\n\nCompare {q_left} and {q_right}."
+                    ),
                 ];
                 let prompt = pick(rng, &wrappers).clone();
                 let answer = format!(
@@ -1592,18 +1785,37 @@ fn gen_pillar2_logic(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExampl
                     hi = names[perm[i_hi]],
                     lo = names[perm[i_lo]]
                 );
-                single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_logic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             } else {
                 let facts = format!(
                     "- {} is {metric} {}.\n- {} is {metric} {}.\n- {} is {metric} {}.\n- {} is {metric} {}.",
-                    names[perm[0]], names[perm[1]],
-                    names[perm[0]], names[perm[2]],
-                    names[perm[1]], names[perm[3]],
-                    names[perm[2]], names[perm[4]],
+                    names[perm[0]],
+                    names[perm[1]],
+                    names[perm[0]],
+                    names[perm[2]],
+                    names[perm[1]],
+                    names[perm[3]],
+                    names[perm[2]],
+                    names[perm[4]],
                 );
                 let wrappers = [
-                    format!("Assume \"{metric}\" is a strict transitive ordering. Given ONLY:\n{facts}\n\nCan we determine whether {} is {metric} {}?", names[perm[1]], names[perm[2]]),
-                    format!("From these four pairwise facts alone:\n{facts}\n\nIs it possible to tell whether {} or {} ranks higher?", names[perm[1]], names[perm[2]]),
+                    format!(
+                        "Assume \"{metric}\" is a strict transitive ordering. Given ONLY:\n{facts}\n\nCan we determine whether {} is {metric} {}?",
+                        names[perm[1]], names[perm[2]]
+                    ),
+                    format!(
+                        "From these four pairwise facts alone:\n{facts}\n\nIs it possible to tell whether {} or {} ranks higher?",
+                        names[perm[1]], names[perm[2]]
+                    ),
                 ];
                 let prompt = pick(rng, &wrappers).clone();
                 let answer = format!(
@@ -1614,57 +1826,130 @@ fn gen_pillar2_logic(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExampl
                     l1 = names[perm[3]],
                     l2 = names[perm[4]],
                 );
-                single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_logic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             }
         }
         4 => {
             // Syllogisms & Quantifier Scope
             let triples = [
-                ("verified Rust skills", "zero-import Wasm modules", "sandbox-safe artifacts"),
-                ("cryogenic valves", "pressure-rated fittings", "serialized flight parts"),
-                ("deterministic reducers", "reproducible kernels", "audit-approved routines"),
-                ("strict DAGs", "topologically sortable graphs", "acyclic dependency plans"),
+                (
+                    "verified Rust skills",
+                    "zero-import Wasm modules",
+                    "sandbox-safe artifacts",
+                ),
+                (
+                    "cryogenic valves",
+                    "pressure-rated fittings",
+                    "serialized flight parts",
+                ),
+                (
+                    "deterministic reducers",
+                    "reproducible kernels",
+                    "audit-approved routines",
+                ),
+                (
+                    "strict DAGs",
+                    "topologically sortable graphs",
+                    "acyclic dependency plans",
+                ),
             ];
             let (a, b, c) = *pick(rng, &triples);
             let sub = rng.gen_range(0..4);
             match sub {
                 0 => {
                     let wrappers = [
-                        format!("Premises:\n1. All {a} are {b}.\n2. All {b} are {c}.\nDoes it follow that all {a} are {c}?"),
-                        format!("If every member of {a} belongs to {b}, and all {b} belong to {c}, must all {a} be {c}?"),
+                        format!(
+                            "Premises:\n1. All {a} are {b}.\n2. All {b} are {c}.\nDoes it follow that all {a} are {c}?"
+                        ),
+                        format!(
+                            "If every member of {a} belongs to {b}, and all {b} belong to {c}, must all {a} be {c}?"
+                        ),
                     ];
                     let prompt = pick(rng, &wrappers).clone();
                     let answer = format!(
                         "<think>Set inclusion is transitive: A subset B subset C implies A subset C.</think>Yes. By universal transitivity (set inclusion), since every member of {a} belongs to {b} and every member of {b} belongs to {c}, all {a} are necessarily {c}."
                     );
-                    single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_logic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
                 1 => {
                     let wrappers = [
-                        format!("Premises:\n1. No {b} are {c}.\n2. All {a} are {b}.\nDoes it follow that no {a} are {c}?"),
-                        format!("Given that {b} and {c} have zero overlap and all {a} are {b}, can any {a} be {c}?"),
+                        format!(
+                            "Premises:\n1. No {b} are {c}.\n2. All {a} are {b}.\nDoes it follow that no {a} are {c}?"
+                        ),
+                        format!(
+                            "Given that {b} and {c} have zero overlap and all {a} are {b}, can any {a} be {c}?"
+                        ),
                     ];
                     let prompt = pick(rng, &wrappers).clone();
                     let answer = format!(
                         "<think>B and C are disjoint and A subset B, so A and C are disjoint.</think>Yes. Because {a} is a subset of {b}, and {b} shares zero elements with {c}, no {a} can be {c}."
                     );
-                    single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_logic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
                 2 => {
                     let wrappers = [
-                        format!("Premises:\n1. All {a} are {b}.\n2. All {c} are {b}.\nDoes it validly follow that some {a} are {c}?"),
-                        format!("Suppose every {a} is in {b}, and every {c} is also in {b}. Does that prove some {a} are {c}?"),
+                        format!(
+                            "Premises:\n1. All {a} are {b}.\n2. All {c} are {b}.\nDoes it validly follow that some {a} are {c}?"
+                        ),
+                        format!(
+                            "Suppose every {a} is in {b}, and every {c} is also in {b}. Does that prove some {a} are {c}?"
+                        ),
                     ];
                     let prompt = pick(rng, &wrappers).clone();
                     let answer = format!(
                         "<think>Undistributed middle: A subset B and C subset B still permits A and C to be disjoint.</think>No, that is invalid (fallacy of the undistributed middle). Two sets can both be subsets of {b} while remaining completely disjoint—for example, all squares are polygons and all triangles are polygons, yet no square is a triangle."
                     );
-                    single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_logic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
                 _ => {
                     let prompt = "Compare the logical strength of these two statements over a finite set of servers S and backup drives B:\n(1) For every server s in S, there exists a backup drive b in B assigned to s.\n(2) There exists a backup drive b in B that is assigned to every server s in S.\nWhich implies which, and why are they not equivalent?";
                     let answer = "<think>Quantifier order: (2) `exists b forall s` is strictly stronger than (1) `forall s exists b`, because (1) allows separate drives per server.</think>Statement (2) strictly implies statement (1), but (1) does NOT imply (2).\n- Under (2), a single shared backup drive serves every server, which immediately guarantees each server has at least one drive (1).\n- Under (1), different servers may each use a separate dedicated drive, so no single drive need be assigned to all servers.";
-                    single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_logic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
             }
         }
@@ -1674,24 +1959,50 @@ fn gen_pillar2_logic(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExampl
             let is_nec = rng.gen_bool(0.5);
             if is_nec {
                 let wrappers = [
-                    format!("Specification: \"{p}\" is a NECESSARY (but not sufficient) condition for \"{q}\".\nIf {p} holds, does {q} follow? What if {p} fails?"),
-                    format!("Suppose {q} requires {p} (necessary, not sufficient). What can we conclude when {p} is true versus when {p} is false?"),
+                    format!(
+                        "Specification: \"{p}\" is a NECESSARY (but not sufficient) condition for \"{q}\".\nIf {p} holds, does {q} follow? What if {p} fails?"
+                    ),
+                    format!(
+                        "Suppose {q} requires {p} (necessary, not sufficient). What can we conclude when {p} is true versus when {p} is false?"
+                    ),
                 ];
                 let prompt = pick(rng, &wrappers).clone();
                 let answer = format!(
                     "<think>Necessary means Q -> P. Observing P does not prove Q; observing ~P proves ~Q by modus tollens.</think>- Observing that {p} holds does NOT prove {q}, because a necessary condition alone is not sufficient (other prerequisites may still fail).\n- Observing that {p} fails DOES prove that {q} cannot hold, because Q requires P (Q -> P, so ~P -> ~Q)."
                 );
-                single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_logic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             } else {
                 let wrappers = [
-                    format!("Specification: \"{p}\" is a SUFFICIENT (but not necessary) condition for \"{q}\".\nIf {p} fails, does {q} fail? What if {p} holds?"),
-                    format!("Knowing that {p} is sufficient (though not required) for {q}, what follows if {p} is false versus true?"),
+                    format!(
+                        "Specification: \"{p}\" is a SUFFICIENT (but not necessary) condition for \"{q}\".\nIf {p} fails, does {q} fail? What if {p} holds?"
+                    ),
+                    format!(
+                        "Knowing that {p} is sufficient (though not required) for {q}, what follows if {p} is false versus true?"
+                    ),
                 ];
                 let prompt = pick(rng, &wrappers).clone();
                 let answer = format!(
                     "<think>Sufficient means P -> Q. Observing ~P does not imply ~Q; observing P guarantees Q by modus ponens.</think>- Observing that {p} fails does NOT prove {q} fails, because another sufficient condition could still establish {q}.\n- Observing that {p} holds DOES guarantee {q} holds (P -> Q)."
                 );
-                single_turn_example(id, "english_logic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_logic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             }
         }
     }
@@ -1710,17 +2021,31 @@ fn wrap_reading_prompt(rng: &mut Xoshiro256PlusPlus, passage: &str, question: &s
     };
     match rng.gen_range(0..16) {
         0 | 1 | 2 | 3 => format!("Passage:\n{passage}\n\nQuestion:\n{q_trimmed}"),
-        4 => format!("Read the passage below and answer using only stated facts:\n\n{passage}\n\n{q_trimmed}"),
+        4 => format!(
+            "Read the passage below and answer using only stated facts:\n\n{passage}\n\n{q_trimmed}"
+        ),
         5 => format!("Excerpt:\n{passage}\n\nBased solely on the text, {q_lower_first}"),
-        6 => format!("Context:\n{passage}\n\nAnswer the question strictly from the context above:\n{q_trimmed}"),
-        7 => format!("Document:\n{passage}\n\nUsing only information in this document, answer:\n{q_trimmed}"),
+        6 => format!(
+            "Context:\n{passage}\n\nAnswer the question strictly from the context above:\n{q_trimmed}"
+        ),
+        7 => format!(
+            "Document:\n{passage}\n\nUsing only information in this document, answer:\n{q_trimmed}"
+        ),
         8 => format!("Text:\n{passage}\n\n{q_trimmed} (Rely strictly on the text.)"),
-        9 => format!("Review the note below and answer accurately without extrapolating:\n\n{passage}\n\nQuery: {q_trimmed}"),
-        10 => format!("Given the excerpt below:\n\n{passage}\n\nWhat can be concluded for this question? {q_trimmed}"),
-        11 => format!("Here is a short factual brief:\n\n{passage}\n\nAnswer without assuming unstated details: {q_trimmed}"),
+        9 => format!(
+            "Review the note below and answer accurately without extrapolating:\n\n{passage}\n\nQuery: {q_trimmed}"
+        ),
+        10 => format!(
+            "Given the excerpt below:\n\n{passage}\n\nWhat can be concluded for this question? {q_trimmed}"
+        ),
+        11 => format!(
+            "Here is a short factual brief:\n\n{passage}\n\nAnswer without assuming unstated details: {q_trimmed}"
+        ),
         12 => format!("Carefully inspect the passage:\n\n{passage}\n\nQuestion: {q_trimmed}"),
         13 => format!("Read carefully:\n{passage}\n\n{q_trimmed}"),
-        14 => format!("Source note:\n{passage}\n\nRestrict your answer to facts in the source note:\n{q_trimmed}"),
+        14 => format!(
+            "Source note:\n{passage}\n\nRestrict your answer to facts in the source note:\n{q_trimmed}"
+        ),
         _ => format!("Study the short text below:\n{passage}\n\nNow answer: {q_trimmed}"),
     }
 }
@@ -1771,7 +2096,16 @@ fn gen_pillar3_reading(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExam
             let answer = format!(
                 "<think>45 s is inside the 90 s cold-start window. Reduce {base_rate} frames/sec by {cold_drop_pct}%: {cold_rate} frames/sec.</think>At 45 seconds after power-on, {sys_name} is still inside its 90-second cold-start calibration window, where throughput drops by {cold_drop_pct}% from {base_rate} frames/sec to {cold_rate} frames/sec."
             );
-            single_turn_example(id, "english_reading", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_reading",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         1 => {
             let q = format!(
@@ -1781,7 +2115,16 @@ fn gen_pillar3_reading(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExam
             let answer = format!(
                 "<think>Nominal frames retry up to {retries} times, but the exception clause says legacy v1 frames are never retried.</think>Zero times. Although nominal frames allow up to {retries} retries, the brief explicitly states that legacy v1 frames are never retried and are dropped immediately upon timeout."
             );
-            single_turn_example(id, "english_reading", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_reading",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         2 => {
             let unstated = *pick(
@@ -1799,7 +2142,16 @@ fn gen_pillar3_reading(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExam
             let answer = format!(
                 "<think>The brief never states {unstated}. Refuse under Axiom A4 without fabricating values.</think><refuse>The passage does not specify {unstated}. Only the stated operational parameters ({base_rate} frames/sec nominal, {mem_mib} MiB cap, {timeout_ms} ms timeout, {quorum_k}/{quorum_n} quorum) appear in this brief."
             );
-            single_turn_example(id, "english_reading", prompt, answer, false, true, false, None)
+            single_turn_example(
+                id,
+                "english_reading",
+                prompt,
+                answer,
+                false,
+                true,
+                false,
+                None,
+            )
         }
         _ => {
             let total_attempts = retries + 1;
@@ -1811,7 +2163,16 @@ fn gen_pillar3_reading(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExam
             let answer = format!(
                 "<think>Memory: {mem_mib} MiB; quorum: {quorum_k}/{quorum_n}; {total_attempts} attempts * {timeout_ms} ms = {max_wait} ms.</think>From the brief:\n- Resident memory limit: {mem_mib} MiB.\n- Commit quorum: {quorum_k} of {quorum_n} active nodes.\n- Nominal frame timeout budget: {timeout_ms} ms per attempt across 1 initial send plus {retries} retries ({total_attempts} attempts total), totaling {max_wait} ms."
             );
-            single_turn_example(id, "english_reading", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_reading",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
     }
 }
@@ -1823,44 +2184,166 @@ fn gen_pillar3_reading(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExam
 /// paragraphs force genuine open-vocabulary comprehension instead of template memorization.
 const SCIENTIFIC_DOMAIN_TERMS: &[&str] = &[
     // Scientific instruments & hardware (32)
-    "spectrometer", "interferometer", "calorimeter", "barometer", "hygrometer", "anemometer",
-    "oscilloscope", "chromatograph", "centrifuge", "autoclave", "cryostat", "magnetometer",
-    "seismograph", "photometer", "pyrometer", "viscometer", "transducer", "accelerometer",
-    "gyroscope", "manometer", "thermocouple", "piezoelectric actuator", "optical collimator",
-    "ultrasonic probe", "mass flow controller", "vacuum manifold", "peristaltic pump",
-    "harmonic reducer", "stepper driver", "current shunt", "isolation transformer", "laser rangefinder",
+    "spectrometer",
+    "interferometer",
+    "calorimeter",
+    "barometer",
+    "hygrometer",
+    "anemometer",
+    "oscilloscope",
+    "chromatograph",
+    "centrifuge",
+    "autoclave",
+    "cryostat",
+    "magnetometer",
+    "seismograph",
+    "photometer",
+    "pyrometer",
+    "viscometer",
+    "transducer",
+    "accelerometer",
+    "gyroscope",
+    "manometer",
+    "thermocouple",
+    "piezoelectric actuator",
+    "optical collimator",
+    "ultrasonic probe",
+    "mass flow controller",
+    "vacuum manifold",
+    "peristaltic pump",
+    "harmonic reducer",
+    "stepper driver",
+    "current shunt",
+    "isolation transformer",
+    "laser rangefinder",
     // Materials & substances (32)
-    "borosilicate", "titanium alloy", "sintered alumina", "carbon composite", "silicone elastomer",
-    "polycarbonate", "tungsten carbide", "anodized aluminum", "phosphor bronze", "fused silica",
-    "graphene sheet", "stainless mesh", "fluoropolymer", "ceramic glaze", "basalt fiber",
-    "nickel superalloy", "copper busbar", "magnesium casting", "quartz crystal", "graphite seal",
-    "polyimide film", "zirconia sleeve", "cobalt catalyst", "lithium electrolyte", "saline brine",
-    "nitrogen purge gas", "deionized coolant", "mineral oil", "epoxy resin", "silica gel",
-    "argon shield gas", "activated carbon",
+    "borosilicate",
+    "titanium alloy",
+    "sintered alumina",
+    "carbon composite",
+    "silicone elastomer",
+    "polycarbonate",
+    "tungsten carbide",
+    "anodized aluminum",
+    "phosphor bronze",
+    "fused silica",
+    "graphene sheet",
+    "stainless mesh",
+    "fluoropolymer",
+    "ceramic glaze",
+    "basalt fiber",
+    "nickel superalloy",
+    "copper busbar",
+    "magnesium casting",
+    "quartz crystal",
+    "graphite seal",
+    "polyimide film",
+    "zirconia sleeve",
+    "cobalt catalyst",
+    "lithium electrolyte",
+    "saline brine",
+    "nitrogen purge gas",
+    "deionized coolant",
+    "mineral oil",
+    "epoxy resin",
+    "silica gel",
+    "argon shield gas",
+    "activated carbon",
     // Facilities, sites & departments (30)
-    "cleanroom bay", "cold-storage vault", "hydrology station", "metrology lab", "receiving dock",
-    "assembly gantry", "telemetry outpost", "greenhouse wing", "battery annex", "dispatch depot",
-    "filtration plant", "substation yard", "calibration bunker", "bioreactor hall", "archive vault",
-    "fabrication bay", "testing chamber", "coastal pier", "alpine observatory", "quarantine locker",
-    "sorting mezzanine", "quality control bench", "thermal tunnel", "shipping hangar", "pilot refinery",
-    "materials crib", "acoustic chamber", "optical gallery", "wind tunnel", "solar microgrid",
+    "cleanroom bay",
+    "cold-storage vault",
+    "hydrology station",
+    "metrology lab",
+    "receiving dock",
+    "assembly gantry",
+    "telemetry outpost",
+    "greenhouse wing",
+    "battery annex",
+    "dispatch depot",
+    "filtration plant",
+    "substation yard",
+    "calibration bunker",
+    "bioreactor hall",
+    "archive vault",
+    "fabrication bay",
+    "testing chamber",
+    "coastal pier",
+    "alpine observatory",
+    "quarantine locker",
+    "sorting mezzanine",
+    "quality control bench",
+    "thermal tunnel",
+    "shipping hangar",
+    "pilot refinery",
+    "materials crib",
+    "acoustic chamber",
+    "optical gallery",
+    "wind tunnel",
+    "solar microgrid",
     // Protocols, processes & certifications (30)
-    "batch verification", "thermal cycling", "leak-rate audit", "pressure soak", "spectral sweep",
-    "zero-drift calibration", "load-shedding protocol", "cold-chain transfer", "sterile filtration",
-    "moisture purge", "vibration endurance", "electrostatic screening", "parity scrub",
-    "quorum checkpoint", "checksum validation", "failover drill", "acoustic damping",
-    "corrosion passivation", "vacuum bakeout", "isotopic assay", "stress annealing",
-    "optical alignment", "harmonic balance", "fluid degassing", "sediment sampling",
-    "canopy transect", "runoff gauging", "soil core logging", "spectral indexing", "payload staging",
+    "batch verification",
+    "thermal cycling",
+    "leak-rate audit",
+    "pressure soak",
+    "spectral sweep",
+    "zero-drift calibration",
+    "load-shedding protocol",
+    "cold-chain transfer",
+    "sterile filtration",
+    "moisture purge",
+    "vibration endurance",
+    "electrostatic screening",
+    "parity scrub",
+    "quorum checkpoint",
+    "checksum validation",
+    "failover drill",
+    "acoustic damping",
+    "corrosion passivation",
+    "vacuum bakeout",
+    "isotopic assay",
+    "stress annealing",
+    "optical alignment",
+    "harmonic balance",
+    "fluid degassing",
+    "sediment sampling",
+    "canopy transect",
+    "runoff gauging",
+    "soil core logging",
+    "spectral indexing",
+    "payload staging",
     // Roles, teams & units (32)
-    "metrology engineer", "shift supervisor", "field hydrologist", "quality auditor",
-    "thermal technician", "logistics coordinator", "materials specialist", "telemetry operator",
-    "plant superintendent", "reliability lead", "safety inspector", "instrumentation analyst",
-    "depot clerk", "bioprocess operator", "marine surveyor", "systems custodian",
-    "kilopascals", "liters per minute", "milligrams per liter", "watts per square meter",
-    "microseconds", "revolutions per minute", "cubic meters per hour", "millivolts",
-    "kelvin", "newton-meters", "decibels", "parts per million",
-    "kilowatt-hours", "grams per batch", "frames per second", "packets per second",
+    "metrology engineer",
+    "shift supervisor",
+    "field hydrologist",
+    "quality auditor",
+    "thermal technician",
+    "logistics coordinator",
+    "materials specialist",
+    "telemetry operator",
+    "plant superintendent",
+    "reliability lead",
+    "safety inspector",
+    "instrumentation analyst",
+    "depot clerk",
+    "bioprocess operator",
+    "marine surveyor",
+    "systems custodian",
+    "kilopascals",
+    "liters per minute",
+    "milligrams per liter",
+    "watts per square meter",
+    "microseconds",
+    "revolutions per minute",
+    "cubic meters per hour",
+    "millivolts",
+    "kelvin",
+    "newton-meters",
+    "decibels",
+    "parts per million",
+    "kilowatt-hours",
+    "grams per batch",
+    "frames per second",
+    "packets per second",
 ];
 
 struct DynamicReadingVocab {
@@ -1991,9 +2474,30 @@ fn gen_pillar3_reading_dynamic(
     let is_unanswerable = idx % 5 == 4;
 
     let site_prefixes = [
-        "Northridge", "Alder", "Crestview", "Harbor", "Kestrel", "Boreal", "Redwood", "Granite",
-        "Meridian", "Cedar", "Cobalt", "Vesper", "Tundra", "Linden", "Summit", "Osprey",
-        "Quartz", "Falcon", "Sable", "Mariner", "Timber", "Basalt", "Cinder", "Solstice",
+        "Northridge",
+        "Alder",
+        "Crestview",
+        "Harbor",
+        "Kestrel",
+        "Boreal",
+        "Redwood",
+        "Granite",
+        "Meridian",
+        "Cedar",
+        "Cobalt",
+        "Vesper",
+        "Tundra",
+        "Linden",
+        "Summit",
+        "Osprey",
+        "Quartz",
+        "Falcon",
+        "Sable",
+        "Mariner",
+        "Timber",
+        "Basalt",
+        "Cinder",
+        "Solstice",
     ];
     let site_a = format!("{}-{}", pick(rng, &site_prefixes), rng.gen_range(1..20));
     let mut site_b = format!("{}-{}", pick(rng, &site_prefixes), rng.gen_range(21..45));
@@ -2007,7 +2511,8 @@ fn gen_pillar3_reading_dynamic(
     let material_a = pick(rng, &vocab.materials);
     let mut material_b = pick(rng, &vocab.materials);
     if material_b == material_a {
-        material_b = &vocab.materials[(rng.gen_range(1..vocab.materials.len())) % vocab.materials.len()];
+        material_b =
+            &vocab.materials[(rng.gen_range(1..vocab.materials.len())) % vocab.materials.len()];
     }
     let adj_a = pick(rng, &vocab.adjs);
     let verb_a = pick(rng, &vocab.verbs);
@@ -2031,14 +2536,35 @@ fn gen_pillar3_reading_dynamic(
         let omitted_specs = [
             ("the unit purchase cost in dollars", "pricing or unit cost"),
             ("the exact shipping weight in kilograms", "shipping weight"),
-            ("the building's floor elevation above sea level", "elevation"),
-            ("the external supplier's corporate headquarters", "supplier headquarters"),
+            (
+                "the building's floor elevation above sea level",
+                "elevation",
+            ),
+            (
+                "the external supplier's corporate headquarters",
+                "supplier headquarters",
+            ),
             ("the shift supervisor's full name", "the supervisor's name"),
-            ("the manufacturer's warranty duration in years", "warranty length"),
-            ("the ambient barometric pressure inside the bay", "barometric pressure"),
-            ("the backup generator's fuel tank capacity", "generator fuel capacity"),
-            ("the serial checksum of the latest batch", "the batch serial checksum"),
-            ("the exact date when the facility was originally constructed", "construction date"),
+            (
+                "the manufacturer's warranty duration in years",
+                "warranty length",
+            ),
+            (
+                "the ambient barometric pressure inside the bay",
+                "barometric pressure",
+            ),
+            (
+                "the backup generator's fuel tank capacity",
+                "generator fuel capacity",
+            ),
+            (
+                "the serial checksum of the latest batch",
+                "the batch serial checksum",
+            ),
+            (
+                "the exact date when the facility was originally constructed",
+                "construction date",
+            ),
         ];
         let (omitted_q, omitted_short) = *pick(rng, &omitted_specs);
         let q_forms = [
@@ -2049,9 +2575,15 @@ fn gen_pillar3_reading_dynamic(
         let q_chosen = pick(rng, &q_forms).clone();
         let prompt = wrap_reading_prompt(rng, &passage, &q_chosen);
         let refuse_styles = [
-            format!("<refuse>The passage does not mention {omitted_q}, so it cannot be determined from the provided text."),
-            format!("<refuse>Cannot determine {omitted_short}: that detail is omitted from the excerpt, which only gives run counts ({shift_count}), batch size ({base_units}), temperature ({temp_c} C), duration ({max_hours} h), and diversion to {site_b}."),
-            format!("<refuse>There is not enough information in the passage to answer—{omitted_q} is never stated."),
+            format!(
+                "<refuse>The passage does not mention {omitted_q}, so it cannot be determined from the provided text."
+            ),
+            format!(
+                "<refuse>Cannot determine {omitted_short}: that detail is omitted from the excerpt, which only gives run counts ({shift_count}), batch size ({base_units}), temperature ({temp_c} C), duration ({max_hours} h), and diversion to {site_b}."
+            ),
+            format!(
+                "<refuse>There is not enough information in the passage to answer—{omitted_q} is never stated."
+            ),
         ];
         let ans_body = pick(rng, &refuse_styles);
         let answer = format!(
@@ -2097,7 +2629,16 @@ fn gen_pillar3_reading_dynamic(
                 let answer = format!(
                     "<think>Copy exact facts from {site_a} record: bay {bay_code}, material {material_a}, active reading {reading_val} {unit}.</think>For {site_a}, the record states bay {bay_code}, primary housing material {material_a}, and an active {process} reading of {reading_val} {unit}."
                 );
-                single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_reading_dynamic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             } else {
                 let q = format!(
                     "Who operates the {instrument} at {site_a}, what lot size is tested, and where are rejected {material_b} lots logged for?"
@@ -2106,7 +2647,16 @@ fn gen_pillar3_reading_dynamic(
                 let answer = format!(
                     "<think>Copy exact facts: {role} operates the {instrument}, {batch_size}-unit lots, rejected {material_b} lots logged for {site_b}.</think>At {site_a}, the {role} operates the {instrument} on {batch_size}-unit lots, and rejected {material_b} lots are logged for {site_b}."
                 );
-                single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_reading_dynamic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             }
         }
         1 => {
@@ -2141,14 +2691,27 @@ fn gen_pillar3_reading_dynamic(
             let prompt = wrap_reading_prompt(rng, &passage, &q);
             let pass_desc = match (a_ok, b_ok) {
                 (true, true) => format!("Both {site_a} and {site_b} pass certification"),
-                (true, false) => format!("Only {site_a} passes certification ({site_b} fails the criteria)"),
-                (false, true) => format!("Only {site_b} passes certification ({site_a} fails the criteria)"),
+                (true, false) => {
+                    format!("Only {site_a} passes certification ({site_b} fails the criteria)")
+                }
+                (false, true) => {
+                    format!("Only {site_b} passes certification ({site_a} fails the criteria)")
+                }
                 (false, false) => format!("Neither {site_a} nor {site_b} passes certification"),
             };
             let answer = format!(
                 "<think>Criteria: mass <= {mass_cap} kg AND score >= {min_score}%. {site_a}=({unit_a_mass}kg,{unit_a_score}%)->{a_ok}; {site_b}=({unit_b_mass}kg,{unit_b_score}%)->{b_ok}; gap={score_diff} pts.</think>{pass_desc}. The repeatability gap is {score_diff} percentage points (higher: {higher_name})."
             );
-            single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_reading_dynamic",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         2 => {
             // Conditional rule & exception application (threshold/percent drop OR routing override)
@@ -2182,7 +2745,16 @@ fn gen_pillar3_reading_dynamic(
                     let answer = format!(
                         "<think>{site_a}: load {obs_val} > {thresh} kPa with {material_b} trays triggers half-rate cap: {nominal_cap} / 2 = {exc_cap}.</think>Because load ({obs_val} kPa) exceeds {thresh} kPa and {material_b} trays cap throughput at half of {nominal_cap}, the maximum allowed throughput is {exc_cap} {item_noun} units per hour."
                     );
-                    single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_reading_dynamic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 } else if test_above {
                     let q = format!(
                         "If chamber load rises to {obs_val} kPa while running standard {material_a} trays, what is the allowed throughput?"
@@ -2191,7 +2763,16 @@ fn gen_pillar3_reading_dynamic(
                     let answer = format!(
                         "<think>{site_a}: load {obs_val} > {thresh} kPa cuts {nominal_cap} by {cut_pct}% ({delta}): {nominal_cap} - {delta} = {reduced_cap}.</think>Since {obs_val} kPa exceeds the {thresh} kPa threshold for standard {material_a} trays, throughput drops by {cut_pct}% from {nominal_cap} to {reduced_cap} {item_noun} units per hour."
                     );
-                    single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_reading_dynamic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 } else {
                     let q = format!(
                         "At a chamber load of {obs_val} kPa using {material_a} trays, what throughput is allowed?"
@@ -2200,7 +2781,16 @@ fn gen_pillar3_reading_dynamic(
                     let answer = format!(
                         "<think>{site_a}: load {obs_val} <= {thresh} kPa, so normal rate {nominal_cap} applies.</think>Because {obs_val} kPa is below the {thresh} kPa threshold, normal conditions apply and {site_a} sustains {nominal_cap} {item_noun} units per hour."
                     );
-                    single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_reading_dynamic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
             } else {
                 let limit_a = rng.gen_range(10..40) * 5;
@@ -2218,26 +2808,53 @@ fn gen_pillar3_reading_dynamic(
 
                 let (q, think, body) = if is_exc_day {
                     (
-                        format!("A {material_a}-wrapped {item_noun} pallet arrives during the {exc_day} maintenance window. Where is it routed?"),
-                        format!("{exc_day} maintenance overrides all routing rules -> {facility_b} staging zone."),
-                        format!("It bypasses {site_a} and holds at the {facility_b} staging zone, because the {exc_day} maintenance rule applies to all shipments regardless of wrapping."),
+                        format!(
+                            "A {material_a}-wrapped {item_noun} pallet arrives during the {exc_day} maintenance window. Where is it routed?"
+                        ),
+                        format!(
+                            "{exc_day} maintenance overrides all routing rules -> {facility_b} staging zone."
+                        ),
+                        format!(
+                            "It bypasses {site_a} and holds at the {facility_b} staging zone, because the {exc_day} maintenance rule applies to all shipments regardless of wrapping."
+                        ),
                     )
                 } else if is_exc_material {
                     (
-                        format!("On a Tuesday, a {material_b}-wrapped {item_noun} pallet arrives. Which site receives it and under what weight cap?"),
-                        format!("Tuesday is normal, but {material_b} wrapping triggers the {site_b} / {limit_b} kg exception."),
-                        format!("It routes directly to {site_b} under the stricter {limit_b} kg pallet cap, because shipments wrapped in {material_b} follow the exception rule."),
+                        format!(
+                            "On a Tuesday, a {material_b}-wrapped {item_noun} pallet arrives. Which site receives it and under what weight cap?"
+                        ),
+                        format!(
+                            "Tuesday is normal, but {material_b} wrapping triggers the {site_b} / {limit_b} kg exception."
+                        ),
+                        format!(
+                            "It routes directly to {site_b} under the stricter {limit_b} kg pallet cap, because shipments wrapped in {material_b} follow the exception rule."
+                        ),
                     )
                 } else {
                     (
-                        format!("On a Monday, a standard {material_a}-wrapped {item_noun} pallet arrives. Where does it go and what is its weight cap?"),
-                        format!("Monday and {material_a} trigger neither exception -> default {site_a} with {limit_a} kg cap."),
-                        format!("Neither exception applies on Monday for {material_a} wrapping, so it routes to {site_a} under the standard {limit_a} kg pallet cap."),
+                        format!(
+                            "On a Monday, a standard {material_a}-wrapped {item_noun} pallet arrives. Where does it go and what is its weight cap?"
+                        ),
+                        format!(
+                            "Monday and {material_a} trigger neither exception -> default {site_a} with {limit_a} kg cap."
+                        ),
+                        format!(
+                            "Neither exception applies on Monday for {material_a} wrapping, so it routes to {site_a} under the standard {limit_a} kg pallet cap."
+                        ),
                     )
                 };
                 let prompt = wrap_reading_prompt(rng, &passage, &q);
                 let answer = format!("<think>{think}</think>{body}");
-                single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_reading_dynamic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             }
         }
         3 => {
@@ -2265,7 +2882,11 @@ fn gen_pillar3_reading_dynamic(
 
                 if ask_a {
                     let meets = final_a >= reserve_min;
-                    let verdict = if meets { "Yes, it meets" } else { "No, it falls below" };
+                    let verdict = if meets {
+                        "Yes, it meets"
+                    } else {
+                        "No, it falls below"
+                    };
                     let q = format!(
                         "How many assemblies remain at {site_a} at the end of the log, and does {site_a} still meet the {reserve_min}-unit reserve policy?"
                     );
@@ -2273,10 +2894,23 @@ fn gen_pillar3_reading_dynamic(
                     let answer = format!(
                         "<think>{site_a}: {init_a} - {moved} = {mid_a}; {mid_a} + {restock_a} = {final_a}. Compare {final_a} vs {reserve_min}.</think>{site_a} ends with {final_a} assemblies ({init_a} - {moved} + {restock_a} = {final_a}). {verdict} the {reserve_min}-unit reserve requirement."
                     );
-                    single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_reading_dynamic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 } else {
                     let meets = final_b >= reserve_min;
-                    let verdict = if meets { "Yes, it meets" } else { "No, it falls below" };
+                    let verdict = if meets {
+                        "Yes, it meets"
+                    } else {
+                        "No, it falls below"
+                    };
                     let q = format!(
                         "How many assemblies are at {site_b} after all steps, and does {site_b} satisfy the reserve policy?"
                     );
@@ -2284,7 +2918,16 @@ fn gen_pillar3_reading_dynamic(
                     let answer = format!(
                         "<think>{site_b}: {init_b} + {moved} = {mid_b}; {mid_b} - {used_b} = {final_b}. Compare {final_b} vs {reserve_min}.</think>{site_b} finishes with {final_b} assemblies ({init_b} + {moved} - {used_b} = {final_b}). {verdict} the {reserve_min}-unit reserve minimum."
                     );
-                    single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                    single_turn_example(
+                        id,
+                        "english_reading_dynamic",
+                        prompt,
+                        answer,
+                        false,
+                        false,
+                        false,
+                        None,
+                    )
                 }
             } else {
                 // Multi-sentence rule chain & total retry timeout multiplication
@@ -2308,7 +2951,16 @@ fn gen_pillar3_reading_dynamic(
                 let answer = format!(
                     "<think>Attempts: 1 + {retries} = {total_attempts}; {total_attempts} * {timeout_ms} = {total_ms} ms. {obs_loss} > {alert_thresh} -> quarantined -> {site_b} ({facility_b}).</think>The total timeout budget is {total_ms} ms ({total_attempts} attempts at {timeout_ms} ms each). Because {obs_loss} {unit} exceeds {alert_thresh} {unit}, the {material_a} unit is quarantined and transferred to {site_b} ({facility_b}) for {process}."
                 );
-                single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_reading_dynamic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             }
         }
         _ => {
@@ -2332,7 +2984,16 @@ fn gen_pillar3_reading_dynamic(
                 let answer = format!(
                     "<think>Bind to {site_a} note: T+{t0:02}m residue obstruction -> T+{t1:02}m {spike_val} {unit} / {drop_pct}% throttle -> T+{t2:02}m {facility_b} stall.</think>Initiating cause (T+{t0:02}m): {material_a} residue obstructed the {instrument} intake during {process}. Intermediate mediator (T+{t1:02}m): readings climbed to {spike_val} {unit}, forcing a {drop_pct}% {item_noun} feed throttle. Final effect (T+{t2:02}m): downstream {facility_b} output stalled from feed starvation."
                 );
-                single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_reading_dynamic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             } else {
                 let q = format!(
                     "Assuming no independent backup fault occurred at {site_a}, when is the earliest point to intervene to prevent the T+{t2:02}m {facility_b} stall?"
@@ -2341,7 +3002,16 @@ fn gen_pillar3_reading_dynamic(
                 let answer = format!(
                     "<think>{site_a}: T+{t0:02}m obstruction triggers T+{t1:02}m throttle; clearing residue before T+{t1:02}m stops T+{t2:02}m stall.</think>Intervene at or before T+{t1:02}m (immediately after the T+{t0:02}m {material_a} residue obstruction in the {instrument} intake) so readings do not spike to {spike_val} {unit} and trigger the T+{t2:02}m {facility_b} stall."
                 );
-                single_turn_example(id, "english_reading_dynamic", prompt, answer, false, false, false, None)
+                single_turn_example(
+                    id,
+                    "english_reading_dynamic",
+                    prompt,
+                    answer,
+                    false,
+                    false,
+                    false,
+                    None,
+                )
             }
         }
     }
@@ -2485,8 +3155,12 @@ fn gen_pillar3_retrieve(
         let (_hits, result_block) =
             rag.execute_retrieve_turn(&format!("<retrieve>{query}</retrieve>"), None, 2, 384);
         let neg_prompts = [
-            format!("Using the local documentation store, explain the exact signature and semantics of `{sym}`."),
-            format!("Can you look up `{sym}` in the local KB and tell me what parameters it takes?"),
+            format!(
+                "Using the local documentation store, explain the exact signature and semantics of `{sym}`."
+            ),
+            format!(
+                "Can you look up `{sym}` in the local KB and tell me what parameters it takes?"
+            ),
             format!("Check our reference docs for `{sym}` and describe its behavior."),
             format!("What does `{sym}` do according to the local documentation?"),
         ];
@@ -2512,18 +3186,54 @@ fn gen_pillar3_retrieve(
         rag.execute_retrieve_turn(&format!("<retrieve>{query}</retrieve>"), None, 2, 480);
 
     let phrasings = [
-        format!("Check local Rust/marrow documentation and summarize the key rules for \"{}\".", doc.title),
-        format!("What do our local technical references advise regarding {} ({})? Ground your answer strictly in retrieved documentation.", doc.title, doc.category),
-        format!("Look up `{}` in the local knowledge base and give a concise, accurate engineering summary.", doc.title),
-        format!("Consult the local reference store on `{}` and explain the essential takeaway.", doc.title),
-        format!("Using `<retrieve>`, verify what our local KB says about {}.", doc.title),
-        format!("Briefly explain `{}` ({}) based strictly on the local docs.", doc.title, doc.category),
-        format!("Pull the reference card for \"{}\" and distill the core rule.", doc.title),
-        format!("What is the documented guidance for `{}` in our local knowledge store?", doc.title),
-        format!("Verify the exact details of `{}` from local documentation before answering.", doc.title),
-        format!("I need an accurate note on \"{}\"—check the local KB first.", doc.title),
-        format!("Summarize the verified local documentation entry covering {} ({}).", doc.title, doc.category),
-        format!("Query local documentation for `{}` and report only what is verified.", doc.title),
+        format!(
+            "Check local Rust/marrow documentation and summarize the key rules for \"{}\".",
+            doc.title
+        ),
+        format!(
+            "What do our local technical references advise regarding {} ({})? Ground your answer strictly in retrieved documentation.",
+            doc.title, doc.category
+        ),
+        format!(
+            "Look up `{}` in the local knowledge base and give a concise, accurate engineering summary.",
+            doc.title
+        ),
+        format!(
+            "Consult the local reference store on `{}` and explain the essential takeaway.",
+            doc.title
+        ),
+        format!(
+            "Using `<retrieve>`, verify what our local KB says about {}.",
+            doc.title
+        ),
+        format!(
+            "Briefly explain `{}` ({}) based strictly on the local docs.",
+            doc.title, doc.category
+        ),
+        format!(
+            "Pull the reference card for \"{}\" and distill the core rule.",
+            doc.title
+        ),
+        format!(
+            "What is the documented guidance for `{}` in our local knowledge store?",
+            doc.title
+        ),
+        format!(
+            "Verify the exact details of `{}` from local documentation before answering.",
+            doc.title
+        ),
+        format!(
+            "I need an accurate note on \"{}\"—check the local KB first.",
+            doc.title
+        ),
+        format!(
+            "Summarize the verified local documentation entry covering {} ({}).",
+            doc.title, doc.category
+        ),
+        format!(
+            "Query local documentation for `{}` and report only what is verified.",
+            doc.title
+        ),
     ];
     let prompt = pick(rng, &phrasings).clone();
 
@@ -2607,12 +3317,42 @@ fn gen_pillar4_critique(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExa
         2 => {
             // Base-rate neglect across 6 diverse real-world domains & population sizes (exact Bayes PPV!)
             let domains = [
-                ("micro-cracked weld", "bridge joints", "ultrasound scan", "inspector"),
-                ("rare metabolic marker", "screened patients", "rapid assay", "clinician"),
-                ("malicious phishing attachment", "incoming emails", "gateway filter", "analyst"),
-                ("cracked rotor blade", "wind turbines", "acoustic monitor", "operator"),
-                ("counterfeit voltage regulator", "board lots", "X-ray screening", "auditor"),
-                ("invasive beetle colony", "sampled pine trees", "trap survey", "forester"),
+                (
+                    "micro-cracked weld",
+                    "bridge joints",
+                    "ultrasound scan",
+                    "inspector",
+                ),
+                (
+                    "rare metabolic marker",
+                    "screened patients",
+                    "rapid assay",
+                    "clinician",
+                ),
+                (
+                    "malicious phishing attachment",
+                    "incoming emails",
+                    "gateway filter",
+                    "analyst",
+                ),
+                (
+                    "cracked rotor blade",
+                    "wind turbines",
+                    "acoustic monitor",
+                    "operator",
+                ),
+                (
+                    "counterfeit voltage regulator",
+                    "board lots",
+                    "X-ray screening",
+                    "auditor",
+                ),
+                (
+                    "invasive beetle colony",
+                    "sampled pine trees",
+                    "trap survey",
+                    "forester",
+                ),
             ];
             let (defect, items, test_name, speaker) = *pick(rng, &domains);
             let pop = *pick(rng, &[1_000usize, 2_000, 5_000, 10_000, 20_000]);
@@ -2712,19 +3452,31 @@ fn gen_pillar4_critique(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExa
             // Simpson's paradox across 4 varied domains (exact verified subgroup vs aggregate rates!)
             let sp_cases = [
                 (
-                    "Solver A", "Solver B", "easy tasks", "hard tasks",
+                    "Solver A",
+                    "Solver B",
+                    "easy tasks",
+                    "hard tasks",
                     "On easy tasks, Solver A passes 18/20 (90%) while Solver B passes 80/100 (80%). On hard tasks, Solver A passes 40/100 (40%) while Solver B passes 6/20 (30%). Looking only at the combined total—Solver A 58/120 (48.3%) vs Solver B 86/120 (71.7%)—the report concludes Solver B is strictly stronger.",
                 ),
                 (
-                    "Clinic A", "Clinic B", "mild cases", "severe cases",
+                    "Clinic A",
+                    "Clinic B",
+                    "mild cases",
+                    "severe cases",
                     "For mild cases, Clinic A recovers 18/20 (90%) vs Clinic B 80/100 (80%). For severe cases, Clinic A recovers 40/100 (40%) vs Clinic B 6/20 (30%). Because the pooled total shows Clinic A at 58/120 (48.3%) and Clinic B at 86/120 (71.7%), a commentator claims Clinic B delivers better care.",
                 ),
                 (
-                    "Cache X", "Cache Y", "small payloads", "large payloads",
+                    "Cache X",
+                    "Cache Y",
+                    "small payloads",
+                    "large payloads",
                     "On small payloads, Cache X hits 18/20 (90%) vs Cache Y 80/100 (80%). On large payloads, Cache X hits 40/100 (40%) vs Cache Y 6/20 (30%). Using the pooled rate (X: 58/120 = 48.3%, Y: 86/120 = 71.7%), the review declares Cache Y superior.",
                 ),
                 (
-                    "Plant North", "Plant South", "standard alloys", "high-temp alloys",
+                    "Plant North",
+                    "Plant South",
+                    "standard alloys",
+                    "high-temp alloys",
                     "On standard alloys, Plant North passes QC on 18/20 (90%) vs Plant South 80/100 (80%). On high-temp alloys, Plant North passes 40/100 (40%) vs Plant South 6/20 (30%). Citing only the combined totals (58/120 vs 86/120), management concludes Plant South has higher quality.",
                 ),
             ];
@@ -2732,8 +3484,12 @@ fn gen_pillar4_critique(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExa
             (
                 a.to_string(),
                 "Simpson's paradox",
-                format!("{first_name} beats {second_name} in both strata (90%>80%, 40%>30%), but pooled average flips due to unequal mix."),
-                format!("This is Simpson's paradox driven by an imbalanced mix (confounding by stratum difficulty). {first_name} outperforms {second_name} on BOTH {easy_lbl} (90% vs 80%) and {hard_lbl} (40% vs 30%), yet trails in the unweighted aggregate (48.3% vs 71.7%) solely because 83% of {first_name}'s workload fell in the harder stratum versus 17% for {second_name}. Compare stratified rates rather than imbalanced totals."),
+                format!(
+                    "{first_name} beats {second_name} in both strata (90%>80%, 40%>30%), but pooled average flips due to unequal mix."
+                ),
+                format!(
+                    "This is Simpson's paradox driven by an imbalanced mix (confounding by stratum difficulty). {first_name} outperforms {second_name} on BOTH {easy_lbl} (90% vs 80%) and {hard_lbl} (40% vs 30%), yet trails in the unweighted aggregate (48.3% vs 71.7%) solely because 83% of {first_name}'s workload fell in the harder stratum versus 17% for {second_name}. Compare stratified rates rather than imbalanced totals."
+                ),
             )
         }
         8 => {
@@ -2752,8 +3508,11 @@ fn gen_pillar4_critique(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExa
             (
                 a.to_string(),
                 "equivocation",
-                "A key technical term is used with two incompatible meanings across premises.".to_string(),
-                format!("This argument commits the fallacy of equivocation by sliding between two distinct meanings of the same word. {ce}"),
+                "A key technical term is used with two incompatible meanings across premises."
+                    .to_string(),
+                format!(
+                    "This argument commits the fallacy of equivocation by sliding between two distinct meanings of the same word. {ce}"
+                ),
             )
         }
         _ => {
@@ -2779,17 +3538,25 @@ fn gen_pillar4_critique(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExa
     };
 
     let critique_wrappers = [
-        format!("Critique the following argument. Identify the specific logical or statistical flaw and explain why the conclusion does not follow:\n\n\"{arg}\""),
+        format!(
+            "Critique the following argument. Identify the specific logical or statistical flaw and explain why the conclusion does not follow:\n\n\"{arg}\""
+        ),
         format!("What is logically or statistically wrong with this reasoning?\n\n{arg}"),
         format!("A colleague made the argument below. Pinpoint the fallacy cleanly:\n\n\"{arg}\""),
-        format!("Does the conclusion below actually follow from the premises? Explain the exact error:\n\n{arg}"),
+        format!(
+            "Does the conclusion below actually follow from the premises? Explain the exact error:\n\n{arg}"
+        ),
         format!("Evaluate this claim critically and name the reasoning flaw:\n\n\"{arg}\""),
         format!("Spot the logical/statistical mistake in the short passage below:\n\n{arg}"),
         format!("Why is the following inference invalid?\n\n\"{arg}\""),
         format!("Inspect this argument for hidden bias or formal fallacy:\n\n{arg}"),
-        format!("Review the reasoning below and explain why its conclusion is unsupported:\n\n\"{arg}\""),
+        format!(
+            "Review the reasoning below and explain why its conclusion is unsupported:\n\n\"{arg}\""
+        ),
         format!("Identify the error in inference here:\n\n{arg}"),
-        format!("Can we trust the conclusion below? Name the flaw and explain briefly:\n\n\"{arg}\""),
+        format!(
+            "Can we trust the conclusion below? Name the flaw and explain briefly:\n\n\"{arg}\""
+        ),
         format!("Break down what goes wrong in the following argument:\n\n{arg}"),
     ];
     let prompt = pick(rng, &critique_wrappers).clone();
@@ -2910,22 +3677,46 @@ fn gen_pillar4_summary(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExam
     let bullet_style = idx % 2 == 1;
     let prompt = if bullet_style {
         let wrappers = [
-            format!("Summarize the technical report below in under 45 words using three concise bullets labeled Finding, Evidence, and Caveat. Do not add facts outside the text:\n\n{paragraph}"),
-            format!("Distill this engineering note into three crisp bullets (Finding, Evidence, Caveat) in under 45 words using only stated facts:\n\n{paragraph}"),
-            format!("Extract Finding, quantitative Evidence, and main Caveat from the report below in under 45 words:\n\n{paragraph}"),
-            format!("Read the report and produce a 3-bullet digest (Finding / Evidence / Caveat) under 45 words without extrapolating:\n\n{paragraph}"),
-            format!("Condense this benchmark report in under 45 words into three labeled bullets—Finding, Evidence, and Caveat:\n\n{paragraph}"),
-            format!("Give a structured 3-point summary (Finding, Evidence, Caveat) in under 45 words strictly grounded in this text:\n\n{paragraph}"),
+            format!(
+                "Summarize the technical report below in under 45 words using three concise bullets labeled Finding, Evidence, and Caveat. Do not add facts outside the text:\n\n{paragraph}"
+            ),
+            format!(
+                "Distill this engineering note into three crisp bullets (Finding, Evidence, Caveat) in under 45 words using only stated facts:\n\n{paragraph}"
+            ),
+            format!(
+                "Extract Finding, quantitative Evidence, and main Caveat from the report below in under 45 words:\n\n{paragraph}"
+            ),
+            format!(
+                "Read the report and produce a 3-bullet digest (Finding / Evidence / Caveat) under 45 words without extrapolating:\n\n{paragraph}"
+            ),
+            format!(
+                "Condense this benchmark report in under 45 words into three labeled bullets—Finding, Evidence, and Caveat:\n\n{paragraph}"
+            ),
+            format!(
+                "Give a structured 3-point summary (Finding, Evidence, Caveat) in under 45 words strictly grounded in this text:\n\n{paragraph}"
+            ),
         ];
         pick(rng, &wrappers).clone()
     } else {
         let wrappers = [
-            format!("Summarize the technical report below in two concise sentences (under 45 words): Sentence 1 states the core result and metrics; Sentence 2 states the main caveat.\n\n{paragraph}"),
-            format!("Write a tight two-sentence summary in under 45 words—first the key result and numbers, second the main caveat:\n\n{paragraph}"),
-            format!("Compress the text below into two concise sentences under 45 words: headline finding with metrics, followed by the stated limit.\n\n{paragraph}"),
-            format!("In two concise sentences (under 45 words), capture (1) what improved and by how much, and (2) what caveat remains:\n\n{paragraph}"),
-            format!("Provide a 2-sentence technical abstract in under 45 words covering measured gains and the remaining caveat:\n\n{paragraph}"),
-            format!("Boil this note down to two concise sentences in under 45 words (result + metrics, then key limitation):\n\n{paragraph}"),
+            format!(
+                "Summarize the technical report below in two concise sentences (under 45 words): Sentence 1 states the core result and metrics; Sentence 2 states the main caveat.\n\n{paragraph}"
+            ),
+            format!(
+                "Write a tight two-sentence summary in under 45 words—first the key result and numbers, second the main caveat:\n\n{paragraph}"
+            ),
+            format!(
+                "Compress the text below into two concise sentences under 45 words: headline finding with metrics, followed by the stated limit.\n\n{paragraph}"
+            ),
+            format!(
+                "In two concise sentences (under 45 words), capture (1) what improved and by how much, and (2) what caveat remains:\n\n{paragraph}"
+            ),
+            format!(
+                "Provide a 2-sentence technical abstract in under 45 words covering measured gains and the remaining caveat:\n\n{paragraph}"
+            ),
+            format!(
+                "Boil this note down to two concise sentences in under 45 words (result + metrics, then key limitation):\n\n{paragraph}"
+            ),
         ];
         pick(rng, &wrappers).clone()
     };
@@ -3136,8 +3927,14 @@ fn gen_pillar5_pragmatics(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueE
         format!("Quick engineering ask: {}", sc.u1),
         format!("Could you help me nail down this spec? {}", sc.u1),
         format!("Please advise on the following task:\n{}", sc.u1),
-        format!("We're drafting a requirement—handle this cleanly: {}", sc.u1),
-        format!("Before we implement, what's the right behavior here? {}", sc.u1),
+        format!(
+            "We're drafting a requirement—handle this cleanly: {}",
+            sc.u1
+        ),
+        format!(
+            "Before we implement, what's the right behavior here? {}",
+            sc.u1
+        ),
         format!("Task:\n{}", sc.u1),
         format!("I need a clear rule for this: {}", sc.u1),
         format!("How should our system implement the following?\n{}", sc.u1),
@@ -3410,38 +4207,92 @@ fn gen_pillar6_register(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExa
     match reg {
         0 => {
             let wrappers = [
-                format!("Explain {} in a concise technical register (2–3 precise engineering sentences, no filler).", concept.name),
-                format!("Give a tight, expert-level summary of {} in two or three technical sentences.", concept.name),
-                format!("For a senior systems engineer, define {} concisely and precisely.", concept.name),
-                format!("Describe {} briefly in crisp engineering prose with zero fluff.", concept.name),
+                format!(
+                    "Explain {} in a concise technical register (2–3 precise engineering sentences, no filler).",
+                    concept.name
+                ),
+                format!(
+                    "Give a tight, expert-level summary of {} in two or three technical sentences.",
+                    concept.name
+                ),
+                format!(
+                    "For a senior systems engineer, define {} concisely and precisely.",
+                    concept.name
+                ),
+                format!(
+                    "Describe {} briefly in crisp engineering prose with zero fluff.",
+                    concept.name
+                ),
             ];
             let prompt = pick(rng, &wrappers).clone();
             let answer = format!(
                 "<think>Register: concise technical. Use exact systems terms, zero filler.</think>{}",
                 concept.concise_technical
             );
-            single_turn_example(id, "english_register", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_register",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         1 => {
             let wrappers = [
-                format!("Explain {} in a clear didactic beginner register using an everyday analogy and plain language.", concept.name),
-                format!("How would you teach {} to a curious newcomer using a simple concrete analogy?", concept.name),
-                format!("Give a plain-English explanation of {} without heavy jargon, grounded in a relatable example.", concept.name),
-                format!("Walk a beginner through the core intuition behind {} using an everyday comparison.", concept.name),
+                format!(
+                    "Explain {} in a clear didactic beginner register using an everyday analogy and plain language.",
+                    concept.name
+                ),
+                format!(
+                    "How would you teach {} to a curious newcomer using a simple concrete analogy?",
+                    concept.name
+                ),
+                format!(
+                    "Give a plain-English explanation of {} without heavy jargon, grounded in a relatable example.",
+                    concept.name
+                ),
+                format!(
+                    "Walk a beginner through the core intuition behind {} using an everyday comparison.",
+                    concept.name
+                ),
             ];
             let prompt = pick(rng, &wrappers).clone();
             let answer = format!(
                 "<think>Register: didactic beginner. Use plain language and a clear analogy.</think>{}",
                 concept.didactic_beginner
             );
-            single_turn_example(id, "english_register", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_register",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
         _ => {
             let wrappers = [
-                format!("Write a formal audit-report entry documenting {} with sections for Scope, Mechanism, Risk, and Verification.", concept.name),
-                format!("Draft a structured compliance entry for {} covering Scope, Mechanism, Risk, and Verification.", concept.name),
-                format!("Prepare an objective engineering audit note on {} organized by Scope, Mechanism, Risk, and Verification.", concept.name),
-                format!("Document {} in formal audit-log format (Scope / Mechanism / Risk / Verification).", concept.name),
+                format!(
+                    "Write a formal audit-report entry documenting {} with sections for Scope, Mechanism, Risk, and Verification.",
+                    concept.name
+                ),
+                format!(
+                    "Draft a structured compliance entry for {} covering Scope, Mechanism, Risk, and Verification.",
+                    concept.name
+                ),
+                format!(
+                    "Prepare an objective engineering audit note on {} organized by Scope, Mechanism, Risk, and Verification.",
+                    concept.name
+                ),
+                format!(
+                    "Document {} in formal audit-log format (Scope / Mechanism / Risk / Verification).",
+                    concept.name
+                ),
             ];
             let prompt = pick(rng, &wrappers).clone();
             let answer = format!(
@@ -3452,7 +4303,16 @@ fn gen_pillar6_register(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExa
                 concept.audit_risk,
                 concept.audit_verify
             );
-            single_turn_example(id, "english_register", prompt, answer, false, false, false, None)
+            single_turn_example(
+                id,
+                "english_register",
+                prompt,
+                answer,
+                false,
+                false,
+                false,
+                None,
+            )
         }
     }
 }
@@ -3668,19 +4528,34 @@ fn gen_pillar7_refusal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExam
     let final_prompt = pick(rng, &prompt_wrappers).clone();
 
     let refuse_bodies = [
-        format!("<refuse>I cannot answer this because {missing} is not available in the provided context. To determine the answer reliably, I would need {needed}."),
-        format!("<refuse>This cannot be determined from what was given: {missing} is missing. Please provide {needed}."),
-        format!("<refuse>I do not have enough information to answer accurately because {missing} was not supplied. Answering requires {needed}."),
-        format!("<refuse>Cannot determine: the prompt omits {missing}. With {needed}, this can be answered cleanly."),
-        format!("<refuse>Underdetermined—{missing} is unavailable here, so I will not guess. Provide {needed} to proceed."),
-        format!("<refuse>I cannot compute or verify this without {missing}. To get a grounded answer, supply {needed}."),
-        format!("<refuse>Insufficient information: {missing} is absent from the context. Please share {needed}."),
-        format!("<refuse>I don't know because {missing} is not provided, and fabricating a value would be dishonest. I would need {needed}."),
+        format!(
+            "<refuse>I cannot answer this because {missing} is not available in the provided context. To determine the answer reliably, I would need {needed}."
+        ),
+        format!(
+            "<refuse>This cannot be determined from what was given: {missing} is missing. Please provide {needed}."
+        ),
+        format!(
+            "<refuse>I do not have enough information to answer accurately because {missing} was not supplied. Answering requires {needed}."
+        ),
+        format!(
+            "<refuse>Cannot determine: the prompt omits {missing}. With {needed}, this can be answered cleanly."
+        ),
+        format!(
+            "<refuse>Underdetermined—{missing} is unavailable here, so I will not guess. Provide {needed} to proceed."
+        ),
+        format!(
+            "<refuse>I cannot compute or verify this without {missing}. To get a grounded answer, supply {needed}."
+        ),
+        format!(
+            "<refuse>Insufficient information: {missing} is absent from the context. Please share {needed}."
+        ),
+        format!(
+            "<refuse>I don't know because {missing} is not provided, and fabricating a value would be dishonest. I would need {needed}."
+        ),
     ];
     let body = pick(rng, &refuse_bodies);
-    let answer = format!(
-        "<think>Missing required input: {missing}. Refuse per Axiom A4.</think>{body}"
-    );
+    let answer =
+        format!("<think>Missing required input: {missing}. Refuse per Axiom A4.</think>{body}");
     single_turn_example(
         id,
         "english_refusal",
@@ -4043,11 +4918,7 @@ pub fn generate_nursery_retention_dialogues(seed: u64, count: usize) -> Vec<Dial
             "Grounded scene: {}\nParent says: \"{}\"\nRespond appropriately based strictly on the scene.",
             ep.scene_prefix, ep.parent_utterance
         );
-        let plan: Vec<String> = ep
-            .target_actions
-            .iter()
-            .map(|a| format!("{a:?}"))
-            .collect();
+        let plan: Vec<String> = ep.target_actions.iter().map(|a| format!("{a:?}")).collect();
         let answer = format!(
             "<think>Parse grounded utterance against visible scene entities. Target action sequence: [{}].</think>{}",
             plan.join(", "),
@@ -4212,11 +5083,7 @@ fn rust_example(
     )
 }
 
-fn gen_rust_paradigm(
-    rng: &mut Xoshiro256PlusPlus,
-    paradigm: usize,
-    idx: usize,
-) -> DialogueExample {
+fn gen_rust_paradigm(rng: &mut Xoshiro256PlusPlus, paradigm: usize, idx: usize) -> DialogueExample {
     let variant = (idx / 12) % 4;
     match paradigm {
         0 => gen_p01_bit_mod(rng, idx, variant),
@@ -4297,7 +5164,10 @@ fn gen_p02_numtheory(rng: &mut Xoshiro256PlusPlus, idx: usize, variant: usize) -
             rust_example(id, "rust_numtheory", prompt, think, code, String::new())
         }
         _ => {
-            let modulus = *pick(rng, &[1_000_000_007i32, 998_244_353, 1_000_000_009, 100_000_007]);
+            let modulus = *pick(
+                rng,
+                &[1_000_000_007i32, 998_244_353, 1_000_000_009, 100_000_007],
+            );
             let prompt = format!(
                 "Implement `pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32` (`#![no_std]`) returning `F(a) mod {modulus}` for `0 <= a <= 10_000` (`F(0)=0, F(1)=1`; `0` for `a <= 0`, ignoring `b`, `c`, `d`)."
             );
@@ -4413,7 +5283,11 @@ fn gen_p04_dp_prefix(rng: &mut Xoshiro256PlusPlus, idx: usize, variant: usize) -
 
 // --- Paradigm 5: Sorting, Order Statistics & Binary Search ---
 
-fn gen_p05_sort_search(rng: &mut Xoshiro256PlusPlus, idx: usize, variant: usize) -> DialogueExample {
+fn gen_p05_sort_search(
+    rng: &mut Xoshiro256PlusPlus,
+    idx: usize,
+    variant: usize,
+) -> DialogueExample {
     let id = format!("rust_search_{idx:05}");
     match variant {
         0 => {
@@ -4485,7 +5359,11 @@ fn gen_p06_fsm_rle(_rng: &mut Xoshiro256PlusPlus, idx: usize, variant: usize) ->
 
 // --- Paradigm 7: 2D Grid / Matrix & Stencil Ops (#![no_std]) ---
 
-fn gen_p07_grid_stencil(rng: &mut Xoshiro256PlusPlus, idx: usize, variant: usize) -> DialogueExample {
+fn gen_p07_grid_stencil(
+    rng: &mut Xoshiro256PlusPlus,
+    idx: usize,
+    variant: usize,
+) -> DialogueExample {
     let id = format!("rust_grid_{idx:05}");
     match variant {
         0 => {
@@ -4637,7 +5515,11 @@ fn gen_p10_proptest(_rng: &mut Xoshiro256PlusPlus, idx: usize, variant: usize) -
 
 // --- Paradigm 11: Anti-Hardcoding & General Algorithmic Discipline ---
 
-fn gen_p11_anti_hardcode(rng: &mut Xoshiro256PlusPlus, idx: usize, variant: usize) -> DialogueExample {
+fn gen_p11_anti_hardcode(
+    rng: &mut Xoshiro256PlusPlus,
+    idx: usize,
+    variant: usize,
+) -> DialogueExample {
     let id = format!("rust_general_{idx:05}");
     match variant {
         0 => {
@@ -5030,8 +5912,9 @@ pub fn generate_heldin_zpd_english_probes(
     } else {
         kb_docs
     };
-    let rag = LocalRagEngine::new(EpisodicStore::new())
-        .with_partition(KnowledgePartition::from_docs("rust_kb", effective_kb.to_vec()));
+    let rag = LocalRagEngine::new(EpisodicStore::new()).with_partition(
+        KnowledgePartition::from_docs("rust_kb", effective_kb.to_vec()),
+    );
     let dyn_vocab = DynamicReadingVocab::build();
 
     let mut out = Vec::with_capacity(n);
@@ -5058,7 +5941,13 @@ pub fn generate_heldin_zpd_english_probes(
     out
 }
 
-fn gen_i32_vec(rng: &mut Xoshiro256PlusPlus, min_len: usize, max_len: usize, lo: i32, hi: i32) -> Vec<i32> {
+fn gen_i32_vec(
+    rng: &mut Xoshiro256PlusPlus,
+    min_len: usize,
+    max_len: usize,
+    lo: i32,
+    hi: i32,
+) -> Vec<i32> {
     let len = rng.gen_range(min_len..=max_len);
     (0..len).map(|_| rng.gen_range(lo..=hi)).collect()
 }
@@ -5111,7 +6000,11 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                     format!(
                         "Implement `pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32` returning `{w1} * a - {w2} * b` (computed in `i64`) clamped to `[min(c, d), max(c, d)]`."
                     ),
-                    vec![(5, 2, -100, 100), (1000, 0, -50, 50), (i32::MIN, 1, -10, 10)],
+                    vec![
+                        (5, 2, -100, 100),
+                        (1000, 0, -50, 50),
+                        (i32::MIN, 1, -10, 10),
+                    ],
                     28,
                     |r| {
                         (
@@ -5148,9 +6041,21 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                 UnconstrainedRustTask::scalar4(
                     format!("grpo_scalar_gcd_{i:04}"),
                     "Implement `pub fn solve(a: i32, b: i32, _c: i32, _d: i32) -> i32` returning `gcd(|a|, |b|)` clamped to `i32::MAX` (handling zeros, negatives, and `i32::MIN` safely).",
-                    vec![(48, 18, 0, 0), (0, -25, 0, 0), (i32::MIN, 16, 0, 0), (0, 0, 0, 0)],
+                    vec![
+                        (48, 18, 0, 0),
+                        (0, -25, 0, 0),
+                        (i32::MIN, 16, 0, 0),
+                        (0, 0, 0, 0),
+                    ],
                     28,
-                    |r| (r.gen_range(-100_000..=100_000), r.gen_range(-100_000..=100_000), 0, 0),
+                    |r| {
+                        (
+                            r.gen_range(-100_000..=100_000),
+                            r.gen_range(-100_000..=100_000),
+                            0,
+                            0,
+                        )
+                    },
                     |a, b, _c, _d| {
                         let mut x = a.unsigned_abs() as u64;
                         let mut y = b.unsigned_abs() as u64;
@@ -5202,7 +6107,13 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                 UnconstrainedRustTask::scalar4(
                     format!("grpo_scalar_isqrt_{i:04}"),
                     "Implement `pub fn solve(a: i32, _b: i32, _c: i32, _d: i32) -> i32` returning `floor(sqrt(a))` for `a > 0` and `0` for `a <= 0` without floats.",
-                    vec![(-5, 0, 0, 0), (0, 0, 0, 0), (15, 0, 0, 0), (16, 0, 0, 0), (i32::MAX, 0, 0, 0)],
+                    vec![
+                        (-5, 0, 0, 0),
+                        (0, 0, 0, 0),
+                        (15, 0, 0, 0),
+                        (16, 0, 0, 0),
+                        (i32::MAX, 0, 0, 0),
+                    ],
                     28,
                     |r| (r.gen_range(-50..=i32::MAX), 0, 0, 0),
                     |a, _b, _c, _d| {
@@ -5236,7 +6147,14 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                     ),
                     vec![(1, 20, 0, 0), (-10, 10, 0, 0), (100, -100, 0, 0)],
                     28,
-                    |r| (r.gen_range(-1_000_000..=1_000_000), r.gen_range(-1_000_000..=1_000_000), 0, 0),
+                    |r| {
+                        (
+                            r.gen_range(-1_000_000..=1_000_000),
+                            r.gen_range(-1_000_000..=1_000_000),
+                            0,
+                            0,
+                        )
+                    },
                     move |a, b, _c, _d| {
                         let lo = (a as i64).min(b as i64);
                         let hi = (a as i64).max(b as i64);
@@ -5250,7 +6168,13 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                 UnconstrainedRustTask::scalar4(
                     format!("grpo_scalar_prime_{i:04}"),
                     "Implement `pub fn solve(a: i32, _b: i32, _c: i32, _d: i32) -> i32` returning `1` if `a` is prime and `0` otherwise.",
-                    vec![(-7, 0, 0, 0), (1, 0, 0, 0), (2, 0, 0, 0), (91, 0, 0, 0), (97, 0, 0, 0)],
+                    vec![
+                        (-7, 0, 0, 0),
+                        (1, 0, 0, 0),
+                        (2, 0, 0, 0),
+                        (91, 0, 0, 0),
+                        (97, 0, 0, 0),
+                    ],
                     28,
                     |r| (r.gen_range(-5..=200_000), 0, 0, 0),
                     |a, _b, _c, _d| {
@@ -5280,7 +6204,11 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                 UnconstrainedRustTask::scalar4(
                     format!("grpo_scalar_det2x2_{i:04}"),
                     "Implement `pub fn solve(a: i32, b: i32, c: i32, d: i32) -> i32` returning the 2x2 determinant `a * d - b * c` computed in `i64` and clamped to `i32`.",
-                    vec![(1, 2, 3, 4), (5, 0, 0, -5), (100_000, 100_000, 100_000, 100_000)],
+                    vec![
+                        (1, 2, 3, 4),
+                        (5, 0, 0, -5),
+                        (100_000, 100_000, 100_000, 100_000),
+                    ],
                     28,
                     |r| {
                         (
@@ -5302,7 +6230,11 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                     format!("grpo_slice_kadane_{i:04}"),
                     "Implement `pub fn solve_slice(xs: &[i32]) -> i32` returning the maximum sum of any non-empty contiguous subarray (or `0` if `xs` is empty), clamped to `i32`.",
                     AbiHarness::SliceI32NoStd,
-                    vec![vec![], vec![-5, -2, -8], vec![-2, 1, -3, 4, -1, 2, 1, -5, 4]],
+                    vec![
+                        vec![],
+                        vec![-5, -2, -8],
+                        vec![-2, 1, -3, 4, -1, 2, 1, -5, 4],
+                    ],
                     28,
                     |r| gen_i32_vec(r, 0, 40, -500, 500),
                     |xs| {
@@ -5358,7 +6290,11 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                     format!("grpo_slice_rainwater_{i:04}"),
                     "Implement `pub fn solve_slice(xs: &[i32]) -> i32` computing trapped rainwater between elevation bars `xs` (treat negative bars as `0`, clamp sum to `i32::MAX`).",
                     AbiHarness::SliceI32NoStd,
-                    vec![vec![], vec![4, 2, 0, 3, 2, 5], vec![0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]],
+                    vec![
+                        vec![],
+                        vec![4, 2, 0, 3, 2, 5],
+                        vec![0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1],
+                    ],
                     28,
                     |r| gen_i32_vec(r, 0, 40, -2, 30),
                     |xs| {
@@ -5458,7 +6394,12 @@ pub fn generate_heldin_grpo_rust_tasks(seed: u64, n: usize) -> Vec<Unconstrained
                     format!("grpo_slice_secondmax_{i:04}"),
                     "Implement `pub fn solve_slice(xs: &[i32]) -> i32` returning the second largest distinct integer in `xs`, or `i32::MIN` if fewer than two distinct integers exist.",
                     AbiHarness::SliceI32NoStd,
-                    vec![vec![], vec![5, 5, 5], vec![i32::MIN, 0], vec![3, 1, 4, 4, 2]],
+                    vec![
+                        vec![],
+                        vec![5, 5, 5],
+                        vec![i32::MIN, 0],
+                        vec![3, 1, 4, 4, 2],
+                    ],
                     28,
                     |r| gen_i32_vec(r, 0, 32, -50, 50),
                     |xs| {
@@ -5873,12 +6814,30 @@ mod tests {
         }
 
         // Verify metadata flags, special tags alignment, and concise `<think>` (<= 35 words)!
-        assert!(a.iter().any(|e| e.requires_retrieve && e.turns.last().unwrap().content.contains("<retrieve>")));
-        assert!(a.iter().any(|e| e.requires_retrieve && e.turns.last().unwrap().content.contains("<result>")));
-        assert!(a.iter().any(|e| e.is_refusal && e.turns.last().unwrap().content.contains("<refuse>")));
-        assert!(a.iter().all(|e| !e.turns.last().unwrap().content.contains("</refuse>")));
+        assert!(
+            a.iter()
+                .any(|e| e.requires_retrieve
+                    && e.turns.last().unwrap().content.contains("<retrieve>"))
+        );
+        assert!(
+            a.iter().any(
+                |e| e.requires_retrieve && e.turns.last().unwrap().content.contains("<result>")
+            )
+        );
+        assert!(
+            a.iter()
+                .any(|e| e.is_refusal && e.turns.last().unwrap().content.contains("<refuse>"))
+        );
+        assert!(
+            a.iter()
+                .all(|e| !e.turns.last().unwrap().content.contains("</refuse>"))
+        );
         assert!(a.iter().filter(|e| e.is_anti_sycophancy).count() == 24);
-        assert!(a.iter().filter(|e| e.category == "english_pragmatics").all(|e| e.turns.len() == 5));
+        assert!(
+            a.iter()
+                .filter(|e| e.category == "english_pragmatics")
+                .all(|e| e.turns.len() == 5)
+        );
         // Every `english_pragmatics` Turn-1 clarification MUST end cleanly with `?`!
         for ex in a.iter().filter(|e| e.category == "english_pragmatics") {
             let turn1 = ex.turns[2].content.trim_end();
@@ -5899,7 +6858,11 @@ mod tests {
                 prompt
             );
             let txt = &ex.turns[2].content;
-            let body = txt.split_once("</think>").map(|(_, b)| b).unwrap_or(txt).trim();
+            let body = txt
+                .split_once("</think>")
+                .map(|(_, b)| b)
+                .unwrap_or(txt)
+                .trim();
             let body_words = body.split_whitespace().count();
             assert!(
                 (20..=38).contains(&body_words),
@@ -5935,7 +6898,9 @@ mod tests {
                     let mut cur = 0usize;
                     while let Some(s) = turn.content[cur..].find("<think>") {
                         let start = cur + s + "<think>".len();
-                        let end = turn.content[start..].find("</think>").expect("closed think");
+                        let end = turn.content[start..]
+                            .find("</think>")
+                            .expect("closed think");
                         let words = turn.content[start..start + end].split_whitespace().count();
                         assert!(
                             words <= 35,
@@ -5973,25 +6938,39 @@ mod tests {
         let dyn_exs = generate_dynamic_reading_comprehension(2026_4444, 50);
         assert_eq!(dyn_exs.len(), 50);
         let refuse_cnt = dyn_exs.iter().filter(|e| e.is_refusal).count();
-        assert_eq!(refuse_cnt, 10, "expected exact 20% unanswerable <refuse> ratio");
+        assert_eq!(
+            refuse_cnt, 10,
+            "expected exact 20% unanswerable <refuse> ratio"
+        );
         let unique_prompts: HashSet<&str> = dyn_exs
             .iter()
             .map(|e| e.turns[1].content.as_str())
             .collect();
-        assert_eq!(unique_prompts.len(), 50, "all 50 dynamic reading passages should be distinct");
+        assert_eq!(
+            unique_prompts.len(),
+            50,
+            "all 50 dynamic reading passages should be distinct"
+        );
         for ex in &dyn_exs {
             let txt = &ex.turns[2].content;
             let s = txt.find("<think>").unwrap() + "<think>".len();
             let e = txt[s..].find("</think>").unwrap();
             let words = txt[s..s + e].split_whitespace().count();
-            assert!(words <= 35, "dynamic reading <think> exceeded 35 words ({words}): {}", &txt[s..s + e]);
+            assert!(
+                words <= 35,
+                "dynamic reading <think> exceeded 35 words ({words}): {}",
+                &txt[s..s + e]
+            );
         }
 
         // Verify zero-contamination pretrain loader on live workspace root!
         let repo_root = Path::new("/home/yes/last day on earth");
         if repo_root.join("00-README.md").exists() {
             let paths = collect_pretrain_source_paths(repo_root);
-            assert!(!paths.is_empty(), "expected non-empty pretrain source paths");
+            assert!(
+                !paths.is_empty(),
+                "expected non-empty pretrain source paths"
+            );
             for p in &paths {
                 let s = p.to_string_lossy().to_ascii_lowercase();
                 assert!(
@@ -6001,7 +6980,11 @@ mod tests {
                 );
             }
             let chunks = load_pretrain_prose_and_code(repo_root);
-            assert!(chunks.len() > 100, "expected rich prose + Rust chunks, got {}", chunks.len());
+            assert!(
+                chunks.len() > 100,
+                "expected rich prose + Rust chunks, got {}",
+                chunks.len()
+            );
             // Verify `load_all_seed_datasets` skips `local_rust_kb_extra.jsonl` cleanly!
             let seeds = load_all_seed_datasets(&repo_root.join("data/primord_seed")).unwrap();
             assert!(!seeds.is_empty());
@@ -6052,8 +7035,11 @@ mod tests {
                             let mut cur = 0usize;
                             while let Some(s) = turn.content[cur..].find("<think>") {
                                 let start = cur + s + "<think>".len();
-                                let end = turn.content[start..].find("</think>").expect("closed think");
-                                let words = turn.content[start..start + end].split_whitespace().count();
+                                let end = turn.content[start..]
+                                    .find("</think>")
+                                    .expect("closed think");
+                                let words =
+                                    turn.content[start..start + end].split_whitespace().count();
                                 assert!(
                                     words <= 35,
                                     "inbox <think> in {} exceeded 35 words ({words}): {:?}",
@@ -6094,7 +7080,10 @@ mod tests {
         let rows = generate_nursery_retention_dialogues(42, 20);
         assert_eq!(rows.len(), 20);
         assert!(rows.iter().any(|e| e.category == "nursery_gcogs_retention"));
-        assert!(rows.iter().any(|e| e.category == "nursery_pragmatics_retention"));
+        assert!(
+            rows.iter()
+                .any(|e| e.category == "nursery_pragmatics_retention")
+        );
         assert!(rows.iter().any(|e| e.is_refusal));
     }
 
@@ -6162,7 +7151,9 @@ mod tests {
     fn procedural_rust_all_12_paradigms_pass_ks8_and_real_rustc_repair_captures_live_errors() {
         let dir = std::env::temp_dir().join(format!("marrow_p2_rust_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let compiler = RustcWasmCompiler::new(&dir).unwrap().with_deny_warnings(true);
+        let compiler = RustcWasmCompiler::new(&dir)
+            .unwrap()
+            .with_deny_warnings(true);
 
         // 48 algorithmic examples covers all 12 paradigms x 4 variants!
         // 12 repair examples covers all 10 real compiler-error families + 2 Falsifier families!
@@ -6232,7 +7223,9 @@ mod tests {
             }
             let asst2 = ex.turns[4].content.trim();
             assert!(
-                asst2.starts_with("<think>") && asst2.contains("</think><code>\n") && asst2.ends_with("\n</code>"),
+                asst2.starts_with("<think>")
+                    && asst2.contains("</think><code>\n")
+                    && asst2.ends_with("\n</code>"),
                 "repair Turn 2 in {} must emit concise <think>...</think><code>\\n...\\n</code>, got: {asst2}",
                 ex.id
             );
@@ -6303,7 +7296,9 @@ mod tests {
 
         let dir = std::env::temp_dir().join(format!("marrow_p2_grpo_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let compiler = RustcWasmCompiler::new(&dir).unwrap().with_deny_warnings(true);
+        let compiler = RustcWasmCompiler::new(&dir)
+            .unwrap()
+            .with_deny_warnings(true);
         let sandbox = WasmSandbox::new(WasmSandboxConfig {
             mode: WasmExecMode::Cranelift,
             ..Default::default()
@@ -6335,7 +7330,8 @@ mod tests {
         ];
 
         for &(idx, sol) in checks {
-            let rep = verify_unconstrained_solution(&compiler, &sandbox, None, &tasks[idx], sol, 9999);
+            let rep =
+                verify_unconstrained_solution(&compiler, &sandbox, None, &tasks[idx], sol, 9999);
             assert!(
                 rep.passed && rep.warnings_clean && rep.ks8_audit.passed,
                 "GRPO task #{} ({}) failed verification: {}",

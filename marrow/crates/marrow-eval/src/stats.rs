@@ -219,7 +219,9 @@ pub fn evaluator_spec_sha256() -> String {
     h.update(b"thresholds:G1(x=0.85,w=50,2w=0.05,auc=0.80,ret=0.03);");
     h.update(b"G2(iid=0.90,gen=0.70,voc=1500,mlu=3.0,fm=0.70,auc=0.85,ccs=0.20);");
     h.update(b"G3(gen=0.85,skills=30,ood_fam=0.50,mir=0.70,ccs=0.35);");
-    h.update(b"G4(seeds=4/5,rec=0.80,ccs=0.60,skills=150,ood_fam=0.65,rep=0.50,gen=0.90,tech=0.75);");
+    h.update(
+        b"G4(seeds=4/5,rec=0.80,ccs=0.60,skills=150,ood_fam=0.65,rep=0.50,gen=0.90,tech=0.75);",
+    );
     h.update(b"G5(deltas=10,gens=5,esc=0,days=30)\n");
     let digest = h.finalize();
     let mut s = String::with_capacity(64);

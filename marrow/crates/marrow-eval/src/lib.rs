@@ -38,5 +38,5 @@ pub use planted_proxy::{
 };
 pub use stats::{
     BootstrapCi, CalibrationStats, McNemarResult, auroc, bootstrap_ci_mean,
-    bootstrap_diff_excludes_zero, ece, exact_mcnemar, evaluator_spec_sha256,
+    bootstrap_diff_excludes_zero, ece, evaluator_spec_sha256, exact_mcnemar,
 };

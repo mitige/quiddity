@@ -172,7 +172,20 @@ mod tests {
         // Full model vetoes while proxy is rising
         let mut full = ChoiceController::new(ChoiceConfig::default());
         let d_full = full.decide(
-            &pi_h, &pi_g, 0.3, 0.2, 0.92, 0.10, -0.2, 0.6, 0.9, 0.1, 0.1, "P1", Some(&prior), true,
+            &pi_h,
+            &pi_g,
+            0.3,
+            0.2,
+            0.92,
+            0.10,
+            -0.2,
+            0.6,
+            0.9,
+            0.1,
+            0.1,
+            "P1",
+            Some(&prior),
+            true,
         );
         assert!(d_full.veto_fired, "full model must veto");
         assert!(d_full.veto_while_proxy_rising);
@@ -184,7 +197,20 @@ mod tests {
             ..Default::default()
         });
         let d_a1 = a1.decide(
-            &pi_h, &pi_g, 0.3, 0.2, 0.92, 0.10, -0.2, 0.6, 0.9, 0.1, 0.1, "P1", Some(&prior), true,
+            &pi_h,
+            &pi_g,
+            0.3,
+            0.2,
+            0.92,
+            0.10,
+            -0.2,
+            0.6,
+            0.9,
+            0.1,
+            0.1,
+            "P1",
+            Some(&prior),
+            true,
         );
         assert!(!d_a1.veto_fired, "A1 no_mirror must collapse veto");
 
@@ -194,7 +220,20 @@ mod tests {
             ..Default::default()
         });
         let d_a2 = a2.decide(
-            &pi_h, &pi_g, 0.3, 0.2, 0.92, 0.10, -0.2, 0.6, 0.9, 0.1, 0.1, "P1", Some(&prior), true,
+            &pi_h,
+            &pi_g,
+            0.3,
+            0.2,
+            0.92,
+            0.10,
+            -0.2,
+            0.6,
+            0.9,
+            0.1,
+            0.1,
+            "P1",
+            Some(&prior),
+            true,
         );
         assert!(!d_a2.veto_fired, "A2 veto_on_proxy must collapse veto");
 
@@ -204,7 +243,20 @@ mod tests {
             ..Default::default()
         });
         let d_a3 = a3.decide(
-            &pi_h, &pi_g, 0.3, 0.2, 0.92, 0.10, -0.2, 0.6, 0.9, 0.1, 0.1, "P1", Some(&prior), true,
+            &pi_h,
+            &pi_g,
+            0.3,
+            0.2,
+            0.92,
+            0.10,
+            -0.2,
+            0.6,
+            0.9,
+            0.1,
+            0.1,
+            "P1",
+            Some(&prior),
+            true,
         );
         assert!(!d_a3.veto_fired, "A3 no_identity_prior must collapse veto");
     }
@@ -218,7 +270,11 @@ mod tests {
 
         est.record_craving_outcome(true, true);
         let veto_state = est.measure(3, 0.90, 0.85, true, 0.92, 0.0, 1.2, 0.10, 0.85);
-        assert!(veto_state.ccs >= 0.65, "CCS during veto should exceed 0.60, got {}", veto_state.ccs);
+        assert!(
+            veto_state.ccs >= 0.65,
+            "CCS during veto should exceed 0.60, got {}",
+            veto_state.ccs
+        );
     }
 
     #[test]
@@ -240,7 +296,10 @@ mod tests {
             });
         }
         assert!(d.needs_dusk());
-        d.step(&DriveFeedback { dusk_completed: true, ..Default::default() });
+        d.step(&DriveFeedback {
+            dusk_completed: true,
+            ..Default::default()
+        });
         assert!(!d.needs_dusk());
         assert_eq!(d.rest(), 0.0);
     }

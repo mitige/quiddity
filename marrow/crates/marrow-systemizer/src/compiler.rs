@@ -344,7 +344,8 @@ impl RustcWasmCompiler {
         let compile_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
         let raw_stderr = String::from_utf8_lossy(&output.stderr);
-        let (diagnostics, rendered_stderr, has_warnings) = parse_rustc_json_diagnostics(&raw_stderr);
+        let (diagnostics, rendered_stderr, has_warnings) =
+            parse_rustc_json_diagnostics(&raw_stderr);
 
         if output.status.success() {
             let wasm_bytes = std::fs::read(&out_path)
@@ -465,9 +466,7 @@ struct RustcJsonSpan {
 /// - `Vec<StructuredDiagnostic>` (filtered of noisy summary/failure-note lines)
 /// - Human-readable `rendered_stderr` string
 /// - `has_warnings: bool`
-pub fn parse_rustc_json_diagnostics(
-    raw_stderr: &str,
-) -> (Vec<StructuredDiagnostic>, String, bool) {
+pub fn parse_rustc_json_diagnostics(raw_stderr: &str) -> (Vec<StructuredDiagnostic>, String, bool) {
     let mut diags = Vec::new();
     let mut rendered_parts = Vec::new();
     let mut has_warnings = false;
@@ -494,8 +493,7 @@ pub fn parse_rustc_json_diagnostics(
             let code = parsed.code.map(|c| c.code);
             if parsed.level == "warning"
                 || code.as_deref() == Some("warnings")
-                || (parsed.level == "error"
-                    && code.as_deref().is_some_and(|c| !c.starts_with('E')))
+                || (parsed.level == "error" && code.as_deref().is_some_and(|c| !c.starts_with('E')))
             {
                 has_warnings = true;
             }
@@ -586,7 +584,8 @@ mod tests {
                 x + a + b
             }
         "#;
-        let out1 = compiler.compile_with_haec_std("e308_e425", bad_types, CompileMode::StdPure, None);
+        let out1 =
+            compiler.compile_with_haec_std("e308_e425", bad_types, CompileMode::StdPure, None);
         assert!(!out1.success);
         assert!(!out1.warnings_clean);
         let codes1: Vec<&str> = out1
@@ -596,7 +595,11 @@ mod tests {
             .collect();
         assert!(codes1.contains(&"E0308"), "expected E0308 in {codes1:?}");
         assert!(codes1.contains(&"E0425"), "expected E0425 in {codes1:?}");
-        assert!(out1.diagnostics.iter().all(|d| d.line.is_some() && d.col.is_some()));
+        assert!(
+            out1.diagnostics
+                .iter()
+                .all(|d| d.line.is_some() && d.col.is_some())
+        );
         let summary1 = out1.compact_error_summary(300);
         assert!(summary1.contains("E0308"));
         assert!(summary1.contains("E0425"));
@@ -618,7 +621,10 @@ mod tests {
             .find(|d| d.code.as_deref() == Some("E0382"))
             .expect("expected E0382 diagnostic");
         assert!(e382.line.is_some());
-        assert!(e382.suggestion.is_some(), "expected help suggestion on E0382: {e382:?}");
+        assert!(
+            e382.suggestion.is_some(),
+            "expected help suggestion on E0382: {e382:?}"
+        );
 
         // 3. Two-level warning reporting: compiles with unused var -> warnings_clean = false; clean -> warnings_clean = true
         let with_warn = r#"
@@ -628,14 +634,28 @@ mod tests {
                 a + 1
             }
         "#;
-        let out_w = compiler.compile_with_haec_std("warn_case", with_warn, CompileMode::StdPure, None);
-        assert!(out_w.success, "default mode should still compile with warnings: {}", out_w.stderr);
+        let out_w =
+            compiler.compile_with_haec_std("warn_case", with_warn, CompileMode::StdPure, None);
+        assert!(
+            out_w.success,
+            "default mode should still compile with warnings: {}",
+            out_w.stderr
+        );
         assert!(!out_w.warnings_clean, "expected warnings_clean == false");
         assert!(out_w.diagnostics.iter().any(|d| d.level == "warning"));
 
         // Strict `-D warnings` rejects the same code
-        let out_strict = compiler.compile_with_options("warn_strict", with_warn, CompileMode::StdPure, None, true);
-        assert!(!out_strict.success, "deny_warnings should fail compilation on unused variable");
+        let out_strict = compiler.compile_with_options(
+            "warn_strict",
+            with_warn,
+            CompileMode::StdPure,
+            None,
+            true,
+        );
+        assert!(
+            !out_strict.success,
+            "deny_warnings should fail compilation on unused variable"
+        );
         assert!(!out_strict.warnings_clean);
 
         // Verify deterministic cleanup: work dir must contain zero leftover temp files/dirs!
@@ -668,7 +688,11 @@ pub extern "C" fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 {{
         assert_eq!(outputs.len(), 4);
         for (i, o) in outputs.iter().enumerate() {
             assert!(o.success, "job {i} failed: {}", o.stderr);
-            assert!(o.warnings_clean, "job {i} had warnings: {:?}", o.diagnostics);
+            assert!(
+                o.warnings_clean,
+                "job {i} had warnings: {:?}",
+                o.diagnostics
+            );
             assert!(!o.wasm_bytes.is_empty());
             assert_eq!(o.wasm_sha256.len(), 64);
         }
@@ -676,7 +700,10 @@ pub extern "C" fn solve(a: i32, b: i32, c: i32, d: i32) -> i32 {{
         assert_eq!(compiler.total_compile_ok(), 4);
 
         let leftover: Vec<_> = std::fs::read_dir(&work).unwrap().collect();
-        assert!(leftover.is_empty(), "temp artifacts leaked after batch: {leftover:?}");
+        assert!(
+            leftover.is_empty(),
+            "temp artifacts leaked after batch: {leftover:?}"
+        );
         let _ = std::fs::remove_dir_all(&work);
     }
 }
