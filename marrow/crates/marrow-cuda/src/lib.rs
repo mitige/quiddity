@@ -18,7 +18,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use nvml::NvmlMonitor;
@@ -62,6 +63,24 @@ pub fn nvrtc_arch(sm_major: u32, sm_minor: u32, override_arch: Option<&str>) -> 
         );
     }
     Ok(arch)
+}
+
+/// Writes `bytes` to a unique sibling temp file, then renames it over `path`, so concurrent
+/// readers (parallel test processes sharing the PTX cache) see either no file or a complete one.
+fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(format!(
+        ".{}.{}.tmp",
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let tmp = PathBuf::from(tmp);
+    let result = fs::write(&tmp, bytes).and_then(|()| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
 }
 
 /// Environment variable cuBLAS reads (once, when a handle is created) to pick its workspace.
@@ -280,27 +299,33 @@ impl CudaEnv {
         }
 
         let cache_file = self.cache_dir.join(format!("{name}_{hash_hex}.ptx"));
-        let ptx = if cache_file.exists() {
-            Ptx::from_file(&cache_file)
-        } else {
-            let opts = CompileOptions {
-                // `arch` wants a `&'static str`; pass the runtime target as a raw flag.
-                options: vec![format!("--gpu-architecture={}", self.arch)],
-                use_fast_math: Some(false),
-                name: Some(format!("{name}.cu")),
-                ..Default::default()
-            };
-            let compiled = compile_ptx_with_opts(cuda_src, opts)
-                .map_err(|e| anyhow!("NVRTC compile failed for {name}: {e}"))?;
-            let src_text = compiled.to_src();
-            let _ = fs::write(&cache_file, &src_text);
-            compiled
+        let cached = cache_file
+            .is_file()
+            .then(|| self.ctx.load_module(Ptx::from_file(&cache_file)));
+        let module = match cached {
+            Some(Ok(module)) => module,
+            // Missing, or unloadable (e.g. truncated by a writer predating atomic writes):
+            // compile afresh and replace the entry.
+            stale => {
+                if stale.is_some() {
+                    let _ = fs::remove_file(&cache_file);
+                }
+                let opts = CompileOptions {
+                    // `arch` wants a `&'static str`; pass the runtime target as a raw flag.
+                    options: vec![format!("--gpu-architecture={}", self.arch)],
+                    use_fast_math: Some(false),
+                    name: Some(format!("{name}.cu")),
+                    ..Default::default()
+                };
+                let compiled = compile_ptx_with_opts(cuda_src, opts)
+                    .map_err(|e| anyhow!("NVRTC compile failed for {name}: {e}"))?;
+                // The cache is best-effort: a failed write only costs a recompile next time.
+                let _ = write_atomically(&cache_file, compiled.to_src().as_bytes());
+                self.ctx
+                    .load_module(compiled)
+                    .with_context(|| format!("Failed to load PTX module for {name}"))?
+            }
         };
-
-        let module = self
-            .ctx
-            .load_module(ptx)
-            .with_context(|| format!("Failed to load PTX module for {name}"))?;
 
         let mut guard = self.modules.lock().unwrap();
         guard.insert(hash_hex, module.clone());
@@ -937,6 +962,35 @@ impl CudaEnv {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn write_atomically_replaces_without_leaving_temp_files() {
+        let dir = std::env::temp_dir().join(format!("marrow_cuda_atomic_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("k_0123.ptx");
+
+        let writers: Vec<_> = (0..8u8)
+            .map(|i| {
+                let file = file.clone();
+                std::thread::spawn(move || write_atomically(&file, &[i; 4096]).unwrap())
+            })
+            .collect();
+        for w in writers {
+            w.join().unwrap();
+        }
+        let bytes = fs::read(&file).unwrap();
+        assert_eq!(bytes.len(), 4096);
+        assert!(bytes.iter().all(|&b| b == bytes[0]), "torn write");
+        let names: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, vec!["k_0123.ptx"]);
+
+        assert!(write_atomically(&dir.join("missing/k.ptx"), b"x").is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn nvrtc_arch_follows_the_device_and_rejects_pre_ampere() {
