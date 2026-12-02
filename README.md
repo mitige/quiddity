@@ -7,6 +7,15 @@
 
 ---
 
+## Team & Roles
+
+| Contributor | Ownership |
+|---|---|
+| **Evan** | AI Engineering & Research (cognitive architecture, looped transformer core, training curricula, RSI v2, evaluation & scientific grounding) |
+| **Yanis** | Software Development & Refactoring (architecture cleanup, portability, modularity, harness & systems engineering — see [`REFACTORING.md`](REFACTORING.md)) |
+
+---
+
 ## Start Here (For Developers)
 
 If you are onboarding to this codebase, read these documents in order:
