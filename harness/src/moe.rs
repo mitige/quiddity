@@ -954,7 +954,7 @@ impl LlmExpertPool {
         let mut tokens_out = 0usize;
         let mut first_token_at: Option<Instant> = None;
         let mut last_emit = Instant::now();
-        let mut sse_buf = String::new();
+        let mut sse_buf = SseLineBuffer::default();
         let mut done = false;
         let mut cancelled = false;
         let mut stopped_at_retrieve = false;
@@ -1074,10 +1074,10 @@ impl LlmExpertPool {
                 }
                 // Consume trailing \r\n after chunk payload.
                 let _ = read_line_cancellable(&mut reader, cancel, Duration::from_secs(2));
-                sse_buf.push_str(&String::from_utf8_lossy(&chunk_bytes));
-                while let Some(nl) = sse_buf.find('\n') {
-                    let line = sse_buf[..nl].to_string();
-                    sse_buf.drain(..=nl);
+                // Buffer raw bytes: a chunk boundary may split a multi-byte UTF-8 character, so
+                // only complete `\n`-terminated lines are decoded (P0-3).
+                sse_buf.push(&chunk_bytes);
+                while let Some(line) = sse_buf.next_line() {
                     if process_sse_line(&line) {
                         done = true;
                         break;
@@ -1248,22 +1248,50 @@ fn parse_http_status(status_line: &str) -> Result<u16> {
         .with_context(|| format!("invalid HTTP status code '{code_str}'"))
 }
 
+/// Accumulates raw SSE bytes and yields complete lines.
+///
+/// `\n` (0x0A) never occurs inside a multi-byte UTF-8 sequence, so decoding whole lines can never
+/// split a character, whereas decoding each HTTP chunk eagerly turns split characters into U+FFFD.
+#[derive(Debug, Default)]
+struct SseLineBuffer {
+    buf: Vec<u8>,
+}
+
+impl SseLineBuffer {
+    fn push(&mut self, bytes: &[u8]) {
+        self.buf.extend_from_slice(bytes);
+    }
+
+    /// Pops the next complete line (without its `\n`), decoded as UTF-8.
+    fn next_line(&mut self) -> Option<String> {
+        let nl = self.buf.iter().position(|&b| b == b'\n')?;
+        let line: Vec<u8> = self.buf.drain(..=nl).collect();
+        Some(String::from_utf8_lossy(&line[..nl]).into_owned())
+    }
+}
+
+/// Reads one `\n`-terminated line, tolerating socket read timeouts until `max_wait` elapses.
+///
+/// Bytes are accumulated with `read_until`, which keeps what it already consumed when a read
+/// times out mid-line. (`BufRead::read_line` into a `String` truncates its partial output on
+/// error even though the bytes were consumed, silently losing data.)
 fn read_line_cancellable<R: BufRead>(
     reader: &mut R,
     cancel: &AtomicBool,
     max_wait: Duration,
 ) -> Result<String> {
     let deadline = Instant::now() + max_wait;
-    let mut buf = String::new();
+    let mut buf = Vec::new();
+    let decode = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
     loop {
         if cancel.load(Ordering::SeqCst) {
-            return Ok(buf);
+            return Ok(decode(&buf));
         }
-        match reader.read_line(&mut buf) {
-            Ok(0) => return Ok(buf),
+        match reader.read_until(b'\n', &mut buf) {
+            Ok(0) => return Ok(decode(&buf)),
             Ok(_) => {
-                if buf.ends_with('\n') {
-                    return Ok(buf);
+                if buf.ends_with(b"\n") {
+                    return Ok(decode(&buf));
                 }
             }
             Err(e)
@@ -1342,6 +1370,71 @@ fn read_chunked_body_to_string<R: BufRead>(reader: &mut R) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sse_buffer_keeps_utf8_split_across_chunks() {
+        let line = "data: {\"content\":\"a—b…\"}\n".as_bytes();
+        // Split inside the 3-byte em dash (U+2014).
+        let split = line.iter().position(|&b| b == 0xE2).unwrap() + 1;
+        let mut buf = SseLineBuffer::default();
+        buf.push(&line[..split]);
+        assert_eq!(buf.next_line(), None);
+        buf.push(&line[split..]);
+        assert_eq!(
+            buf.next_line().as_deref(),
+            Some("data: {\"content\":\"a—b…\"}")
+        );
+        assert_eq!(buf.next_line(), None);
+    }
+
+    #[test]
+    fn sse_buffer_yields_every_line_of_a_chunk() {
+        let mut buf = SseLineBuffer::default();
+        buf.push(b"data: 1\n\ndata: 2\ndata: 3");
+        assert_eq!(buf.next_line().as_deref(), Some("data: 1"));
+        assert_eq!(buf.next_line().as_deref(), Some(""));
+        assert_eq!(buf.next_line().as_deref(), Some("data: 2"));
+        assert_eq!(buf.next_line(), None);
+        buf.push(b"\n");
+        assert_eq!(buf.next_line().as_deref(), Some("data: 3"));
+    }
+
+    /// Yields its parts in order, raising `WouldBlock` between them like a socket read timeout.
+    struct StutteringReader {
+        parts: Vec<&'static [u8]>,
+        idx: usize,
+        stall: bool,
+    }
+
+    impl Read for StutteringReader {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            if self.stall {
+                self.stall = false;
+                return Err(std::io::ErrorKind::WouldBlock.into());
+            }
+            let Some(part) = self.parts.get(self.idx) else {
+                return Ok(0);
+            };
+            self.idx += 1;
+            self.stall = true;
+            out[..part.len()].copy_from_slice(part);
+            Ok(part.len())
+        }
+    }
+
+    #[test]
+    fn read_line_survives_timeouts_mid_line_and_mid_character() {
+        let euro = "€".as_bytes();
+        let reader = StutteringReader {
+            parts: vec![b"data: ab", &euro[..1], &euro[1..], b"c\n"],
+            idx: 0,
+            stall: false,
+        };
+        let mut reader = BufReader::with_capacity(64, reader);
+        let cancel = AtomicBool::new(false);
+        let line = read_line_cancellable(&mut reader, &cancel, Duration::from_secs(5)).unwrap();
+        assert_eq!(line, "data: ab€c\n");
+    }
 
     fn full_catalog() -> ExpertCatalog {
         ExpertCatalog {
