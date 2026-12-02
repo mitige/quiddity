@@ -25,6 +25,65 @@ use nvml::NvmlMonitor;
 
 pub const DEFAULT_ARCH: &str = "compute_86";
 
+/// Environment variable cuBLAS reads (once, when a handle is created) to pick its workspace.
+pub const CUBLAS_WORKSPACE_CONFIG_ENV: &str = "CUBLAS_WORKSPACE_CONFIG";
+/// Workspace configuration that makes cuBLAS GEMMs bit-reproducible run to run.
+pub const CUBLAS_WORKSPACE_DETERMINISTIC: &str = ":4096:8";
+
+/// Values cuBLAS documents as deterministic (`:4096:8` and `:16:8`, optionally repeated).
+fn is_deterministic_cublas_workspace(cfg: &str) -> bool {
+    !cfg.is_empty()
+        && cfg
+            .split(',')
+            .all(|part| matches!(part.trim(), ":4096:8" | ":16:8"))
+}
+
+/// Returns the number of live threads in this process (Linux `/proc/self/task`).
+fn live_thread_count() -> Result<usize> {
+    Ok(fs::read_dir("/proc/self/task")
+        .context("listing /proc/self/task to count live threads")?
+        .count())
+}
+
+/// Exports `CUBLAS_WORKSPACE_CONFIG=:4096:8` when the caller's shell did not set it.
+///
+/// Call this first thing in `main()`. Mutating the environment while another thread may read it
+/// is undefined behaviour (Rust 2024 marks `set_var` unsafe for this reason), so this function
+/// proves soundness at runtime: it only writes when `/proc/self/task` shows a single live thread,
+/// and otherwise returns an error instead of racing. An already-exported value is left untouched.
+pub fn ensure_deterministic_cublas_env() -> Result<()> {
+    if std::env::var_os(CUBLAS_WORKSPACE_CONFIG_ENV).is_some() {
+        return Ok(());
+    }
+    let threads = live_thread_count()?;
+    if threads != 1 {
+        return Err(anyhow!(
+            "refusing to set {CUBLAS_WORKSPACE_CONFIG_ENV} with {threads} live threads; \
+             call ensure_deterministic_cublas_env() before spawning threads or export it in the shell"
+        ));
+    }
+    // SAFETY: `/proc/self/task` lists exactly one thread (the caller), and only the caller can
+    // spawn new ones, so no other thread can read or write the environment concurrently.
+    unsafe {
+        std::env::set_var(CUBLAS_WORKSPACE_CONFIG_ENV, CUBLAS_WORKSPACE_DETERMINISTIC);
+    }
+    Ok(())
+}
+
+/// Logs (once per process) when cuBLAS will run with a non-deterministic workspace.
+fn warn_if_cublas_nondeterministic() {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    let cfg = std::env::var(CUBLAS_WORKSPACE_CONFIG_ENV).unwrap_or_default();
+    if !is_deterministic_cublas_workspace(&cfg) {
+        WARNED.call_once(|| {
+            eprintln!(
+                "warning: {CUBLAS_WORKSPACE_CONFIG_ENV}={cfg:?} is not deterministic; cuBLAS GEMMs \
+                 may differ run to run (export {CUBLAS_WORKSPACE_CONFIG_ENV}={CUBLAS_WORKSPACE_DETERMINISTIC})"
+            );
+        });
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeviceInfo {
     pub ordinal: usize,
@@ -55,14 +114,10 @@ pub struct CudaEnv {
 
 impl CudaEnv {
     pub fn new(ordinal: usize) -> Result<Self> {
-        let workspace_cfg = std::env::var("CUBLAS_WORKSPACE_CONFIG").unwrap_or_default();
-        if workspace_cfg.is_empty() {
-            // Set deterministic cuBLAS workspace if caller did not export it in shell.
-            // SAFETY: called at startup before creating cuBLAS handles.
-            unsafe {
-                std::env::set_var("CUBLAS_WORKSPACE_CONFIG", ":4096:8");
-            }
-        }
+        // Never mutate the process environment here: `CudaEnv::new` routinely runs on worker
+        // threads (e.g. the harness GPU engine), where `set_var` is UB. Binaries call
+        // [`ensure_deterministic_cublas_env`] at the top of `main()` instead.
+        warn_if_cublas_nondeterministic();
 
         let ctx = CudaContext::new(ordinal)
             .with_context(|| format!("Failed to initialize CUDA context on ordinal {ordinal}"))?;
@@ -829,6 +884,32 @@ impl CudaEnv {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognises_documented_deterministic_cublas_workspaces() {
+        for ok in [":4096:8", ":16:8", ":4096:8,:16:8"] {
+            assert!(is_deterministic_cublas_workspace(ok), "{ok}");
+        }
+        for bad in ["", ":4096:2", "4096:8", ":16:8,"] {
+            assert!(!is_deterministic_cublas_workspace(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn ensure_env_never_races_other_threads() {
+        // The libtest harness is multi-threaded, so the write path must refuse; when the value is
+        // already exported (as `.cargo/config.toml` does) the call is a no-op success.
+        assert!(live_thread_count().unwrap() >= 1);
+        let res = ensure_deterministic_cublas_env();
+        if std::env::var_os(CUBLAS_WORKSPACE_CONFIG_ENV).is_some() {
+            assert!(res.is_ok());
+        } else {
+            assert!(
+                res.is_err(),
+                "must not call set_var with other threads alive"
+            );
+        }
+    }
 
     fn cpu_gemm(
         trans_a: bool,

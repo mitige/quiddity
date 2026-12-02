@@ -219,6 +219,10 @@ fn poll(state: &mut AppState, clock: f64, tx: &mut Tx) -> bool {
 }
 
 fn main() {
+    // Must run before Rune or the GPU engine spawn any thread (P0-2).
+    if let Err(e) = marrow_cuda::ensure_deterministic_cublas_env() {
+        eprintln!("warning: {e:#}");
+    }
     rune::set_app_id("human");
 
     let mut spec = AppSpec::new("human", (1180.0, 780.0), AppState::new, view);

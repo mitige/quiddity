@@ -941,6 +941,8 @@ fn run_sanity(steps: usize, batch: usize, seq_len: usize) -> Result<()> {
 }
 
 fn main() -> Result<()> {
+    // Must run before any thread exists (P0-2): set_var is UB once other threads read env.
+    marrow_cuda::ensure_deterministic_cublas_env()?;
     let cli = Cli::parse();
     match cli.cmd {
         Command::Smoke { size, iters } => run_smoke(size, iters),
