@@ -99,6 +99,37 @@ fn verify_ed25519_strict(vk: &VerifyingKey, payload: &[u8], sig_hex: Option<&str
         .map_err(|e| anyhow!("KS-7 INTEGRITY VIOLATION: invalid ed25519 signature (strict): {e}"))
 }
 
+/// Public (non-secret) Ed25519 verifying key of the founder that signs every released checkpoint.
+///
+/// Runtimes and verifiers only ever need this public key; the private signing key stays in
+/// `results/founder_private/` and is read exclusively by offline signing commands in `marrow-cli`.
+pub const FOUNDER_VERIFYING_KEY_HEX: &str =
+    "8ce30edaeffa964ceef9b90fd3b72d9f7f6ad06a86d279a1cf8be947f540deb0";
+
+/// Environment variable overriding [`FOUNDER_VERIFYING_KEY_HEX`] (64 hex chars), e.g. for forks
+/// that re-sign checkpoints with their own key.
+pub const FOUNDER_PUBKEY_ENV: &str = "QUIDDITY_FOUNDER_PUBKEY";
+
+/// Parses a 32-byte Ed25519 verifying key from its 64-char hex encoding.
+pub fn parse_verifying_key_hex(hex_str: &str) -> Result<VerifyingKey> {
+    let bytes = hex::decode(hex_str.trim()).context("decoding ed25519 verifying key hex")?;
+    let arr: [u8; 32] = bytes
+        .try_into()
+        .map_err(|b: Vec<u8>| anyhow!("ed25519 verifying key must be 32 bytes, got {}", b.len()))?;
+    VerifyingKey::from_bytes(&arr).context("invalid ed25519 verifying key point")
+}
+
+/// Resolves the founder verifying key: `QUIDDITY_FOUNDER_PUBKEY` if set, else the embedded
+/// [`FOUNDER_VERIFYING_KEY_HEX`]. A malformed override is an error, never a silent fallback.
+pub fn founder_verifying_key() -> Result<VerifyingKey> {
+    match std::env::var(FOUNDER_PUBKEY_ENV) {
+        Ok(over) => parse_verifying_key_hex(&over)
+            .with_context(|| format!("parsing {FOUNDER_PUBKEY_ENV} override")),
+        Err(std::env::VarError::NotPresent) => parse_verifying_key_hex(FOUNDER_VERIFYING_KEY_HEX),
+        Err(e) => Err(anyhow!("reading {FOUNDER_PUBKEY_ENV}: {e}")),
+    }
+}
+
 enum OwnedTensorBlob {
     F32(Vec<usize>, Vec<f32>),
     Bf16(Vec<usize>, Vec<bf16>),
@@ -394,14 +425,22 @@ pub fn save_bf16_checkpoint(
     Ok(manifest)
 }
 
-/// Load a v2 BF16 checkpoint, verifying SHA-256 of both `model.bf16.safetensors` and bundled `tokenizer.json`,
-/// and verifying ed25519 signature via `verify_strict` when `verify_pk_opt` is provided.
-pub fn load_bf16_checkpoint(
+/// Files of a v2 BF16 checkpoint whose integrity (and optionally signature) has been verified.
+#[derive(Debug)]
+pub struct VerifiedBf16Checkpoint {
+    pub manifest: CheckpointManifest,
+    pub safetensors_bytes: Vec<u8>,
+    /// Bundled `tokenizer.json`, when the manifest pins one.
+    pub tokenizer_json: Option<String>,
+}
+
+/// CPU-only verification of a v2 BF16 checkpoint directory: SHA-256 of `model.bf16.safetensors`
+/// and of the bundled `tokenizer.json`, plus the ed25519 signature via `verify_strict` when
+/// `verify_pk_opt` is provided (unsigned checkpoints are then refused).
+pub fn verify_bf16_checkpoint(
     dir: impl AsRef<Path>,
-    env: &CudaEnv,
-    kb: &KernelBank,
     verify_pk_opt: Option<&VerifyingKey>,
-) -> Result<(LoopedTransformer, CheckpointManifest, Option<String>)> {
+) -> Result<VerifiedBf16Checkpoint> {
     let dir = dir.as_ref();
     let manifest: CheckpointManifest =
         serde_json::from_str(&fs::read_to_string(dir.join("manifest.json"))?)
@@ -449,6 +488,26 @@ pub fn load_bf16_checkpoint(
         );
         verify_ed25519_strict(vk, payload.as_bytes(), manifest.signature_hex.as_deref())?;
     }
+
+    Ok(VerifiedBf16Checkpoint {
+        manifest,
+        safetensors_bytes: st_bytes,
+        tokenizer_json: tokenizer_opt,
+    })
+}
+
+/// Load a v2 BF16 checkpoint onto the GPU after [`verify_bf16_checkpoint`] succeeds.
+pub fn load_bf16_checkpoint(
+    dir: impl AsRef<Path>,
+    env: &CudaEnv,
+    kb: &KernelBank,
+    verify_pk_opt: Option<&VerifyingKey>,
+) -> Result<(LoopedTransformer, CheckpointManifest, Option<String>)> {
+    let VerifiedBf16Checkpoint {
+        manifest,
+        safetensors_bytes: st_bytes,
+        tokenizer_json: tokenizer_opt,
+    } = verify_bf16_checkpoint(dir, verify_pk_opt)?;
 
     let mut model = LoopedTransformer::new(env, manifest.config.clone(), 0)?;
     let st = SafeTensors::deserialize(&st_bytes)?;
@@ -579,4 +638,78 @@ pub fn load_adapter_checkpoint(
     model.step = manifest.step;
     env.sync()?;
     Ok(manifest)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn m6_final_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../results/checkpoints/haec_v2_m6_final")
+    }
+
+    #[test]
+    fn embedded_founder_key_parses_and_matches_signed_manifests() {
+        let vk = parse_verifying_key_hex(FOUNDER_VERIFYING_KEY_HEX).expect("embedded key");
+        let manifest: CheckpointManifest = serde_json::from_str(
+            &fs::read_to_string(m6_final_dir().join("manifest.json")).expect("m6 manifest"),
+        )
+        .expect("parse m6 manifest");
+        assert_eq!(
+            manifest.public_key_hex.as_deref(),
+            Some(hex::encode(vk.as_bytes()).as_str())
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_verifying_keys() {
+        assert!(parse_verifying_key_hex("zz").is_err());
+        assert!(parse_verifying_key_hex(&"ab".repeat(31)).is_err());
+    }
+
+    #[test]
+    fn m6_final_signature_verifies_with_founder_public_key_only() {
+        let vk = parse_verifying_key_hex(FOUNDER_VERIFYING_KEY_HEX).unwrap();
+        let verified =
+            verify_bf16_checkpoint(m6_final_dir(), Some(&vk)).expect("m6_final verifies");
+        assert_eq!(verified.manifest.format, "bf16_full");
+        assert!(verified.tokenizer_json.is_some());
+    }
+
+    #[test]
+    fn wrong_key_or_tampered_signature_is_refused() {
+        let src = m6_final_dir();
+        let tmp = std::env::temp_dir().join(format!("marrow_nn_sigtest_{}", std::process::id()));
+        fs::create_dir_all(&tmp).unwrap();
+        for f in ["model.bf16.safetensors", "tokenizer.json"] {
+            std::os::unix::fs::symlink(src.join(f), tmp.join(f)).unwrap();
+        }
+        let mut manifest: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(src.join("manifest.json")).unwrap()).unwrap();
+
+        // A different (valid) key must not verify the founder's signature.
+        let other = SigningKey::from_bytes(&[7u8; 32]).verifying_key();
+        fs::write(tmp.join("manifest.json"), manifest.to_string()).unwrap();
+        let wrong_key = verify_bf16_checkpoint(&tmp, Some(&other));
+
+        // A one-nibble flip in the signature must be refused under the founder key.
+        let sig = manifest["signature_hex"].as_str().unwrap().to_string();
+        let flipped = if sig.starts_with('0') { "1" } else { "0" };
+        manifest["signature_hex"] = serde_json::Value::String(format!("{flipped}{}", &sig[1..]));
+        fs::write(tmp.join("manifest.json"), manifest.to_string()).unwrap();
+        let founder = parse_verifying_key_hex(FOUNDER_VERIFYING_KEY_HEX).unwrap();
+        let tampered = verify_bf16_checkpoint(&tmp, Some(&founder));
+
+        // Unsigned checkpoints are refused whenever a key is supplied.
+        manifest["signature_hex"] = serde_json::Value::Null;
+        fs::write(tmp.join("manifest.json"), manifest.to_string()).unwrap();
+        let unsigned = verify_bf16_checkpoint(&tmp, Some(&founder));
+
+        fs::remove_dir_all(&tmp).unwrap();
+        assert!(wrong_key.is_err(), "foreign key must not verify");
+        assert!(tampered.is_err(), "tampered signature must be refused");
+        assert!(unsigned.is_err(), "unsigned checkpoint must be refused");
+    }
 }

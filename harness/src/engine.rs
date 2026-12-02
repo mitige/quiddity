@@ -14,7 +14,6 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, anyhow};
 use cradle::{WasmSandbox, WasmSandboxConfig};
-use ed25519_dalek::{SigningKey, VerifyingKey};
 use half::bf16;
 use marrow_cuda::CudaEnv;
 use marrow_cuda::nvml::NvmlMonitor;
@@ -22,7 +21,10 @@ use marrow_kernels::KernelBank;
 use marrow_loop::KlExitPolicy;
 use marrow_memory::{EpisodeRecord, EpisodicStore, KnowledgePartition, LocalRagEngine, RagQuery};
 use marrow_mirror::{MirrorActionCategory, NeuralMirrorInput, NeuralSelfMirror};
-use marrow_nn::{CheckpointManifest, LoopedKvCache, LoopedTransformer, load_bf16_checkpoint};
+use marrow_nn::{
+    CheckpointManifest, LoopedKvCache, LoopedTransformer, founder_verifying_key,
+    load_bf16_checkpoint,
+};
 use marrow_systemizer::{CompileMode, HaecStdCrate, RustcWasmCompiler, check_rust_source_ks8};
 use marrow_token::{
     BOS_ID, ByteBpeTokenizer, CODE_END_ID, CODE_START_ID, EOS_ID, EOT_ID, PAD_ID, REFUSE_ID,
@@ -118,18 +120,6 @@ pub fn discover_checkpoints(root: &Path) -> Vec<CheckpointInfo> {
     found
 }
 
-fn load_founder_verifying_key(root: &Path) -> Option<VerifyingKey> {
-    let key_path = root
-        .join("results")
-        .join("founder_private")
-        .join("founder_ed25519.hex");
-    let raw = fs::read_to_string(key_path).ok()?;
-    let bytes = hex::decode(raw.trim()).ok()?;
-    let arr: [u8; 32] = bytes.try_into().ok()?;
-    let sk = SigningKey::from_bytes(&arr);
-    Some(sk.verifying_key())
-}
-
 /// Spawns the dedicated GPU inference + verification worker thread.
 pub fn spawn_engine(waker: Waker) -> EngineBridge {
     let (cmd_tx, cmd_rx) = mpsc::channel::<EngineCmd>();
@@ -164,7 +154,6 @@ struct EngineWorker {
     ev_tx: Sender<EngineEvent>,
     waker: Waker,
     cancel: Arc<AtomicBool>,
-    verify_pk: Option<VerifyingKey>,
     cuda: Option<CudaEnv>,
     kb: Option<KernelBank>,
     nvml: Option<NvmlMonitor>,
@@ -185,14 +174,12 @@ impl EngineWorker {
         waker: Waker,
         cancel: Arc<AtomicBool>,
     ) -> Self {
-        let verify_pk = load_founder_verifying_key(&root);
         let sandbox = WasmSandbox::new(WasmSandboxConfig::pulley_interpreter()).ok();
         Self {
             root,
             ev_tx,
             waker,
             cancel,
-            verify_pk,
             cuda: None,
             kb: None,
             nvml: None,
@@ -361,9 +348,12 @@ impl EngineWorker {
             .as_ref()
             .ok_or_else(|| anyhow!("KernelBank not initialized"))?;
 
+        // Always verify against the founder's *public* key (embedded or `QUIDDITY_FOUNDER_PUBKEY`):
+        // unsigned or tampered checkpoints are refused, never silently accepted.
+        let founder_pk = founder_verifying_key().context("resolving founder verifying key")?;
         let ckpt_dir = self.root.join("results").join("checkpoints").join(name);
         let (model, manifest, tok_json_opt) =
-            load_bf16_checkpoint(&ckpt_dir, env, kb, self.verify_pk.as_ref())
+            load_bf16_checkpoint(&ckpt_dir, env, kb, Some(&founder_pk))
                 .with_context(|| format!("loading BF16 checkpoint {}", ckpt_dir.display()))?;
 
         let tok_json = match tok_json_opt {
@@ -383,7 +373,8 @@ impl EngineWorker {
         let d_model = model.cfg.d_model;
         let mirror = NeuralSelfMirror::new(d_model, 0x4841_4543, 0.10);
         let params_m = manifest.num_params as f32 / 1_000_000.0;
-        let signed = manifest.signature_hex.is_some();
+        // `load_bf16_checkpoint` succeeded with `Some(founder_pk)`: the ed25519 signature verified.
+        let signed = true;
 
         self.loaded = Some(LoadedModel { model, tok, mirror });
 

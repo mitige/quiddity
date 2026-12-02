@@ -6,8 +6,10 @@ pub mod model;
 pub mod param;
 
 pub use checkpoint::{
-    CheckpointManifest, load_adapter_checkpoint, load_bf16_checkpoint, load_checkpoint,
-    save_adapter_checkpoint, save_bf16_checkpoint, save_checkpoint,
+    CheckpointManifest, FOUNDER_PUBKEY_ENV, FOUNDER_VERIFYING_KEY_HEX, VerifiedBf16Checkpoint,
+    founder_verifying_key, load_adapter_checkpoint, load_bf16_checkpoint, load_checkpoint,
+    parse_verifying_key_hex, save_adapter_checkpoint, save_bf16_checkpoint, save_checkpoint,
+    verify_bf16_checkpoint,
 };
 pub use config::ModelConfig;
 pub use kv_cache::{GeneratedRollout, GenerationConfig, LoopedKvCache};
