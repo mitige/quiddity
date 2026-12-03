@@ -3,6 +3,9 @@ pub mod distill;
 pub mod engine;
 pub mod reflect;
 pub mod replay;
+/// Phase I CPU MLP (R07). Built with `legacy-phase1`, and for this crate's tests, where it is
+/// the small `ConsolidationTarget` fixture behind the KS-1 and phase-5 tests.
+#[cfg(any(test, feature = "legacy-phase1"))]
 pub mod toy_continual;
 
 pub use consolidate::{
@@ -19,6 +22,7 @@ pub use replay::{
     ReplayConfig, ReplayItem, parse_label_hint, select_priority_replay,
     select_priority_replay_with_scorer, synthesize_generative_replay,
 };
+#[cfg(any(test, feature = "legacy-phase1"))]
 pub use toy_continual::{
     ForgettingExperimentReport, ToyContinualMlp, generate_continual_task_data,
     run_r07_forgetting_reduction_experiment,

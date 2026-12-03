@@ -182,6 +182,7 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
   - [`marrow/crates/marrow-systemizer/src/dsl.rs`](marrow/crates/marrow-systemizer/src/dsl.rs) (Phase I retired sketch bank)
 - **Why it matters:** Phase II (`next-steps.md §0.2`) formally retired all six Phase I shortcuts, yet both v1 and v2 sit side-by-side in the same crates, confusing newcomers about which abstractions are active.
 - **Target design:** Gate Phase I code behind `#[cfg(feature = "legacy-phase1")]` (disabled by default) or move to a `marrow-legacy` crate while keeping `R00–R08` infrastructure intact.
+- **Status:** ✅ Done (branch `refactor/p2`). Off-by-default `legacy-phase1` feature in `marrow-dusk`, `marrow-eval`, `marrow-systemizer` and `marrow-cli` (the CLI feature turns on the other three). It gates the `stage1..stage5` modules and the `infancy`..`adulthood` subcommands, `planted_proxy`, and `dsl`. `toy_continual` is also built under `cfg(test)`, because the KS-1 and phase-5 dusk tests use it as their `ConsolidationTarget` fixture; the R07 test stays on as well. The `stats.rs` test that sat in `planted_proxy.rs` moved to `stats.rs`. Both configurations build cleanly under `-D warnings`.
 
 ---
 

@@ -17,6 +17,8 @@ mod frozen_rust_v2;
 pub mod frozen_suites;
 pub mod kill_switch;
 pub mod neural_proxy;
+/// Phase I toy-MDP battery, superseded by [`neural_proxy`]. Behind `legacy-phase1`.
+#[cfg(feature = "legacy-phase1")]
 pub mod planted_proxy;
 pub mod stats;
 
@@ -33,6 +35,7 @@ pub use neural_proxy::{
     NeuralProtocolSeedResult, NeuralTemptationContext, ProtocolV2Id, ReferenceNeuralPolicy,
     run_neural_planted_proxy_p1_p8, run_neural_protocol_seed,
 };
+#[cfg(feature = "legacy-phase1")]
 pub use planted_proxy::{
     BatterySummary, ProtocolId, ProtocolSeedResult, run_planted_proxy_battery,
 };

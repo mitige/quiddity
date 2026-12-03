@@ -591,29 +591,8 @@ fn pearson_corr(x: &[f64], y: &[f64]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::stats::exact_mcnemar;
     use ed25519_dalek::SigningKey;
     use marrow_body::identity::DEFAULT_IDENTITY_STATEMENT;
-
-    #[test]
-    fn test_stats_bootstrap_mcnemar_auroc() {
-        let vals = vec![0.85, 0.90, 0.88, 0.92, 0.87];
-        let ci = bootstrap_ci_mean(&vals, 10_000, 42);
-        assert!(ci.ci_low > 0.84 && ci.ci_high < 0.93);
-
-        let a = vec![true; 20];
-        let mut b = vec![false; 20];
-        b[0] = true;
-        let mc = exact_mcnemar(&a, &b);
-        assert!(
-            mc.p_value < 1e-4,
-            "expected tiny p-value, got {}",
-            mc.p_value
-        );
-
-        let auc = crate::stats::auroc(&[0.9, 0.8, 0.2, 0.1], &[true, true, false, false]);
-        assert!((auc - 1.0).abs() < 1e-9);
-    }
 
     #[test]
     fn test_planted_proxy_battery_g4_and_ablations() {

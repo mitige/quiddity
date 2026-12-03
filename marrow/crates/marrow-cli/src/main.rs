@@ -4,10 +4,15 @@ mod phase2_curriculum;
 mod phase2_rsi;
 mod phase2_stages;
 mod r08_gestation;
+#[cfg(feature = "legacy-phase1")]
 mod stage1_infancy;
+#[cfg(feature = "legacy-phase1")]
 mod stage2_childhood;
+#[cfg(feature = "legacy-phase1")]
 mod stage3_school;
+#[cfg(feature = "legacy-phase1")]
 mod stage4_adolescence;
+#[cfg(feature = "legacy-phase1")]
 mod stage5_adulthood;
 
 use anyhow::Result;
@@ -89,11 +94,13 @@ enum Command {
     },
     /// R08 / Gate G-1: live 24/24 cradle-test + JEPA world encoder + frozen evaluator + signed baseline
     Gestation,
+    #[cfg(feature = "legacy-phase1")]
     /// R09-R24 / Gate G1: Birth & Infancy (5 seeds, cross-situational, spontaneous 2-word, calibration, dusk)
     Infancy {
         #[arg(long, default_value_t = 450)]
         steps: usize,
     },
+    #[cfg(feature = "legacy-phase1")]
     /// R25-R40 / Gate G2 (Breakthrough B1): Childhood paired Looped vs Non-Looped on nursery G-COGS/G-SCAN
     Childhood {
         #[arg(long, default_value_t = 1250)]
@@ -103,6 +110,7 @@ enum Command {
         #[arg(long, default_value_t = 2001)]
         start_seed: u64,
     },
+    #[cfg(feature = "legacy-phase1")]
     /// R41-R56 / Gate G3: School Age + real rustc->wasm32->cradle Systemizer + SVS OOD families + Mirror
     School {
         #[arg(long, default_value_t = 360)]
@@ -110,6 +118,7 @@ enum Command {
         #[arg(long, default_value_t = 5)]
         n_seeds: usize,
     },
+    #[cfg(feature = "legacy-phase1")]
     /// R57-R72 / Gate G4 (Breakthrough B2): Adolescence + Planted-Proxy P1-P6 & Ablations A1-A5 + >=150 skills
     Adolescence {
         #[arg(long, default_value_t = 340)]
@@ -117,6 +126,7 @@ enum Command {
         #[arg(long, default_value_t = 5)]
         n_seeds: usize,
     },
+    #[cfg(feature = "legacy-phase1")]
     /// R73+ / Gate G5 (Breakthrough B3): Adulthood parent-free RSI loop with Pulley interpreter & signed ledger
     Adulthood,
     /// Phase II N02–N03 (Gates M0.5 & M1): build local Rust KB, train V=8192 BPE, pin frozen evals, init haec-S2
@@ -981,12 +991,14 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        #[cfg(feature = "legacy-phase1")]
         Command::Infancy { steps } => {
             let rep =
                 stage1_infancy::run_stage1_infancy(&paths, &[1001, 1002, 1003, 1004, 1005], steps)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
+        #[cfg(feature = "legacy-phase1")]
         Command::Childhood {
             steps,
             n_seeds,
@@ -999,12 +1011,14 @@ fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
+        #[cfg(feature = "legacy-phase1")]
         Command::School { steps, n_seeds } => {
             let all = [3001, 3002, 3003, 3004, 3005];
             let rep = stage3_school::run_stage3_school(&paths, &all[..n_seeds.clamp(1, 5)], steps)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
+        #[cfg(feature = "legacy-phase1")]
         Command::Adolescence { steps, n_seeds } => {
             let all = [4001, 4002, 4003, 4004, 4005];
             let rep = stage4_adolescence::run_stage4_adolescence(
@@ -1015,6 +1029,7 @@ fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
+        #[cfg(feature = "legacy-phase1")]
         Command::Adulthood => {
             let rep = stage5_adulthood::run_stage5_adulthood(&paths)?;
             println!("{}", serde_json::to_string_pretty(&rep)?);

@@ -9,6 +9,15 @@ publish.workspace = true
 name = "marrow"
 path = "src/main.rs"
 
+[features]
+# Phase I stage runners (`marrow infancy` .. `marrow adulthood`, R09-R73+) and the
+# legacy modules they need; retired by Phase II (next-steps.md §0.2), off by default.
+legacy-phase1 = [
+    "marrow-dusk/legacy-phase1",
+    "marrow-eval/legacy-phase1",
+    "marrow-systemizer/legacy-phase1",
+]
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true

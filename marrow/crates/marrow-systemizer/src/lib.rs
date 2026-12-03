@@ -12,6 +12,8 @@
 
 pub mod anti_hack;
 pub mod compiler;
+/// Phase I expression DSL (retired sketch bank). Behind `legacy-phase1`.
+#[cfg(feature = "legacy-phase1")]
 pub mod dsl;
 pub mod haec_std;
 pub mod library;
@@ -26,6 +28,7 @@ pub use compiler::{
     CompileJob, CompileMode, CompileOutput, RustcWasmCompiler, StructuredDiagnostic,
     parse_rustc_json_diagnostics,
 };
+#[cfg(feature = "legacy-phase1")]
 pub use dsl::{BinOp, DslExpr, DslProgram, FoldOp, UnOp, emit_rust_scalar4, emit_rust_slice};
 pub use haec_std::{HaecStdAddOutcome, HaecStdCrate, HaecStdManifest, HaecStdModuleEntry};
 pub use library::{SkillLibrary, SkillRecord};
