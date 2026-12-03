@@ -35,7 +35,7 @@ use rune::Waker;
 
 use crate::moe::{
     ActiveExpert, ExpertCatalog, ExpertPolicy, HaecProbeSignal, LlmExpertPool, MoeRouteDecision,
-    build_moe_system_prompt, extract_last_retrieve_query, route_moe,
+    RouterConfig, build_moe_system_prompt, extract_last_retrieve_query, route_moe,
 };
 use crate::parser::{extract_code_blocks, parse_assistant_raw};
 use crate::state::{
@@ -163,6 +163,8 @@ struct EngineWorker {
     turn_counter: u64,
     /// Homeostatic drives and CCS estimator of each chat session, keyed by session id.
     bodies: HashMap<u64, body::SessionBody>,
+    /// MoE gate tuning, read from `config/moe.toml` when the worker starts.
+    router: RouterConfig,
 }
 
 #[cfg(test)]

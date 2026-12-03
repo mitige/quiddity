@@ -33,6 +33,7 @@ use crate::state::GenerationMode;
 mod http_sse;
 mod pool;
 mod router;
+mod router_config;
 
 pub use http_sse::extract_last_retrieve_query;
 use http_sse::parse_http_host_port;
@@ -41,6 +42,7 @@ pub use router::{
     ActiveExpert, ExpertCatalog, ExpertPolicy, HaecProbeSignal, MoeRouteDecision,
     build_moe_system_prompt, route_moe,
 };
+pub use router_config::RouterConfig;
 
 #[cfg(test)]
 mod tests {
@@ -132,6 +134,7 @@ mod tests {
             ..Default::default()
         };
         let d_code = route_moe(
+            &RouterConfig::default(),
             "Write a clean `#![no_std]` Rust function `pub fn str_len(s: &str) -> usize`.",
             GenerationMode::Adaptive,
             ExpertPolicy::AutoMoe,
@@ -152,6 +155,7 @@ mod tests {
             ..Default::default()
         };
         let d_hi = route_moe(
+            &RouterConfig::default(),
             "hey how are you",
             GenerationMode::Adaptive,
             ExpertPolicy::AutoMoe,
@@ -173,6 +177,7 @@ mod tests {
             ..Default::default()
         };
         let d_ref = route_moe(
+            &RouterConfig::default(),
             "What was the exact closing share price of ACME Robotics on Tuesday, March 14, 2029?",
             GenerationMode::DeepThink,
             ExpertPolicy::AutoMoe,
@@ -185,6 +190,7 @@ mod tests {
         assert!(d_ref.epistemic_guard);
 
         let d_pure = route_moe(
+            &RouterConfig::default(),
             "Write a binary search in Rust",
             GenerationMode::DeepThink,
             ExpertPolicy::HaecPure,
@@ -195,6 +201,68 @@ mod tests {
             &cat,
         );
         assert_eq!(d_pure.primary, ActiveExpert::HaecS2);
+    }
+
+    #[test]
+    fn future_year_alone_raises_the_epistemic_guard() {
+        let cfg = RouterConfig {
+            current_year: 2026,
+            ..RouterConfig::default()
+        };
+        let quiet = HaecProbeSignal::default();
+        let route = |prompt: &str| {
+            route_moe(
+                &cfg,
+                prompt,
+                GenerationMode::Adaptive,
+                ExpertPolicy::AutoMoe,
+                &quiet,
+                0.0,
+                true,
+                true,
+                &full_catalog(),
+            )
+        };
+        assert!(route("Who wins the 2027 world cup final?").epistemic_guard);
+        assert!(!route("Who won the 2022 world cup final?").epistemic_guard);
+        assert!(!route("Allocate a 4096 byte buffer").epistemic_guard);
+    }
+
+    #[test]
+    fn config_overrides_change_the_route() {
+        let probe = HaecProbeSignal {
+            code_prob: 0.42,
+            entropy: 1.5,
+            ..Default::default()
+        };
+        let prompt = "Write a Rust function that sorts a slice";
+        let route = |cfg: &RouterConfig, mode| {
+            route_moe(
+                cfg,
+                prompt,
+                mode,
+                ExpertPolicy::AutoMoe,
+                &probe,
+                0.0,
+                false,
+                true,
+                &full_catalog(),
+            )
+        };
+        let shipped = RouterConfig::default();
+        assert_eq!(
+            route(&shipped, GenerationMode::Adaptive).rationale,
+            "rust+oracle"
+        );
+        assert_eq!(route(&shipped, GenerationMode::Fast).max_repair_hops, 1);
+
+        let mut tuned = shipped.clone();
+        tuned.keywords.code.clear();
+        tuned.thresholds.code_prob = 0.9;
+        tuned.repair_hops.fast = 3;
+        let d = route(&tuned, GenerationMode::Adaptive);
+        assert_ne!(d.rationale, "rust+oracle");
+        assert_eq!(route(&tuned, GenerationMode::Fast).max_repair_hops, 3);
     }
 
     #[test]

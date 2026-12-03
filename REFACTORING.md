@@ -19,7 +19,7 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
 | **P0** | Security, Rust 2024 soundness, streaming UTF-8 bug, silent failure diagnostics | ~1–2 days | ✅ Done |
 | **P1** | Portability (remove hardcoded `/home/yes`, `compute_86`, NixOS-only assumptions, unify workspaces) | ~2–3 days | ✅ Done |
 | **P2** | Modularity (decompose `marrow-cli`, `model.rs`, `cuda_src.rs`, `engine.rs`, `moe.rs`; quarantine Phase I legacy) | ~4–6 days | ✅ Done |
-| **P3** | Harness runtime intelligence (wire real `HomeostaticDrives`/`CCS`, learned MoE router, Pulley unit-test execution) | ~3–5 days | Todo |
+| **P3** | Harness runtime intelligence (wire real `HomeostaticDrives`/`CCS`, learned MoE router, Pulley unit-test execution) | ~3–5 days | ✅ Done (learned router head deferred, see P3-2) |
 | **P4** | CI/CD, observability, and Phase III scaling (breaking the ~3M-token from-scratch data floor) | Ongoing | Todo |
 
 ---
@@ -206,6 +206,12 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
 - **Target design:**
   1. Externalize routing thresholds/prompts into a `config/moe.toml` file for rapid experimentation without recompiling.
   2. Train a tiny logistic/2-layer MLP routing head on `haec-s2`'s `d=512` probe vector over `(FrozenEnglishSuite, FrozenRustOodSuite, repair traces)` to replace brittle keyword matching.
+- **Status:** step 1 ✅ Done (branch `refactor/p3`); step 2 is future work.
+  - `config/moe.toml` holds everything the gate used to hardcode: the keyword lists, the probe and RAG thresholds, every gate logit, and the repair hops per mode.
+  - **Loading:** the engine reads `<root>/config/moe.toml` when it starts, so a change needs a restart but no rebuild. The same file is embedded at build time as the fallback.
+  - **Errors:** unknown keys are rejected. A config that does not parse falls back to the embedded copy and says why on stderr, so it is never silently ignored.
+  - **Behavior:** with the shipped file, routing is unchanged except for one deliberate fix. The literal `"2028"`, `"2029"`, `"2030"` are replaced by a future-year check: a standalone year after the current calendar year, at most `future_year_horizon` (10) years ahead. That keeps sizes like `4096` out and does not expire.
+  - **Step 2 needs labels first:** training the MLP head on the `d=512` probe needs routing labels that do not exist yet: which expert answered which prompt correctly, joined with its probe vector. Once such a dataset is logged, the head can replace `[keywords]` and `[logits]` while keeping the same `RouterConfig` thresholds as its calibration surface.
 
 ### P3-3. Upgrade `verify_rust_snippet` to execute unit/property tests inside Pulley + support repair in `HaecPure`
 - **Locations:** [`harness/src/engine.rs:1439-1535`](harness/src/engine.rs), [`harness/src/engine.rs:1408-1434`](harness/src/engine.rs)

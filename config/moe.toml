@@ -1,0 +1,111 @@
+# Mixture-of-Experts gate used by `route_moe` (harness/src/moe/router.rs).
+#
+# The harness reads `<root>/config/moe.toml` when the engine starts, so a change here takes effect
+# on the next launch without recompiling. If the file is missing, the copy embedded at build time
+# is used. If it does not parse, the harness says why on stderr and falls back to the embedded copy.
+# Unknown keys are rejected so a typo cannot silently do nothing.
+#
+# Matching is substring-based on the lowercased prompt. A list counts how many of its entries
+# occur, not how many times each one occurs.
+
+[keywords]
+code = [
+    "rust", "fn ", "pub fn", "no_std", "wasm", "impl ", "struct ", "enum ", "trait ", "slice",
+    "borrow", "lifetime", "compile", "rustc", "algorithm", "binary search", "sort", "parser",
+    "str_len", "strlen", "function", "code", "implement", "write a ", "make a ", "fix ", "debug",
+    "<err>", "<code>", "o(log", "o(n", "bit", "hashmap", "vec<", "option<", "result<",
+]
+logic = [
+    "prove", "proof", "deduce", "logic", "puzzle", "boxes", "mislabeled", "syllogism",
+    "counterfactual", "contradiction", "theorem", "math", "equation", "probability", "complexity",
+    "analyze", "compare", "design", "architecture", "optimize", "step by step", "paradox", "fallacy",
+]
+marrow_kb = [
+    "marrow", "haec", "cradle", "pulley", "loopedkvcache", "kvcache", "dusk", "selfmirror",
+    "haec_std", "ks-8", "ks-9", "axiom", "<retrieve>", "e0382", "e0597", "e0502", "e0277", "e0499",
+    "quiddity", "primord",
+]
+# Questions whose answer cannot be known yet (Axiom A4). Future years are matched separately,
+# see `future_year_horizon` below.
+epistemic = [
+    "share price", "stock price", "tomorrow", "next year", "winning lottery", "exact closing",
+    "future price", "predict the exact",
+]
+# A prompt carrying one of these is a repair turn.
+repair = ["<err>", "failed verification"]
+
+[thresholds]
+# A standalone year after the current one, at most this many years ahead, is an epistemic hit.
+# The bound keeps sizes such as 4096 or 8192 out. 0 turns the check off.
+future_year_horizon = 10
+# haec-s2 probe probabilities that turn a signal on by themselves.
+code_prob = 0.18
+refusal_guard_prob = 0.22
+refusal_boost_prob = 0.20
+retrieve_prob = 0.15
+# Prompts at least this long count as deep reasoning.
+deep_reasoning_words = 28
+# Retrieve before generating when the best RAG hit scores at least `rag_pre_score` on a code task
+# or on a prompt of at least `rag_pre_min_words` words.
+rag_pre_score = 0.58
+rag_pre_min_words = 5
+# RAG hits above this score raise the oracle.
+rag_boost_score = 0.35
+
+# Raw gate logits over [9b, 4b, haec, oracle]; the gate is a softmax over them.
+[logits.prior]
+z_9b = 0.20
+z_4b = 0.85
+z_haec = -0.35
+z_oracle = -0.40
+
+[logits.probe]
+code_9b = 1.6
+retrieve_oracle = 1.4
+code_oracle = 0.9
+# haec gains `confidence_haec * (1 - entropy / entropy_scale)`, clamped to [0, 1].
+confidence_haec = 0.9
+entropy_scale = 5.0
+refusal_haec = 0.45
+refusal_4b = 0.25
+
+[logits.code]
+base_9b = 1.25
+per_hit_9b = 0.35
+hit_cap = 4
+oracle_with_verify = 1.15
+oracle_without_verify = 0.35
+penalty_4b = -0.20
+
+[logits.repair]
+z_9b = 1.10
+z_oracle = 0.80
+
+[logits.reasoning]
+base_9b = 0.95
+per_hit_9b = 0.25
+hit_cap = 3
+
+[logits.marrow_kb]
+base_oracle = 1.10
+per_hit_oracle = 0.35
+hit_cap = 3
+z_haec = 0.45
+
+[logits.rag]
+# The oracle gains `min(score * scale, cap)`.
+scale = 1.1
+cap = 1.0
+
+[logits.mode]
+deep_think_9b = 0.70
+# Adaptive mode leans to the 4B expert when the prompt is neither code nor deep reasoning.
+adaptive_simple_4b = 0.55
+fast_4b = 1.45
+fast_9b = -0.55
+
+# In-context rustc repair hops per generation mode, when verification is on.
+[repair_hops]
+deep_think = 2
+adaptive = 2
+fast = 1

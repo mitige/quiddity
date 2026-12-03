@@ -1,6 +1,7 @@
-//! Expert routing: policies, the haec probe signal, the keyword + neural gate (`route_moe`)
-//! and the per-expert system prompt.
+//! Expert routing: policies, the haec probe signal, the keyword + neural gate (`route_moe`,
+//! tuned by `config/moe.toml`) and the per-expert system prompt.
 
+use super::router_config::{RouterConfig, count_hits, hit_boost};
 use super::*;
 
 /// User-selectable Mixture-of-Experts routing policy in the composer toolbar.
@@ -168,6 +169,7 @@ impl ExpertCatalog {
 /// 3. Prompt structural/domain complexity signals, and
 /// 4. Selected `GenerationMode` & `ExpertPolicy`.
 pub fn route_moe(
+    cfg: &RouterConfig,
     user_prompt: &str,
     mode: GenerationMode,
     policy: ExpertPolicy,
@@ -179,182 +181,86 @@ pub fn route_moe(
 ) -> MoeRouteDecision {
     let low = user_prompt.to_ascii_lowercase();
     let word_count = user_prompt.split_whitespace().count();
+    let (kw, th, lg) = (&cfg.keywords, &cfg.thresholds, &cfg.logits);
 
-    let code_hits = count_keyword_hits(
-        &low,
-        &[
-            "rust",
-            "fn ",
-            "pub fn",
-            "no_std",
-            "wasm",
-            "impl ",
-            "struct ",
-            "enum ",
-            "trait ",
-            "slice",
-            "borrow",
-            "lifetime",
-            "compile",
-            "rustc",
-            "algorithm",
-            "binary search",
-            "sort",
-            "parser",
-            "str_len",
-            "strlen",
-            "function",
-            "code",
-            "implement",
-            "write a ",
-            "make a ",
-            "fix ",
-            "debug",
-            "<err>",
-            "<code>",
-            "o(log",
-            "o(n",
-            "bit",
-            "hashmap",
-            "vec<",
-            "option<",
-            "result<",
-        ],
-    );
+    let code_hits = count_hits(&low, &kw.code);
+    let logic_hits = count_hits(&low, &kw.logic);
+    let marrow_kb_hits = count_hits(&low, &kw.marrow_kb);
+    let epistemic_hits =
+        count_hits(&low, &kw.epistemic) + usize::from(cfg.mentions_future_year(&low));
 
-    let logic_hits = count_keyword_hits(
-        &low,
-        &[
-            "prove",
-            "proof",
-            "deduce",
-            "logic",
-            "puzzle",
-            "boxes",
-            "mislabeled",
-            "syllogism",
-            "counterfactual",
-            "contradiction",
-            "theorem",
-            "math",
-            "equation",
-            "probability",
-            "complexity",
-            "analyze",
-            "compare",
-            "design",
-            "architecture",
-            "optimize",
-            "step by step",
-            "paradox",
-            "fallacy",
-        ],
-    );
-
-    let marrow_kb_hits = count_keyword_hits(
-        &low,
-        &[
-            "marrow",
-            "haec",
-            "cradle",
-            "pulley",
-            "loopedkvcache",
-            "kvcache",
-            "dusk",
-            "selfmirror",
-            "haec_std",
-            "ks-8",
-            "ks-9",
-            "axiom",
-            "<retrieve>",
-            "e0382",
-            "e0597",
-            "e0502",
-            "e0277",
-            "e0499",
-            "quiddity",
-            "primord",
-        ],
-    );
-
-    let epistemic_hits = count_keyword_hits(
-        &low,
-        &[
-            "share price",
-            "stock price",
-            "2028",
-            "2029",
-            "2030",
-            "tomorrow",
-            "next year",
-            "winning lottery",
-            "exact closing",
-            "future price",
-            "predict the exact",
-        ],
-    );
-
-    let is_repair = low.contains("<err>") || low.contains("failed verification");
-    let is_code_task = is_repair || code_hits >= 1 || probe.code_prob >= 0.18;
-    let is_deep_reasoning = logic_hits >= 1 || word_count >= 28;
-    let epistemic_guard = epistemic_hits >= 1 || probe.refusal_prob >= 0.22;
+    let is_repair = count_hits(&low, &kw.repair) >= 1;
+    let is_code_task = is_repair || code_hits >= 1 || probe.code_prob >= th.code_prob;
+    let is_deep_reasoning = logic_hits >= 1 || word_count >= th.deep_reasoning_words;
+    let epistemic_guard = epistemic_hits >= 1 || probe.refusal_prob >= th.refusal_guard_prob;
 
     let should_pre_rag = rag_enabled
         && (marrow_kb_hits >= 1
-            || probe.retrieve_prob >= 0.15
-            || (top_rag_score >= 0.58 && (is_code_task || word_count >= 5)));
+            || probe.retrieve_prob >= th.retrieve_prob
+            || (top_rag_score >= th.rag_pre_score
+                && (is_code_task || word_count >= th.rag_pre_min_words)));
 
     // Compute raw gating logits for the 4 cognitive experts: [9b, 4b, haec, oracle].
-    let mut z_9b = 0.20f32;
-    let mut z_4b = 0.85f32;
-    let mut z_haec = -0.35f32;
-    let mut z_oracle = -0.40f32;
+    let mut z_9b = lg.prior.z_9b;
+    let mut z_4b = lg.prior.z_4b;
+    let mut z_haec = lg.prior.z_haec;
+    let mut z_oracle = lg.prior.z_oracle;
 
     // Neural signals from haec-s2 CUDA forward probe:
-    z_9b += 1.6 * probe.code_prob.clamp(0.0, 1.0);
-    z_oracle += 1.4 * probe.retrieve_prob.clamp(0.0, 1.0) + 0.9 * probe.code_prob.clamp(0.0, 1.0);
-    z_haec += 0.9 * (1.0 - (probe.entropy / 5.0).clamp(0.0, 1.0));
-    if probe.refusal_prob >= 0.20 {
-        z_haec += 0.45;
-        z_4b += 0.25;
+    let code_prob = probe.code_prob.clamp(0.0, 1.0);
+    z_9b += lg.probe.code_9b * code_prob;
+    z_oracle += lg.probe.retrieve_oracle * probe.retrieve_prob.clamp(0.0, 1.0)
+        + lg.probe.code_oracle * code_prob;
+    z_haec +=
+        lg.probe.confidence_haec * (1.0 - (probe.entropy / lg.probe.entropy_scale).clamp(0.0, 1.0));
+    if probe.refusal_prob >= th.refusal_boost_prob {
+        z_haec += lg.probe.refusal_haec;
+        z_4b += lg.probe.refusal_4b;
     }
 
     // Structural & domain signals:
     if is_code_task {
-        z_9b += 1.25 + 0.35 * (code_hits.min(4) as f32);
-        z_oracle += if verify_enabled { 1.15 } else { 0.35 };
-        z_4b -= 0.20;
+        let c = &lg.code;
+        z_9b += hit_boost(c.base_9b, c.per_hit_9b, code_hits, c.hit_cap);
+        z_oracle += if verify_enabled {
+            c.oracle_with_verify
+        } else {
+            c.oracle_without_verify
+        };
+        z_4b += c.penalty_4b;
     }
     if is_repair {
-        z_9b += 1.10;
-        z_oracle += 0.80;
+        z_9b += lg.repair.z_9b;
+        z_oracle += lg.repair.z_oracle;
     }
     if is_deep_reasoning {
-        z_9b += 0.95 + 0.25 * (logic_hits.min(3) as f32);
+        let r = &lg.reasoning;
+        z_9b += hit_boost(r.base_9b, r.per_hit_9b, logic_hits, r.hit_cap);
     }
     if marrow_kb_hits >= 1 {
-        z_oracle += 1.10 + 0.35 * (marrow_kb_hits.min(3) as f32);
-        z_haec += 0.45;
+        let k = &lg.marrow_kb;
+        z_oracle += hit_boost(k.base_oracle, k.per_hit_oracle, marrow_kb_hits, k.hit_cap);
+        z_haec += k.z_haec;
     }
-    if top_rag_score > 0.35 && rag_enabled {
-        z_oracle += (top_rag_score * 1.1).min(1.0);
+    if top_rag_score > th.rag_boost_score && rag_enabled {
+        z_oracle += (top_rag_score * lg.rag.scale).min(lg.rag.cap);
     }
 
     // Mode preference shaping:
     match mode {
         GenerationMode::DeepThink => {
-            z_9b += 0.70;
+            z_9b += lg.mode.deep_think_9b;
         }
         GenerationMode::Adaptive => {
             // Let prompt complexity decide cleanly between 4B and 9B.
             if !is_code_task && !is_deep_reasoning {
-                z_4b += 0.55;
+                z_4b += lg.mode.adaptive_simple_4b;
             }
         }
         GenerationMode::Fast => {
-            z_4b += 1.45;
+            z_4b += lg.mode.fast_4b;
             if !is_repair {
-                z_9b -= 0.55;
+                z_9b += lg.mode.fast_9b;
             }
         }
     }
@@ -441,13 +347,10 @@ pub fn route_moe(
         "deep synth"
     };
 
-    let max_repair_hops = if !verify_enabled {
-        0
+    let max_repair_hops = if verify_enabled {
+        cfg.repair_hops.for_mode(mode)
     } else {
-        match mode {
-            GenerationMode::DeepThink | GenerationMode::Adaptive => 2,
-            GenerationMode::Fast => 1,
-        }
+        0
     };
 
     MoeRouteDecision {
@@ -458,10 +361,6 @@ pub fn route_moe(
         epistemic_guard,
         max_repair_hops,
     }
-}
-
-pub(super) fn count_keyword_hits(text: &str, needles: &[&str]) -> usize {
-    needles.iter().filter(|&&n| text.contains(n)).count()
 }
 
 pub(super) fn softmax4(logits: [(&'static str, f32); 4]) -> [(&'static str, f32); 4] {

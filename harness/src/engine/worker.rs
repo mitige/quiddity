@@ -10,6 +10,10 @@ impl EngineWorker {
         cancel: Arc<AtomicBool>,
     ) -> Self {
         let sandbox = WasmSandbox::new(WasmSandboxConfig::pulley_interpreter()).ok();
+        let (router, warning) = RouterConfig::load(&root);
+        if let Some(warning) = warning {
+            eprintln!("MoE gate config ignored: {warning}");
+        }
         Self {
             root,
             ev_tx,
@@ -27,6 +31,7 @@ impl EngineWorker {
             llm_pool: None,
             turn_counter: 1,
             bodies: HashMap::new(),
+            router,
         }
     }
 
@@ -303,6 +308,7 @@ impl EngineWorker {
             .map(|p| p.catalog.clone())
             .unwrap_or_else(ExpertCatalog::default);
         let route = route_moe(
+            &self.router,
             last_user_prompt,
             mode,
             policy,
