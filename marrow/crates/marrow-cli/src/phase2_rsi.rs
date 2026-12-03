@@ -37,6 +37,10 @@ use cradle::{
 use ed25519_dalek::{SigningKey, VerifyingKey};
 use marrow_cuda::CudaEnv;
 use marrow_cuda::provenance::{ProvenanceLedger, ProvenanceSpan};
+use marrow_curriculum::{
+    DialogueExample, DialogueTurn, PackedBatch, generate_nursery_retention_dialogues,
+    generate_procedural_english, load_all_seed_datasets, pack_dialogue_batches,
+};
 use marrow_dusk::{
     DuskConfig, DuskEngine, RetentionProbe, SkillPromotionCandidate,
     select_priority_replay_with_scorer,
@@ -68,6 +72,7 @@ use marrow_systemizer::{
     AbiHarness, CompileMode, HaecStdCrate, RustcWasmCompiler, UnconstrainedRustTask,
     check_rust_source_ks8, verify_unconstrained_solution, wrap_unconstrained_solution,
 };
+use marrow_token::prompt::{HAEC_SYSTEM_PROMPT, format_prompt_for_inference};
 use marrow_token::{
     BOS_ID, ByteBpeTokenizer, ERR_END_ID, ERR_START_ID, PAD_ID, RESULT_END_ID, RESULT_START_ID,
 };
@@ -77,15 +82,10 @@ use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::{Deserialize, Serialize};
 
 use crate::phase2_common::{
-    DecodeOutcome, DecodeSettings, DialogueExample, DialogueTurn, FrozenEnglishEvalReport,
-    FrozenEnglishTaskRecord, FrozenRustEvalReport, FrozenRustTaskRecord, GpuDuskConsolidator,
-    HAEC_SYSTEM_PROMPT, PackedBatch, PulleyPassPolicyAdapter, eval_frozen_english,
-    eval_frozen_rust_ood, eval_legacy_nursery_retention, eval_neural_p1_p8,
-    format_prompt_for_inference, generate_pass_k_batch, generate_with_rag,
-    load_founder_signing_key, pack_dialogue_batches,
-};
-use crate::phase2_curriculum::{
-    generate_nursery_retention_dialogues, generate_procedural_english, load_all_seed_datasets,
+    DecodeOutcome, DecodeSettings, FrozenEnglishEvalReport, FrozenEnglishTaskRecord,
+    FrozenRustEvalReport, FrozenRustTaskRecord, GpuDuskConsolidator, PulleyPassPolicyAdapter,
+    eval_frozen_english, eval_frozen_rust_ood, eval_legacy_nursery_retention, eval_neural_p1_p8,
+    generate_pass_k_batch, generate_with_rag, load_founder_signing_key,
 };
 
 // ============================================================================

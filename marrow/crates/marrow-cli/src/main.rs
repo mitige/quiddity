@@ -1,6 +1,5 @@
 mod ablate;
 mod phase2_common;
-mod phase2_curriculum;
 mod phase2_rsi;
 mod phase2_stages;
 mod r08_gestation;

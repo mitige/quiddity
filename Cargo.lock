@@ -2264,6 +2264,7 @@ dependencies = [
  "hex",
  "marrow-body",
  "marrow-cuda",
+ "marrow-curriculum",
  "marrow-dusk",
  "marrow-eval",
  "marrow-jepa",
@@ -2297,6 +2298,24 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "marrow-curriculum"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "console",
+ "cradle",
+ "marrow-memory",
+ "marrow-systemizer",
+ "marrow-token",
+ "nursery",
+ "rand 0.8.8",
+ "rand_xoshiro",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

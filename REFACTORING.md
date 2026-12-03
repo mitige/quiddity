@@ -127,6 +127,7 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
 The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 monolithic files** (>1,400 LOC each). Decomposing these will dramatically improve compile times, readability, and testability.
 
 ### P2-1. Decompose `marrow-cli` god-crate (29,992 LOC)
+- **Status:** 🚧 In progress (branch `refactor/p2`). (1) `marrow-curriculum` ✅: all of `phase2_curriculum.rs` plus the dialogue schema / loss-masking / packing section of `phase2_common.rs`, split into `dialogue`, `builders`, `seeds`, `pretrain`, `english/{causal_logic,reading,discourse,safety}`, `nursery_retention`, `rust`, `heldin` (largest: 1,277 LOC); CPU-only, no GPU or CUDA dependency.
 - **Current monolithic files:**
   - [`marrow/crates/marrow-cli/src/phase2_rsi.rs`](marrow/crates/marrow-cli/src/phase2_rsi.rs) — **8,011 LOC**
   - [`marrow/crates/marrow-cli/src/phase2_curriculum.rs`](marrow/crates/marrow-cli/src/phase2_curriculum.rs) — **6,350 LOC**

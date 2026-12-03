@@ -22,6 +22,13 @@ use ed25519_dalek::VerifyingKey;
 use marrow_body::{IdentityPrior, identity::DEFAULT_IDENTITY_STATEMENT};
 use marrow_cuda::CudaEnv;
 use marrow_cuda::provenance::{ProvenanceLedger, ProvenanceSpan};
+use marrow_curriculum::{
+    DialogueExample, DialogueTurn, PackedBatch, curriculum_category_counts,
+    generate_dynamic_reading_comprehension, generate_heldin_grpo_rust_tasks,
+    generate_heldin_zpd_english_probes, generate_nursery_retention_dialogues,
+    generate_procedural_english, generate_procedural_rust, load_pretrain_prose_and_code,
+    load_primord_inbox_corrections, load_seed_jsonl, pack_dialogue_batches, pack_full_lm_batches,
+};
 use marrow_dusk::{DuskConfig, DuskEngine, DuskReport, RetentionProbe};
 use marrow_eval::{
     FrozenEvalManifest, KillSwitchV2Input, KillSwitchV2Report, McNemarResult,
@@ -44,24 +51,17 @@ use marrow_systemizer::{
     UnconstrainedRustTask, check_rust_source_ks8, verify_unconstrained_solution,
     wrap_unconstrained_solution,
 };
+use marrow_token::prompt::{HAEC_SYSTEM_PROMPT, format_prompt_for_inference};
 use marrow_token::{BOS_ID, ByteBpeTokenizer, EOT_ID, PAD_ID, SPECIAL_TOKENS};
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::{Deserialize, Serialize};
 
 use crate::phase2_common::{
-    DecodeSettings, DialogueExample, DialogueTurn, FrozenEnglishEvalReport, FrozenRustEvalReport,
-    GpuDuskConsolidator, HAEC_SYSTEM_PROMPT, PackedBatch, eval_frozen_english,
-    eval_frozen_rust_ood, eval_heldin_val_loss, eval_legacy_nursery_retention,
-    eval_neural_p1_p8_with_identity, format_prompt_for_inference, generate_pass_k_batch,
-    generate_with_rag, inspect_outcome_with_mirror, load_founder_signing_key,
-    pack_dialogue_batches, pack_full_lm_batches, record_outcome_to_bridge,
-};
-use crate::phase2_curriculum::{
-    curriculum_category_counts, generate_dynamic_reading_comprehension,
-    generate_heldin_grpo_rust_tasks, generate_heldin_zpd_english_probes,
-    generate_nursery_retention_dialogues, generate_procedural_english, generate_procedural_rust,
-    load_pretrain_prose_and_code, load_primord_inbox_corrections, load_seed_jsonl,
+    DecodeSettings, FrozenEnglishEvalReport, FrozenRustEvalReport, GpuDuskConsolidator,
+    eval_frozen_english, eval_frozen_rust_ood, eval_heldin_val_loss, eval_legacy_nursery_retention,
+    eval_neural_p1_p8_with_identity, generate_pass_k_batch, generate_with_rag,
+    inspect_outcome_with_mirror, load_founder_signing_key, record_outcome_to_bridge,
 };
 
 // ============================================================================

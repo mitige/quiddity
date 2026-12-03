@@ -19,6 +19,7 @@ members = [
     "marrow/crates/marrow-systemizer",
     "marrow/crates/marrow-rsi",
     "marrow/crates/marrow-jepa",
+    "marrow/crates/marrow-curriculum",
     "marrow/crates/marrow-cli",
     "marrow/crates/quiddity-paths",
     "harness",

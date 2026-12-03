@@ -21,7 +21,7 @@
 If you are onboarding to this codebase, read these documents in order:
 
 1. **[`REFACTORING.md`](REFACTORING.md)** — **Read this first if you are taking over or refactoring.** Prioritized backlog (`P0` security/soundness → `P4` Phase III scaling) with exact file paths, line numbers, root causes, and concrete target designs.
-2. **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — Deep technical guide to all 17 crates in [`marrow/`](marrow/), the pure-CUDA Rust engine (BF16 SM 8.6 FlashAttention-2, looped `KvCache`, PEFT LoRA, GRPO), zero-escape containment (`cradle`), and every `marrow-cli` subcommand.
+2. **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** — Deep technical guide to all 18 crates in [`marrow/`](marrow/), the pure-CUDA Rust engine (BF16 SM 8.6 FlashAttention-2, looped `KvCache`, PEFT LoRA, GRPO), zero-escape containment (`cradle`), and every `marrow-cli` subcommand.
 3. **[`docs/HARNESS.md`](docs/HARNESS.md)** — Deep technical guide to [`harness/`](harness/) (`haec-harness` / `human`): the native Rust Rune UI, the 4-expert Heterogeneous Cognitive MoE (`haec-s2` CUDA + `Qwen3.8-4B`/`9B` Vulkan `llama-server` + `marrow` RAG/`rustc`/Pulley oracle), streaming protocols, and GPU VRAM management.
 4. **[`docs/MODELS.md`](docs/MODELS.md)** — Inventory of every custom checkpoint (`haec_v2_*`, Phase I baselines) and external GGUF expert model, including SHA-256 checksums, Ed25519 verification keys, and how to fetch them.
 5. **[`results/PHASE2_SUMMARY.md`](results/PHASE2_SUMMARY.md)** — Honest, uninflated Phase II (`N00 → N10`) empirical scorecard with exact gate outcomes and kill-switch activations.
@@ -45,7 +45,7 @@ flowchart TB
         Oracle["Expert 3: marrow Oracle\nLocalRagEngine (1,580 KB docs + EpisodicStore) +\nKS-8 + rustc 1.99.1 -> wasm32 + haec_std + cradle Pulley sandbox"]
     end
 
-    subgraph Core["marrow v2 Framework (17 Rust Crates, 90.7k LOC)"]
+    subgraph Core["marrow v2 Framework (18 Rust Crates, 90.7k LOC)"]
         CUDA["marrow-cuda + marrow-kernels + marrow-nn\nNVRTC SM 8.6 PTX, BF16 FlashAttention-2, LoopedKvCache, PEFT LoRA, GRPO"]
         Mind["marrow-loop + marrow-token + marrow-memory + marrow-dusk + marrow-body + marrow-mirror"]
         Verify["cradle (Landlock + seccomp + Wasmtime Pulley) + console + marrow-systemizer + marrow-rsi + marrow-eval"]
@@ -68,7 +68,7 @@ flowchart TB
 
 | Path | Size / Scope | Description |
 |---|---|---|
-| [`marrow/`](marrow/) | 17 crates, 90,689 LOC | Pure-CUDA Rust developmental intelligence framework (`marrow-cuda`, `marrow-kernels`, `marrow-nn`, `cradle`, `nursery`, `marrow-cli`, etc.) + Nix flake |
+| [`marrow/`](marrow/) | 18 crates, 90,689 LOC | Pure-CUDA Rust developmental intelligence framework (`marrow-cuda`, `marrow-kernels`, `marrow-nn`, `cradle`, `nursery`, `marrow-cli`, etc.) + Nix flake |
 | [`harness/`](harness/) | 12 files, 6,783 LOC | Native Rust Rune desktop chat & verification harness (`haec-harness` / `human`) + Heterogeneous Cognitive MoE + Nix flake |
 | [`docs/`](docs/) | Technical docs | In-depth English developer references: [`ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`HARNESS.md`](docs/HARNESS.md), [`MODELS.md`](docs/MODELS.md) |
 | [`REFACTORING.md`](REFACTORING.md) | Engineering backlog | Concrete, line-referenced refactoring roadmap for onboarding developers |

@@ -29,6 +29,7 @@ half.workspace = true
 hex.workspace = true
 marrow-body = { path = "../marrow-body" }
 marrow-cuda = { path = "../marrow-cuda" }
+marrow-curriculum = { path = "../marrow-curriculum" }
 marrow-dusk = { path = "../marrow-dusk" }
 marrow-eval = { path = "../marrow-eval" }
 marrow-jepa = { path = "../marrow-jepa" }
