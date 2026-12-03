@@ -21,6 +21,7 @@ members = [
     "marrow/crates/marrow-jepa",
     "marrow/crates/marrow-curriculum",
     "marrow/crates/marrow-train",
+    "marrow/crates/marrow-rsi-runner",
     "marrow/crates/marrow-cli",
     "marrow/crates/quiddity-paths",
     "harness",

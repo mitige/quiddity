@@ -13,6 +13,9 @@ path = "src/main.rs"
 # Phase I stage runners (`marrow infancy` .. `marrow adulthood`, R09-R73+) and the
 # legacy modules they need; retired by Phase II (next-steps.md §0.2), off by default.
 legacy-phase1 = [
+    "dep:marrow-memory",
+    "dep:marrow-mirror",
+    "dep:marrow-rsi",
     "marrow-dusk/legacy-phase1",
     "marrow-eval/legacy-phase1",
     "marrow-systemizer/legacy-phase1",
@@ -21,7 +24,6 @@ legacy-phase1 = [
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
-console = { path = "../console" }
 cradle = { path = "../cradle" }
 cudarc.workspace = true
 ed25519-dalek.workspace = true
@@ -29,17 +31,17 @@ half.workspace = true
 hex.workspace = true
 marrow-body = { path = "../marrow-body" }
 marrow-cuda = { path = "../marrow-cuda" }
-marrow-curriculum = { path = "../marrow-curriculum" }
-marrow-dusk = { path = "../marrow-dusk" }
+marrow-dusk = { path = "../marrow-dusk", optional = true }
 marrow-eval = { path = "../marrow-eval" }
 marrow-jepa = { path = "../marrow-jepa" }
 marrow-kernels = { path = "../marrow-kernels" }
 marrow-loop = { path = "../marrow-loop" }
-marrow-memory = { path = "../marrow-memory" }
-marrow-mirror = { path = "../marrow-mirror" }
+marrow-memory = { path = "../marrow-memory", optional = true }
+marrow-mirror = { path = "../marrow-mirror", optional = true }
 marrow-nn = { path = "../marrow-nn" }
-marrow-rsi = { path = "../marrow-rsi" }
-marrow-systemizer = { path = "../marrow-systemizer" }
+marrow-rsi = { path = "../marrow-rsi", optional = true }
+marrow-rsi-runner = { path = "../marrow-rsi-runner" }
+marrow-systemizer = { path = "../marrow-systemizer", optional = true }
 marrow-train = { path = "../marrow-train" }
 marrow-token = { path = "../marrow-token" }
 nursery = { path = "../nursery" }

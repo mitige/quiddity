@@ -1,5 +1,4 @@
 mod ablate;
-mod phase2_rsi;
 mod r08_gestation;
 #[cfg(feature = "legacy-phase1")]
 mod stage1_infancy;
@@ -1126,9 +1125,9 @@ fn main() -> Result<()> {
             eval_max_english,
             eval_max_rust,
             seed,
-        } => phase2_rsi::run_phase2_stage_d(
+        } => marrow_rsi_runner::run_phase2_stage_d(
             repo_root,
-            phase2_rsi::StageDOpts {
+            marrow_rsi_runner::StageDOpts {
                 resume_ckpt,
                 generations,
                 proposer_tasks_per_gen,
