@@ -209,6 +209,7 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
 - **Target design:** If the snippet defines `pub fn solve(...)` or `#[cfg(test)]` / `pub fn self_test() -> i32`, compile a Pulley test harness and execute it under fuel/epoch limits; unify the verification+repair loop so both MoE and `HaecPure` share it.
 
 ### P3-4. Fix implicit refusal false positives in `parser.rs`
+- **Status:** ✅ Done (branch `refactor/p3`). `<refuse>` still sets the flag anywhere; without it, a refusal phrase only counts in the first sentence of the answer prose, with quoted (`"…"`, `“…”`, `«…»`) and inline-code spans ignored.
 - **Location:** [`harness/src/parser.rs:265-281`](harness/src/parser.rs)
 - **Current behavior:** Any assistant prose containing `"i don't know"`, `"cannot determine"`, or `"unanswerable"` triggers `refused = true` and stamps the `axiom a4 · refused` badge — even when the assistant is explaining *what Axiom A4 refusal means*!
 - **Target design:** Only trigger `refused = true` on explicit `<refuse>` tags (or optionally when a refusal phrase occurs in the opening sentence outside quotes/code).

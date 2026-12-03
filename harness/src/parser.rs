@@ -271,26 +271,57 @@ pub fn parse_assistant_raw(raw: &str, streaming: bool) -> ParsedMessage {
         }
     }
 
-    // Check implicit refusal phrases (Axiom A4) when `<refuse>` token wasn't emitted explicitly.
+    // Without an explicit `<refuse>` tag, only an answer that *opens* with a refusal counts
+    // (Axiom A4); prose that merely discusses refusal later on must not be stamped as refused.
     if !refused {
-        for seg in &segments {
-            if let MessageSegment::Text(t) = seg {
-                let low = t.to_ascii_lowercase();
-                if low.contains("i don't know")
-                    || low.contains("i do not know")
-                    || low.contains("cannot determine")
-                    || low.contains("insufficient information")
-                    || low.contains("not enough information")
-                    || low.contains("unanswerable")
-                {
-                    refused = true;
-                    break;
-                }
-            }
-        }
+        refused = opens_with_implicit_refusal(&segments);
     }
 
     ParsedMessage { segments, refused }
+}
+
+const IMPLICIT_REFUSAL_PHRASES: &[&str] = &[
+    "i don't know",
+    "i do not know",
+    "cannot determine",
+    "insufficient information",
+    "not enough information",
+    "unanswerable",
+];
+
+/// Returns `true` when the first sentence of the answer prose (outside quotes and inline code)
+/// contains an implicit refusal phrase.
+fn opens_with_implicit_refusal(segments: &[MessageSegment]) -> bool {
+    let Some(prose) = segments.iter().find_map(|seg| match seg {
+        MessageSegment::Text(t) if !t.trim().is_empty() => Some(t.trim_start()),
+        _ => None,
+    }) else {
+        return false;
+    };
+    let sentence_end = prose.find(['.', '!', '?', '\n']).unwrap_or(prose.len());
+    let unquoted = strip_quoted_spans(&prose[..sentence_end]);
+    let low = unquoted.to_lowercase().replace('\u{2019}', "'");
+    IMPLICIT_REFUSAL_PHRASES.iter().any(|p| low.contains(p))
+}
+
+/// Drops text between paired `"…"`, `“…”`, `` `…` `` and `«…»` delimiters.
+fn strip_quoted_spans(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut closer: Option<char> = None;
+    for ch in s.chars() {
+        match closer {
+            Some(c) if ch == c => closer = None,
+            Some(_) => {}
+            None => match ch {
+                '"' => closer = Some('"'),
+                '`' => closer = Some('`'),
+                '\u{201C}' => closer = Some('\u{201D}'),
+                '\u{00AB}' => closer = Some('\u{00BB}'),
+                _ => out.push(ch),
+            },
+        }
+    }
+    out
 }
 
 /// Extracts all non-empty Rust code block sources in order from raw text.
@@ -490,6 +521,27 @@ mod tests {
                 .iter()
                 .any(|s| matches!(s, MessageSegment::Text(t) if !t.contains("<refuse>")))
         );
+    }
+
+    #[test]
+    fn implicit_refusal_only_in_opening_sentence() {
+        assert!(parse_assistant_raw("I don't know who will win the 2030 election.", false).refused);
+        assert!(parse_assistant_raw("<think>Future.</think>I don\u{2019}t know.", false).refused);
+        assert!(
+            parse_assistant_raw("That is unanswerable from the given data. Sorry.", false).refused
+        );
+    }
+
+    #[test]
+    fn explaining_refusal_is_not_a_refusal() {
+        let later = "Axiom A4 governs refusals. A model should say \"I don't know\" when a question is unanswerable.";
+        assert!(!parse_assistant_raw(later, false).refused);
+        let quoted = "Replying \"I don't know\" is what Axiom A4 asks for here.";
+        assert!(!parse_assistant_raw(quoted, false).refused);
+        let code = "The `cannot determine` branch returns None.";
+        assert!(!parse_assistant_raw(code, false).refused);
+        let in_code_block = "Here:\n<code>// i don't know yet\npub fn f() {}</code>";
+        assert!(!parse_assistant_raw(in_code_block, false).refused);
     }
 
     #[test]
