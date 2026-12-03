@@ -41,11 +41,11 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use crate::r08_gestation::load_or_create_founder_key;
-use crate::stage2_childhood::{
+use crate::legacy::stage2_childhood::{
     format_actions_canonical, format_scene_compact, generate_atomic_grounding_train_episodes,
     generate_ostension_primitive_episodes, sanitize_train_distractors, shuffle_episode_entity_ids,
 };
+use crate::r08_gestation::load_or_create_founder_key;
 
 /// Adapter wiring `cradle::WasmSandbox` as the sole `WasmExecutor` for `marrow-systemizer`.
 pub struct CradleWasmExecutor {

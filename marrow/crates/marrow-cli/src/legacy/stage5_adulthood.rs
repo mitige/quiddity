@@ -35,8 +35,8 @@ use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::Serialize;
 use std::time::Instant;
 
+use crate::legacy::stage3_school::CradleWasmExecutor;
 use crate::r08_gestation::load_or_create_founder_key;
-use crate::stage3_school::CradleWasmExecutor;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AutonomousDayLog {
