@@ -1,10 +1,11 @@
 //! Grounded `nursery` retention dialogues for `DuskEngine` KS-1 continuity.
 
-use crate::DialogueExample;
-use crate::builders::single_turn_example;
 use nursery::{
     Action, Stage as NurseryStage, generate_gcogs_episodes, generate_pragmatics_episodes,
 };
+
+use crate::DialogueExample;
+use crate::builders::single_turn_example;
 
 /// Converts grounded `nursery` G-COGS and Pragmatics episodes into clean `DialogueExample`s
 /// so GPU `DuskEngine` maintains Stage 1–4 compositional & pragmatic continuity within

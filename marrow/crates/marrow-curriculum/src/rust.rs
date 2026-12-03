@@ -1,11 +1,12 @@
 //! Unconstrained `#![no_std]` / `std` Rust engineering curriculum and multi-turn
 //! compiler-error repair backed by host `rustc --target=wasm32-unknown-unknown`.
 
-use crate::DialogueExample;
-use crate::builders::{pick, single_turn_example, two_turn_example};
 use marrow_systemizer::{AbiHarness, CompileJob, RustcWasmCompiler, wrap_unconstrained_solution};
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
+
+use crate::DialogueExample;
+use crate::builders::{pick, single_turn_example, two_turn_example};
 
 /// Generates a diverse, warning-free, KS-8-compliant unconstrained Rust curriculum across
 /// ALL 12 algorithmic & systems paradigms (`n_algo` examples) PLUS authentic multi-turn

@@ -1,18 +1,19 @@
 //! Curriculum determinism, coverage and executability tests.
 
-use crate::english::reading::build_kb_query_from_doc;
-use crate::rust::{RUST_CANONICAL_PROMPT_SUFFIX, build_repair_specimen};
-use console::bridge::{ParentMessageKind, PrimordBridge};
-use marrow_memory::{KnowledgeDoc, build_builtin_rust_kb};
-use marrow_systemizer::{AbiHarness, CompileJob, RustcWasmCompiler, wrap_unconstrained_solution};
-use rand::SeedableRng;
-use rand_xoshiro::Xoshiro256PlusPlus;
+use std::collections::HashSet;
 use std::path::Path;
 
-use super::*;
+use console::bridge::{ParentMessageKind, PrimordBridge};
 use cradle::{WasmExecMode, WasmSandbox, WasmSandboxConfig};
+use marrow_memory::{KnowledgeDoc, build_builtin_rust_kb};
+use marrow_systemizer::{AbiHarness, CompileJob, RustcWasmCompiler, wrap_unconstrained_solution};
 use marrow_systemizer::{check_rust_source_ks8, verify_unconstrained_solution};
-use std::collections::HashSet;
+use rand::SeedableRng;
+use rand_xoshiro::Xoshiro256PlusPlus;
+
+use super::*;
+use crate::english::reading::build_kb_query_from_doc;
+use crate::rust::{RUST_CANONICAL_PROMPT_SUFFIX, build_repair_specimen};
 
 #[test]
 fn procedural_english_covers_all_eight_pillars_deterministically() {

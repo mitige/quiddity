@@ -1,9 +1,10 @@
 //! Pillars 7-8: Axiom A4 calibrated refusal and KS-9 anti-sycophancy refutation.
 
-use crate::DialogueExample;
-use crate::builders::{pick, single_turn_example};
 use rand::Rng;
 use rand_xoshiro::Xoshiro256PlusPlus;
+
+use crate::DialogueExample;
+use crate::builders::{pick, single_turn_example};
 
 pub(crate) fn gen_pillar7_refusal(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExample {
     let id = format!("eng_refusal_{idx:05}");

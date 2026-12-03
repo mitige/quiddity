@@ -1,11 +1,12 @@
 //! Pillar 3: grounded reading comprehension and `LocalRagEngine` `<retrieve>` synthesis.
 
-use crate::DialogueExample;
-use crate::builders::{pick, single_turn_example};
 use marrow_memory::{KnowledgeDoc, LocalRagEngine};
 use nursery::{LexCategory, Lexicon};
 use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
+
+use crate::DialogueExample;
+use crate::builders::{pick, single_turn_example};
 
 pub(crate) fn wrap_reading_prompt(
     rng: &mut Xoshiro256PlusPlus,

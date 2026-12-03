@@ -1,14 +1,16 @@
 //! Frontier-authored JSONL seed datasets and containment-verified `PrimordBridge`
 //! `primord_inbox/` on-policy GKD corrections.
 
-use crate::builders::{assistant_turn, sys_turn, user_turn};
-use crate::{DialogueExample, DialogueTurn, extract_code_block};
-use anyhow::{Context, Result};
-use console::bridge::{ParentEnvelope, ParentMessageKind, PrimordBridge};
-use serde::Deserialize;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
+
+use anyhow::{Context, Result};
+use console::bridge::{ParentEnvelope, ParentMessageKind, PrimordBridge};
+use serde::Deserialize;
+
+use crate::builders::{assistant_turn, sys_turn, user_turn};
+use crate::{DialogueExample, DialogueTurn, extract_code_block};
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct RawTurn {

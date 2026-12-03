@@ -1,9 +1,10 @@
 //! Pillars 4-6: argument critique and summarization, multi-turn clarification, register control.
 
-use crate::DialogueExample;
-use crate::builders::{pick, single_turn_example, two_turn_example};
 use rand::Rng;
 use rand_xoshiro::Xoshiro256PlusPlus;
+
+use crate::DialogueExample;
+use crate::builders::{pick, single_turn_example, two_turn_example};
 
 pub(crate) fn gen_pillar4_critique(rng: &mut Xoshiro256PlusPlus, idx: usize) -> DialogueExample {
     let id = format!("eng_critique_{idx:05}");

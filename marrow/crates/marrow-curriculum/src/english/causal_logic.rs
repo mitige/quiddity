@@ -1,9 +1,10 @@
 //! Pillars 1-2: causal/counterfactual chains and formal logic with quantifiers.
 
-use crate::DialogueExample;
-use crate::builders::{pick, single_turn_example};
 use rand::Rng;
 use rand_xoshiro::Xoshiro256PlusPlus;
+
+use crate::DialogueExample;
+use crate::builders::{pick, single_turn_example};
 
 pub(crate) struct CausalChainSpec {
     domain: &'static str,

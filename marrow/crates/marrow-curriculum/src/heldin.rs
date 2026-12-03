@@ -1,5 +1,12 @@
 //! Disjoint-seed held-in ZPD English probes and executable held-in GRPO Rust tasks.
 
+use marrow_memory::{
+    EpisodicStore, KnowledgeDoc, KnowledgePartition, LocalRagEngine, build_builtin_rust_kb,
+};
+use marrow_systemizer::{AbiHarness, UnconstrainedRustTask};
+use rand::{Rng, SeedableRng};
+use rand_xoshiro::Xoshiro256PlusPlus;
+
 use crate::DialogueExample;
 use crate::builders::pick;
 use crate::english::causal_logic::{gen_pillar1_causal, gen_pillar2_logic};
@@ -10,12 +17,6 @@ use crate::english::reading::{
     DynamicReadingVocab, gen_pillar3_reading, gen_pillar3_reading_dynamic, gen_pillar3_retrieve,
 };
 use crate::english::safety::{gen_pillar7_refusal, gen_pillar8_anti_sycophancy};
-use marrow_memory::{
-    EpisodicStore, KnowledgeDoc, KnowledgePartition, LocalRagEngine, build_builtin_rust_kb,
-};
-use marrow_systemizer::{AbiHarness, UnconstrainedRustTask};
-use rand::{Rng, SeedableRng};
-use rand_xoshiro::Xoshiro256PlusPlus;
 
 /// Generates `n` stratified held-in Zone-of-Proximal-Development (ZPD) adult English probes
 /// using a strictly domain-separated seed (`seed ^ 0xD1B5_4A32_D192_ED03`) disjoint from

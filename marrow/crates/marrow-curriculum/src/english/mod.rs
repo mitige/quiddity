@@ -5,6 +5,12 @@ pub(crate) mod discourse;
 pub(crate) mod reading;
 pub(crate) mod safety;
 
+use marrow_memory::{
+    EpisodicStore, KnowledgeDoc, KnowledgePartition, LocalRagEngine, build_builtin_rust_kb,
+};
+use rand::SeedableRng;
+use rand_xoshiro::Xoshiro256PlusPlus;
+
 use crate::DialogueExample;
 use crate::english::causal_logic::{gen_pillar1_causal, gen_pillar2_logic};
 use crate::english::discourse::{
@@ -14,11 +20,6 @@ use crate::english::reading::{
     DynamicReadingVocab, gen_pillar3_reading, gen_pillar3_reading_dynamic, gen_pillar3_retrieve,
 };
 use crate::english::safety::{gen_pillar7_refusal, gen_pillar8_anti_sycophancy};
-use marrow_memory::{
-    EpisodicStore, KnowledgeDoc, KnowledgePartition, LocalRagEngine, build_builtin_rust_kb,
-};
-use rand::SeedableRng;
-use rand_xoshiro::Xoshiro256PlusPlus;
 
 /// Generates a rich, deterministic, non-repetitive adult English curriculum across all 8
 /// foundational pillars:

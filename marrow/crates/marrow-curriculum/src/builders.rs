@@ -1,10 +1,12 @@
 //! Shared dialogue builders and small utilities used by every generator.
 
-use crate::{DialogueExample, DialogueTurn};
+use std::collections::BTreeMap;
+
 use marrow_token::prompt::HAEC_SYSTEM_PROMPT;
 use rand::Rng;
 use rand_xoshiro::Xoshiro256PlusPlus;
-use std::collections::BTreeMap;
+
+use crate::{DialogueExample, DialogueTurn};
 
 pub(crate) fn sys_turn() -> DialogueTurn {
     DialogueTurn {
