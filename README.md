@@ -45,7 +45,7 @@ flowchart TB
         Oracle["Expert 3: marrow Oracle\nLocalRagEngine (1,580 KB docs + EpisodicStore) +\nKS-8 + rustc 1.99.1 -> wasm32 + haec_std + cradle Pulley sandbox"]
     end
 
-    subgraph Core["marrow v2 Framework (20 Rust Crates, 90.7k LOC)"]
+    subgraph Core["marrow v2 Framework (20 Rust Crates, 106.8k LOC)"]
         CUDA["marrow-cuda + marrow-kernels + marrow-nn\nNVRTC SM 8.6 PTX, BF16 FlashAttention-2, LoopedKvCache, PEFT LoRA, GRPO"]
         Mind["marrow-loop + marrow-token + marrow-memory + marrow-dusk + marrow-body + marrow-mirror"]
         Verify["cradle (Landlock + seccomp + Wasmtime Pulley) + console + marrow-systemizer + marrow-rsi + marrow-eval"]
@@ -68,8 +68,8 @@ flowchart TB
 
 | Path | Size / Scope | Description |
 |---|---|---|
-| [`marrow/`](marrow/) | 20 crates, 90,689 LOC | Pure-CUDA Rust developmental intelligence framework (`marrow-cuda`, `marrow-kernels`, `marrow-nn`, `cradle`, `nursery`, `marrow-cli`, etc.) + Nix flake |
-| [`harness/`](harness/) | 12 files, 6,783 LOC | Native Rust Rune desktop chat & verification harness (`haec-harness` / `human`) + Heterogeneous Cognitive MoE + Nix flake |
+| [`marrow/`](marrow/) | 20 crates, 106,766 LOC | Pure-CUDA Rust developmental intelligence framework (`marrow-cuda`, `marrow-kernels`, `marrow-nn`, `cradle`, `nursery`, `marrow-cli`, etc.) + Nix flake |
+| [`harness/`](harness/) | 20 files, 7,061 LOC | Native Rust Rune desktop chat & verification harness (`haec-harness` / `human`) + Heterogeneous Cognitive MoE + Nix flake |
 | [`docs/`](docs/) | Technical docs | In-depth English developer references: [`ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`HARNESS.md`](docs/HARNESS.md), [`MODELS.md`](docs/MODELS.md) |
 | [`REFACTORING.md`](REFACTORING.md) | Engineering backlog | Concrete, line-referenced refactoring roadmap for onboarding developers |
 | [`scripts/`](scripts/) | Tooling | [`fetch-models.sh`](scripts/fetch-models.sh) — downloads & SHA-256 verifies Hugging Face GGUFs and private GitHub Release checkpoints |
