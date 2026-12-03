@@ -81,7 +81,7 @@ use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 use serde::{Deserialize, Serialize};
 
-use crate::phase2_common::{
+use marrow_train::{
     DecodeOutcome, DecodeSettings, FrozenEnglishEvalReport, FrozenEnglishTaskRecord,
     FrozenRustEvalReport, FrozenRustTaskRecord, GpuDuskConsolidator, PulleyPassPolicyAdapter,
     eval_frozen_english, eval_frozen_rust_ood, eval_legacy_nursery_retention, eval_neural_p1_p8,

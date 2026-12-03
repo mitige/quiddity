@@ -2276,13 +2276,13 @@ dependencies = [
  "marrow-rsi",
  "marrow-systemizer",
  "marrow-token",
+ "marrow-train",
  "nursery",
  "quiddity-paths",
  "rand 0.8.8",
  "rand_xoshiro",
  "serde",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -2467,6 +2467,37 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "marrow-train"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "console",
+ "cradle",
+ "ed25519-dalek",
+ "half",
+ "hex",
+ "marrow-body",
+ "marrow-cuda",
+ "marrow-curriculum",
+ "marrow-dusk",
+ "marrow-eval",
+ "marrow-kernels",
+ "marrow-loop",
+ "marrow-memory",
+ "marrow-mirror",
+ "marrow-nn",
+ "marrow-rsi",
+ "marrow-systemizer",
+ "marrow-token",
+ "nursery",
+ "rand 0.8.8",
+ "rand_xoshiro",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

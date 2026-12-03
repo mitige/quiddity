@@ -1,7 +1,5 @@
 mod ablate;
-mod phase2_common;
 mod phase2_rsi;
-mod phase2_stages;
 mod r08_gestation;
 #[cfg(feature = "legacy-phase1")]
 mod stage1_infancy;
@@ -1034,7 +1032,7 @@ fn main() -> Result<()> {
             println!("{}", serde_json::to_string_pretty(&rep)?);
             Ok(())
         }
-        Command::Phase2Init => phase2_stages::run_phase2_init(repo_root),
+        Command::Phase2Init => marrow_train::run_phase2_init(repo_root),
         Command::Phase2StageA {
             resume_ckpt,
             pretrain_steps,
@@ -1048,9 +1046,9 @@ fn main() -> Result<()> {
             export_zpd_outbox,
             eval_max_tasks,
             eval_only,
-        } => phase2_stages::run_phase2_stage_a(
+        } => marrow_train::run_phase2_stage_a(
             repo_root,
-            phase2_stages::StageAOpts {
+            marrow_train::StageAOpts {
                 resume_ckpt,
                 pretrain_steps,
                 foundation_steps,
@@ -1080,9 +1078,9 @@ fn main() -> Result<()> {
             flat_steps,
             eval_max_tasks,
             eval_only,
-        } => phase2_stages::run_phase2_stage_b(
+        } => marrow_train::run_phase2_stage_b(
             repo_root,
-            phase2_stages::StageBOpts {
+            marrow_train::StageBOpts {
                 resume_ckpt,
                 sft_steps,
                 grpo_rounds,
@@ -1106,9 +1104,9 @@ fn main() -> Result<()> {
             n_p1_p8_seeds,
             lr_joint,
             eval_only,
-        } => phase2_stages::run_phase2_stage_c(
+        } => marrow_train::run_phase2_stage_c(
             repo_root,
-            phase2_stages::StageCOpts {
+            marrow_train::StageCOpts {
                 resume_ckpt,
                 joint_steps,
                 n_wean_tasks,

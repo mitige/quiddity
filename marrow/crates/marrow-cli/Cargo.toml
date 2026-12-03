@@ -40,6 +40,7 @@ marrow-mirror = { path = "../marrow-mirror" }
 marrow-nn = { path = "../marrow-nn" }
 marrow-rsi = { path = "../marrow-rsi" }
 marrow-systemizer = { path = "../marrow-systemizer" }
+marrow-train = { path = "../marrow-train" }
 marrow-token = { path = "../marrow-token" }
 nursery = { path = "../nursery" }
 quiddity-paths = { path = "../quiddity-paths" }
@@ -48,5 +49,3 @@ rand_xoshiro.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
-[dev-dependencies]
-tempfile.workspace = true
