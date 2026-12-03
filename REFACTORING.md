@@ -14,19 +14,20 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
 
 ## Priority Matrix
 
-| Priority | Theme | Estimated Effort |
-|---|---|---|
-| **P0** | Security, Rust 2024 soundness, streaming UTF-8 bug, silent failure diagnostics | ~1–2 days |
-| **P1** | Portability (remove hardcoded `/home/yes`, `compute_86`, NixOS-only assumptions, unify workspaces) | ~2–3 days |
-| **P2** | Modularity (decompose `marrow-cli`, `model.rs`, `cuda_src.rs`, `engine.rs`, `moe.rs`; quarantine Phase I legacy) | ~4–6 days |
-| **P3** | Harness runtime intelligence (wire real `HomeostaticDrives`/`CCS`, learned MoE router, Pulley unit-test execution) | ~3–5 days |
-| **P4** | CI/CD, observability, and Phase III scaling (breaking the ~3M-token from-scratch data floor) | Ongoing |
+| Priority | Theme | Estimated Effort | Status |
+|---|---|---|---|
+| **P0** | Security, Rust 2024 soundness, streaming UTF-8 bug, silent failure diagnostics | ~1–2 days | ✅ Done |
+| **P1** | Portability (remove hardcoded `/home/yes`, `compute_86`, NixOS-only assumptions, unify workspaces) | ~2–3 days | ✅ Done |
+| **P2** | Modularity (decompose `marrow-cli`, `model.rs`, `cuda_src.rs`, `engine.rs`, `moe.rs`; quarantine Phase I legacy) | ~4–6 days | Todo |
+| **P3** | Harness runtime intelligence (wire real `HomeostaticDrives`/`CCS`, learned MoE router, Pulley unit-test execution) | ~3–5 days | Todo |
+| **P4** | CI/CD, observability, and Phase III scaling (breaking the ~3M-token from-scratch data floor) | Ongoing | Todo |
 
 ---
 
 ## P0 — Security, Soundness & Correctness (Fix First)
 
 ### P0-1. Harness reads the *private* Ed25519 signing key just to derive the *public* verifying key
+- **Status:** ✅ Done in `b77d42d` (branch `refactor/p0-p1`).
 - **Location:** [`harness/src/engine.rs:123-133`](harness/src/engine.rs)
 - **Current behavior:** `load_founder_verifying_key()` opens `results/founder_private/founder_ed25519.hex` (a 32-byte private key, excluded from Git), constructs a `SigningKey`, and calls `sk.verifying_key()`. When the private key is absent (e.g. on any freshly cloned dev machine), `verify_pk` silently becomes `None` and Ed25519 signature verification is skipped (only SHA-256 integrity checks still run).
 - **Why it matters:** A runtime/verifier should **never** touch or require a private signing key on disk.
@@ -36,6 +37,7 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
   3. Restrict `results/founder_private/` strictly to offline signing commands in `marrow-cli`.
 
 ### P0-2. Rust 2024 UB: `unsafe { std::env::set_var(...) }` called from a worker thread
+- **Status:** ✅ Done in `98b2547` (branch `refactor/p0-p1`).
 - **Location:** [`marrow/crates/marrow-cuda/src/lib.rs:58-65`](marrow/crates/marrow-cuda/src/lib.rs)
 - **Current behavior:** `CudaEnv::new(0)` executes `unsafe { std::env::set_var("CUBLAS_WORKSPACE_CONFIG", ":4096:8"); }` if unset. In `haec-harness`, `CudaEnv::new(0)` is called inside the background `haec-gpu-engine` thread ([`harness/src/engine.rs:145,325`](harness/src/engine.rs)) while the Rune UI main thread is already active and reading environment variables. Mutating process env concurrently with other threads is Undefined Behavior on POSIX/glibc.
 - **Target design:**
@@ -43,11 +45,13 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
   - In `CudaEnv::new()`, only *check* `std::env::var("CUBLAS_WORKSPACE_CONFIG")` and log a warning or return an error in strict deterministic mode rather than mutating process env.
 
 ### P0-3. Multi-byte UTF-8 corruption across HTTP chunk boundaries in SSE streaming
+- **Status:** ✅ Done in `0977216` (branch `refactor/p0-p1`).
 - **Location:** [`harness/src/moe.rs:1051`](harness/src/moe.rs)
 - **Current behavior:** In chunked transfer decoding, each raw HTTP chunk is decoded immediately with `sse_buf.push_str(&String::from_utf8_lossy(&chunk_bytes))`. If `llama-server` flushes a chunk boundary mid-character (common with `·`, `—`, `…`, math symbols, or non-ASCII text), `from_utf8_lossy` permanently replaces the split bytes with `U+FFFD` (``).
 - **Target design:** Buffer raw `Vec<u8>` until `\n` (0x0A, which can never appear inside a multi-byte UTF-8 sequence), drain complete byte lines, and decode each complete line via `String::from_utf8_lossy(&line_bytes)`. Add a unit test splitting a 3-byte UTF-8 sequence across two chunks.
 
 ### P0-4. Shared `/tmp/haec_harness_rustc` collision & silent `llama-server` stderr
+- **Status:** ✅ Done in `2c12aa4` (branch `refactor/p0-p1`).
 - **Locations:** [`harness/src/engine.rs:320`](harness/src/engine.rs), [`harness/src/moe.rs:679-681`](harness/src/moe.rs)
 - **Current behavior:**
   - Every `haec-harness` instance shares `std::env::temp_dir().join("haec_harness_rustc")`, causing filename collisions if two harness instances or tests run concurrently.
@@ -57,6 +61,7 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
   - Redirect `llama-server` stderr to a bounded log file (`$XDG_STATE_HOME/quiddity/llama-server.log` or an in-memory ring buffer thread) and attach the last 20 lines to any boot error.
 
 ### P0-5. Double `NvmlMonitor::init(0)` & error-path NVML shutdown leak
+- **Status:** ✅ Done in `9d59a46` (branch `refactor/p0-p1`).
 - **Locations:** [`harness/src/engine.rs:301`](harness/src/engine.rs), [`marrow/crates/marrow-cuda/src/lib.rs:82`](marrow/crates/marrow-cuda/src/lib.rs), [`marrow/crates/marrow-cuda/src/nvml.rs:81-124`](marrow/crates/marrow-cuda/src/nvml.rs)
 - **Current behavior:** `EngineWorker::handle_boot()` initializes `NvmlMonitor::init(0)`, and `CudaEnv::new(0)` initializes a second `NvmlMonitor::init(0)`. Furthermore, inside `NvmlMonitor::init()`, if `nvmlInit_v2` succeeds but `nvmlDeviceGetHandleByIndex` fails at line 121, `nvmlShutdown()` is never called.
 - **Target design:** Reuse `cuda.nvml` inside `EngineWorker` (eliminate the duplicate handle), and wrap `nvmlInit_v2` in a small RAII guard inside `NvmlMonitor::init()` so early `?` returns still invoke `nvmlShutdown()`.
@@ -66,6 +71,7 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
 ## P1 — Portability, Workspace Unification & Build Hygiene
 
 ### P1-1. Remove 30+ hardcoded `/home/yes/last day on earth` paths
+- **Status:** ✅ Done in `f3948d6` (branch `refactor/p0-p1`).
 - **Locations:**
   - [`marrow/crates/marrow-cuda/src/provenance.rs:136`](marrow/crates/marrow-cuda/src/provenance.rs)
   - [`marrow/crates/marrow-cli/src/main.rs:116,121,150,183,200,789,801,857,859`](marrow/crates/marrow-cli/src/main.rs)
@@ -81,6 +87,7 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
   4. Return a clear `anyhow::Error` instead of falling back to `/home/yes/...`.
 
 ### P1-2. Generalize hardcoded RTX 3060 (`compute_86`) & NixOS driver paths
+- **Status:** ✅ Done in `4787ecb` (branch `refactor/p0-p1`). Overrides: `MARROW_CUDA_ARCH` (NVRTC target, min `sm_80`) and `MARROW_VRAM_CAP_MIB`.
 - **Locations:**
   - [`marrow/crates/marrow-cuda/src/lib.rs:26,159,176`](marrow/crates/marrow-cuda/src/lib.rs): `DEFAULT_ARCH = "compute_86"` hardcoded for NVRTC compilation.
   - [`marrow/crates/marrow-cuda/src/nvml.rs:8`](marrow/crates/marrow-cuda/src/nvml.rs): `VRAM_HARD_CAP_BYTES = 10_752 MiB` hardcoded (fine as a default for 12 GB GPUs, should be configurable via env/config for 8 GB / 16 GB / 24 GB GPUs).
@@ -93,6 +100,7 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
   - Populate `telemetry.gpu_name` from `CudaEnv::device_info()`.
 
 ### P1-3. Unify the two Cargo workspaces & Nix flakes
+- **Status:** ✅ Done in `51d448d` (branch `refactor/p0-p1`). Root `Cargo.toml` / `Cargo.lock` / `target/` / `flake.nix` / `deny.toml`; the dalek `serial` backend is now set via `[env]` in `.cargo/config.toml` so it survives `RUSTFLAGS`. `packages.{marrow,haec-harness}` not added yet (need git `outputHashes`); the flake has not been evaluated by `nix flake check` yet.
 - **Locations:** [`marrow/Cargo.toml`](marrow/Cargo.toml) + [`marrow/flake.nix`](marrow/flake.nix) vs [`harness/Cargo.toml`](harness/Cargo.toml) + [`harness/flake.nix`](harness/flake.nix)
 - **Current behavior:** `marrow` and `harness` are separate Cargo workspaces with duplicate `Cargo.lock`, duplicate `flake.nix` CUDA 13.5 boilerplate, and **two separate `target/` directories (~4.0 GB + ~4.6 GB = 8.6 GB on disk!)** rebuilding identical `marrow-*` crates twice.
 - **Target design:**
@@ -101,11 +109,13 @@ Because `quiddity` was built across intensive rapid research rounds (Phase I `R0
   - Note: Check `harness/Cargo.toml:14,38-46` — `rune` is pinned to git rev `4525bf1` with 7 `[patch.crates-io]` entries; keep those patches scoped cleanly at the root workspace.
 
 ### P1-4. Atomic NVRTC PTX cache writes
+- **Status:** ✅ Done in `5ddb0d5` (branch `refactor/p0-p1`).
 - **Location:** [`marrow/crates/marrow-cuda/src/lib.rs:171-185`](marrow/crates/marrow-cuda/src/lib.rs)
 - **Current behavior:** `fs::write(&cache_file, &src_text)` writes directly to `~/.cache/marrow/nvrtc/{name}_{hash}.ptx`. Parallel test processes can observe partially written PTX files and fail `load_module`.
 - **Target design:** Write to `{cache_file}.{pid}.tmp` and atomically `fs::rename` into place.
 
 ### P1-5. Eliminate unnecessary `unsafe` slice casts in checkpoint serialization
+- **Status:** ✅ Done in `9a5af35` (branch `refactor/p0-p1`).
 - **Location:** [`marrow/crates/marrow-nn/src/checkpoint.rs:42-70`](marrow/crates/marrow-nn/src/checkpoint.rs)
 - **Current behavior:** Hand-rolled `unsafe { std::slice::from_raw_parts(...) }` and `copy_nonoverlapping` for `f32`/`bf16` serialization, even though `half` already has `features = ["bytemuck"]` enabled in `Cargo.toml`.
 - **Target design:** Replace with `bytemuck::cast_slice` / `bytemuck::pod_collect_to_vec` (zero `unsafe`, explicit alignment handling).
