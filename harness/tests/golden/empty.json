@@ -1,0 +1,379 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "human",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "←",
+                  "role": "label"
+                }
+              ],
+              "key": "sidebar-close",
+              "name": "Collapse sidebar",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "+",
+                  "role": "label"
+                },
+                {
+                  "name": "new chat",
+                  "role": "label"
+                },
+                {
+                  "name": "ctrl n",
+                  "role": "label"
+                }
+              ],
+              "key": "sidebar-new-chat",
+              "name": "New chat",
+              "role": "button"
+            },
+            {
+              "name": "recent",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "new chat",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "sess-1",
+                  "name": "new chat",
+                  "role": "button"
+                }
+              ],
+              "key": "sidebar-sessions-scroll",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "name": "checkpoints",
+              "role": "label"
+            },
+            {
+              "name": "40.6m bf16",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "m6_final",
+                  "role": "label"
+                },
+                {
+                  "name": "sig",
+                  "role": "label"
+                }
+              ],
+              "key": "ckpt-haec_v2_m6_final",
+              "name": "m6_final sig",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "m4_weaned",
+                  "role": "label"
+                },
+                {
+                  "name": "sig",
+                  "role": "label"
+                }
+              ],
+              "key": "ckpt-haec_v2_m4_weaned",
+              "name": "m4_weaned sig",
+              "role": "button"
+            },
+            {
+              "name": "moe · qwen3.8 4b+9b (max 1)",
+              "role": "label"
+            },
+            {
+              "name": "gpu · zero-escape",
+              "role": "label"
+            }
+          ],
+          "key": "sidebar",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "haec-moe · qwen3.8 4b+9b (max 1) · m6_final",
+                  "role": "label"
+                },
+                {
+                  "name": "ready",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "topbar-telemetry-toggle",
+                  "name": "Toggle telemetry",
+                  "role": "button"
+                }
+              ],
+              "key": "topbar",
+              "role": "group"
+            },
+            {
+              "children": [
+                {
+                  "name": "human",
+                  "role": "label"
+                },
+                {
+                  "name": "haec-moe · qwen3.8 4b+9b (max 1) + haec-s2 40.6m · m6_final · ed25519",
+                  "role": "label"
+                },
+                {
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-up",
+                        "scroll-down",
+                        "set-scroll-offset"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "click",
+                            "focus",
+                            "set-value",
+                            "replace-selected-text",
+                            "set-text-selection",
+                            "scroll-into-view"
+                          ],
+                          "key": "composer-input",
+                          "name": "Message haec",
+                          "placeholder": "ask haec anything — rust, logic, local kb…",
+                          "role": "multiline-text-input",
+                          "value": ""
+                        }
+                      ],
+                      "key": "scroll",
+                      "role": "scroll-view",
+                      "states": [
+                        "clips"
+                      ]
+                    },
+                    {
+                      "actions": [
+                        "click"
+                      ],
+                      "children": [
+                        {
+                          "name": "moe",
+                          "role": "label"
+                        },
+                        {
+                          "name": "4b·9b·haec",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "pill-expert",
+                      "name": "moe 4b·9b·haec",
+                      "role": "button"
+                    },
+                    {
+                      "actions": [
+                        "click"
+                      ],
+                      "children": [
+                        {
+                          "name": "adaptive",
+                          "role": "label"
+                        },
+                        {
+                          "name": "kl 2..8",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "pill-mode",
+                      "name": "adaptive kl 2..8",
+                      "role": "button"
+                    },
+                    {
+                      "actions": [
+                        "click"
+                      ],
+                      "children": [
+                        {
+                          "name": "rag",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "pill-rag",
+                      "name": "rag",
+                      "role": "button"
+                    },
+                    {
+                      "actions": [
+                        "click"
+                      ],
+                      "children": [
+                        {
+                          "name": "verify",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "pill-verify",
+                      "name": "verify",
+                      "role": "button"
+                    },
+                    {
+                      "name": "shift+enter ↵",
+                      "role": "label"
+                    },
+                    {
+                      "children": [
+                        {
+                          "name": "↑",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "composer-send",
+                      "name": "Send message",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "composer-card",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "rust",
+                      "role": "label"
+                    },
+                    {
+                      "name": "write a no_std binary search in rust",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "starter-0",
+                  "name": "rust write a no_std binary search in rust",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "reason",
+                      "role": "label"
+                    },
+                    {
+                      "name": "solve a multi-step logic puzzle",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "starter-1",
+                  "name": "reason solve a multi-step logic puzzle",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "rag",
+                      "role": "label"
+                    },
+                    {
+                      "name": "look up local marrow architecture",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "starter-2",
+                  "name": "rag look up local marrow architecture",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "axiom a4",
+                      "role": "label"
+                    },
+                    {
+                      "name": "test calibrated epistemic refusal",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "starter-3",
+                  "name": "axiom a4 test calibrated epistemic refusal",
+                  "role": "button"
+                }
+              ],
+              "key": "empty-hero",
+              "role": "group"
+            }
+          ],
+          "key": "main-pane",
+          "role": "group"
+        }
+      ],
+      "key": "root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

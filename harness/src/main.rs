@@ -11,6 +11,8 @@ mod parser;
 mod state;
 mod storage;
 mod theme;
+#[cfg(test)]
+mod ui_tests;
 mod views;
 
 use rune::{App, AppSpec, Cursor, Cx, El, Key, KeyEvent, Tx, col, el, row, spacer, text};

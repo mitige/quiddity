@@ -218,6 +218,11 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
 - **Location:** [`harness/src/state.rs:1`](harness/src/state.rs)
 - Remove crate-wide `#![allow(dead_code)]` (keep `#[allow(dead_code)]` only on specific test/demo helpers if needed).
 - Add headless `--scene` golden-snapshot checks and streaming-parser fuzz tests (malformed nested tags, unclosed fences, multi-byte UTF-8).
+- **Status:** ✅ Done (branch `refactor/p3`).
+  - The crate-wide allow is gone and the crate builds under `-D warnings` without a single local allow.
+  - Removing the allow exposed a real bug. A boot failure reported the phase as `ready`; it now reports `error: …`.
+  - `fuzzed_streams_never_panic_or_leak_tags` runs 3 000 seeded inputs (broken tags, fences, CJK, emoji, combining marks, CRLF). It parses every char-boundary prefix in streaming mode. It checks three things: no structural tag leaks into prose, code indices stay contiguous, and a held-back partial tag renders like the prefix before it.
+  - `harness/src/ui_tests.rs` mounts both demo scenes in a windowless `rune::Runtime`. It compares their accessibility trees with `harness/tests/golden/*.json` (accept a change with `RUNE_BLESS=1`). It also checks the sidebar and telemetry toggles and the failed-boot top bar through `AppState::apply_engine_event`.
 
 ---
 

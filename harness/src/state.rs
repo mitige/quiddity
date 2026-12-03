@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -856,219 +854,229 @@ impl AppState {
         }
 
         for ev in events {
-            match ev {
-                EngineEvent::CheckpointsDiscovered { checkpoints } => {
-                    if !checkpoints.is_empty() {
-                        self.checkpoints = checkpoints;
+            self.apply_engine_event(ev);
+        }
+        true
+    }
+
+    /// Folds one worker event into the UI state.
+    pub fn apply_engine_event(&mut self, ev: EngineEvent) {
+        match ev {
+            EngineEvent::CheckpointsDiscovered { checkpoints } => {
+                if !checkpoints.is_empty() {
+                    self.checkpoints = checkpoints;
+                }
+            }
+            EngineEvent::SessionsLoaded { mut sessions } => {
+                if !sessions.is_empty() {
+                    let mut max_id = self.next_id;
+                    for s in &mut sessions {
+                        max_id = max_id.max(s.id + 1);
+                        for m in &s.messages {
+                            max_id = max_id.max(m.id + 1);
+                        }
+                        s.reparse_all();
+                    }
+                    self.next_id = max_id;
+                    // Keep a fresh empty chat at the top if current session has no messages yet.
+                    if self.active_session().is_some_and(|s| s.messages.is_empty()) {
+                        let cur_id = self.active_session_id;
+                        let mut merged = Vec::with_capacity(sessions.len() + 1);
+                        merged.push(Session::empty(cur_id));
+                        for s in sessions {
+                            if s.id != cur_id && !s.messages.is_empty() {
+                                merged.push(s);
+                            }
+                        }
+                        self.sessions = merged;
+                    } else {
+                        self.sessions = sessions;
+                        if let Some(first) = self.sessions.first() {
+                            self.active_session_id = first.id;
+                        }
                     }
                 }
-                EngineEvent::SessionsLoaded { mut sessions } => {
-                    if !sessions.is_empty() {
-                        let mut max_id = self.next_id;
-                        for s in &mut sessions {
-                            max_id = max_id.max(s.id + 1);
-                            for m in &s.messages {
-                                max_id = max_id.max(m.id + 1);
-                            }
-                            s.reparse_all();
-                        }
-                        self.next_id = max_id;
-                        // Keep a fresh empty chat at the top if current session has no messages yet.
-                        if self.active_session().is_some_and(|s| s.messages.is_empty()) {
-                            let cur_id = self.active_session_id;
-                            let mut merged = Vec::with_capacity(sessions.len() + 1);
-                            merged.push(Session::empty(cur_id));
-                            for s in sessions {
-                                if s.id != cur_id && !s.messages.is_empty() {
-                                    merged.push(s);
-                                }
-                            }
-                            self.sessions = merged;
-                        } else {
-                            self.sessions = sessions;
-                            if let Some(first) = self.sessions.first() {
-                                self.active_session_id = first.id;
-                            }
-                        }
-                    }
+            }
+            EngineEvent::PhaseChanged(phase) => {
+                self.telemetry.phase = phase;
+            }
+            EngineEvent::Ready {
+                checkpoint,
+                short_label,
+                signed,
+                params_m,
+                moe_active,
+                moe_status,
+                rag_docs,
+                episodic_count,
+                haec_std_mods,
+                vram_used_mib,
+                vram_total_mib,
+                power_w,
+                temp_c,
+                gpu_name,
+            } => {
+                self.telemetry.phase = EnginePhase::Ready;
+                self.telemetry.active_checkpoint = checkpoint;
+                self.telemetry.active_short = short_label;
+                self.telemetry.checkpoint_signed = signed;
+                self.telemetry.params_m = params_m;
+                self.telemetry.moe_active = moe_active;
+                self.telemetry.moe_status = moe_status;
+                self.telemetry.rag_docs = rag_docs;
+                self.telemetry.episodic_count = episodic_count;
+                self.telemetry.haec_std_mods = haec_std_mods;
+                self.telemetry.vram_used_mib = vram_used_mib;
+                self.telemetry.vram_total_mib = vram_total_mib;
+                self.telemetry.power_w = power_w;
+                self.telemetry.temp_c = temp_c;
+                self.telemetry.gpu_name = gpu_name;
+                self.status_banner = None;
+            }
+            EngineEvent::RouteSelected {
+                session_id,
+                msg_id,
+                expert_badge,
+                k_current,
+                entropy,
+            } => {
+                self.telemetry.phase = EnginePhase::Generating;
+                self.telemetry.last_route = expert_badge.clone();
+                self.telemetry.k_current = k_current;
+                self.telemetry.entropy = entropy;
+                if let Some(sess) = self.sessions.iter_mut().find(|s| s.id == session_id)
+                    && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
+                {
+                    msg.expert_badge = expert_badge;
                 }
-                EngineEvent::PhaseChanged(phase) => {
-                    self.telemetry.phase = phase;
+            }
+            EngineEvent::StreamUpdate {
+                session_id,
+                msg_id,
+                raw_text,
+                k_current,
+                mean_k,
+                tokens_out,
+                tok_per_s,
+                entropy,
+                elapsed_s,
+                thinking_s,
+            } => {
+                self.telemetry.phase = EnginePhase::Generating;
+                self.telemetry.k_current = k_current;
+                self.telemetry.tok_per_s = tok_per_s;
+                self.telemetry.entropy = entropy;
+                if let Some(sess) = self.sessions.iter_mut().find(|s| s.id == session_id)
+                    && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
+                {
+                    msg.raw = raw_text;
+                    msg.mean_k = mean_k;
+                    msg.tokens_out = tokens_out;
+                    msg.tok_per_s = tok_per_s;
+                    msg.elapsed_s = elapsed_s;
+                    msg.thinking_s = thinking_s;
+                    msg.streaming = true;
+                    msg.reparse();
                 }
-                EngineEvent::Ready {
-                    checkpoint,
-                    short_label,
-                    signed,
-                    params_m,
-                    moe_active,
-                    moe_status,
-                    rag_docs,
-                    episodic_count,
-                    haec_std_mods,
-                    vram_used_mib,
-                    vram_total_mib,
-                    power_w,
-                    temp_c,
-                    gpu_name,
-                } => {
-                    self.telemetry.phase = EnginePhase::Ready;
-                    self.telemetry.active_checkpoint = checkpoint;
-                    self.telemetry.active_short = short_label;
-                    self.telemetry.checkpoint_signed = signed;
-                    self.telemetry.params_m = params_m;
-                    self.telemetry.moe_active = moe_active;
-                    self.telemetry.moe_status = moe_status;
-                    self.telemetry.rag_docs = rag_docs;
-                    self.telemetry.episodic_count = episodic_count;
-                    self.telemetry.haec_std_mods = haec_std_mods;
+            }
+            EngineEvent::GenerationDone {
+                session_id,
+                msg_id,
+                raw_text,
+                expert_badge,
+                auto_repairs,
+                mean_k,
+                tokens_out,
+                tok_per_s,
+                entropy,
+                elapsed_s,
+                thinking_s,
+                ccs,
+                craving,
+                dom_hack,
+                vram_used_mib,
+                power_w,
+                temp_c,
+                episodic_count,
+            } => {
+                self.telemetry.phase = EnginePhase::Ready;
+                self.telemetry.last_route = expert_badge.clone();
+                self.telemetry.tok_per_s = tok_per_s;
+                self.telemetry.entropy = entropy;
+                self.telemetry.ccs = ccs;
+                self.telemetry.craving = craving;
+                self.telemetry.dom_hack = dom_hack;
+                self.telemetry.episodic_count = episodic_count;
+                if vram_used_mib > 0.0 {
                     self.telemetry.vram_used_mib = vram_used_mib;
-                    self.telemetry.vram_total_mib = vram_total_mib;
+                }
+                if power_w > 0.0 {
                     self.telemetry.power_w = power_w;
+                }
+                if temp_c > 0 {
                     self.telemetry.temp_c = temp_c;
-                    self.telemetry.gpu_name = gpu_name;
-                    self.status_banner = None;
                 }
-                EngineEvent::RouteSelected {
-                    session_id,
-                    msg_id,
-                    expert_badge,
-                    k_current,
-                    entropy,
-                } => {
-                    self.telemetry.phase = EnginePhase::Generating;
-                    self.telemetry.last_route = expert_badge.clone();
-                    self.telemetry.k_current = k_current;
-                    self.telemetry.entropy = entropy;
-                    if let Some(sess) = self.sessions.iter_mut().find(|s| s.id == session_id)
-                        && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
-                    {
-                        msg.expert_badge = expert_badge;
+                if let Some(sess) = self.sessions.iter_mut().find(|s| s.id == session_id)
+                    && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
+                {
+                    msg.raw = raw_text;
+                    msg.expert_badge = expert_badge;
+                    msg.auto_repairs = auto_repairs;
+                    msg.mean_k = mean_k;
+                    msg.tokens_out = tokens_out;
+                    msg.tok_per_s = tok_per_s;
+                    msg.elapsed_s = elapsed_s;
+                    msg.thinking_s = thinking_s;
+                    msg.streaming = false;
+                    msg.reparse();
+                    // Keep `<think>` gracefully collapsed once a visible answer exists (DeepSeek UX),
+                    // or keep expanded if the entire reply was inside `<think>`.
+                    let has_visible_answer = msg.segments.iter().any(|seg| {
+                        matches!(seg, MessageSegment::Text(t) if !t.trim().is_empty())
+                            || matches!(seg, MessageSegment::Code { .. })
+                    });
+                    if has_visible_answer {
+                        msg.think_collapsed = true;
                     }
                 }
-                EngineEvent::StreamUpdate {
-                    session_id,
-                    msg_id,
-                    raw_text,
-                    k_current,
-                    mean_k,
-                    tokens_out,
-                    tok_per_s,
-                    entropy,
-                    elapsed_s,
-                    thinking_s,
-                } => {
-                    self.telemetry.phase = EnginePhase::Generating;
-                    self.telemetry.k_current = k_current;
-                    self.telemetry.tok_per_s = tok_per_s;
-                    self.telemetry.entropy = entropy;
-                    if let Some(sess) = self.sessions.iter_mut().find(|s| s.id == session_id)
-                        && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
-                    {
-                        msg.raw = raw_text;
-                        msg.mean_k = mean_k;
-                        msg.tokens_out = tokens_out;
-                        msg.tok_per_s = tok_per_s;
-                        msg.elapsed_s = elapsed_s;
-                        msg.thinking_s = thinking_s;
-                        msg.streaming = true;
-                        msg.reparse();
-                    }
-                }
-                EngineEvent::GenerationDone {
-                    session_id,
-                    msg_id,
-                    raw_text,
-                    expert_badge,
-                    auto_repairs,
-                    mean_k,
-                    tokens_out,
-                    tok_per_s,
-                    entropy,
-                    elapsed_s,
-                    thinking_s,
-                    ccs,
-                    craving,
-                    dom_hack,
-                    vram_used_mib,
-                    power_w,
-                    temp_c,
-                    episodic_count,
-                } => {
+                self.persist_sessions();
+            }
+            EngineEvent::CodeVerified {
+                session_id,
+                msg_id,
+                code_idx,
+                status,
+                rustc_calls,
+            } => {
+                self.telemetry.rustc_calls = rustc_calls;
+                if self.telemetry.phase == EnginePhase::Verifying {
                     self.telemetry.phase = EnginePhase::Ready;
-                    self.telemetry.last_route = expert_badge.clone();
-                    self.telemetry.tok_per_s = tok_per_s;
-                    self.telemetry.entropy = entropy;
-                    self.telemetry.ccs = ccs;
-                    self.telemetry.craving = craving;
-                    self.telemetry.dom_hack = dom_hack;
-                    self.telemetry.episodic_count = episodic_count;
-                    if vram_used_mib > 0.0 {
-                        self.telemetry.vram_used_mib = vram_used_mib;
-                    }
-                    if power_w > 0.0 {
-                        self.telemetry.power_w = power_w;
-                    }
-                    if temp_c > 0 {
-                        self.telemetry.temp_c = temp_c;
-                    }
-                    if let Some(sess) = self.sessions.iter_mut().find(|s| s.id == session_id)
-                        && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
-                    {
-                        msg.raw = raw_text;
-                        msg.expert_badge = expert_badge;
-                        msg.auto_repairs = auto_repairs;
-                        msg.mean_k = mean_k;
-                        msg.tokens_out = tokens_out;
-                        msg.tok_per_s = tok_per_s;
-                        msg.elapsed_s = elapsed_s;
-                        msg.thinking_s = thinking_s;
-                        msg.streaming = false;
-                        msg.reparse();
-                        // Keep `<think>` gracefully collapsed once a visible answer exists (DeepSeek UX),
-                        // or keep expanded if the entire reply was inside `<think>`.
-                        let has_visible_answer = msg.segments.iter().any(|seg| {
-                            matches!(seg, MessageSegment::Text(t) if !t.trim().is_empty())
-                                || matches!(seg, MessageSegment::Code { .. })
-                        });
-                        if has_visible_answer {
-                            msg.think_collapsed = true;
-                        }
-                    }
-                    self.persist_sessions();
                 }
-                EngineEvent::CodeVerified {
-                    session_id,
-                    msg_id,
-                    code_idx,
-                    status,
-                    rustc_calls,
-                } => {
-                    self.telemetry.rustc_calls = rustc_calls;
-                    if self.telemetry.phase == EnginePhase::Verifying {
-                        self.telemetry.phase = EnginePhase::Ready;
-                    }
-                    if let Some(sess) = self.sessions.iter_mut().find(|s| s.id == session_id)
-                        && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
-                    {
-                        msg.code_verifies.insert(code_idx, status);
-                    }
-                    self.persist_sessions();
+                if let Some(sess) = self.sessions.iter_mut().find(|s| s.id == session_id)
+                    && let Some(msg) = sess.messages.iter_mut().find(|m| m.id == msg_id)
+                {
+                    msg.code_verifies.insert(code_idx, status);
                 }
-                EngineEvent::Error { message } => {
-                    self.telemetry.phase = EnginePhase::Ready;
-                    self.status_banner = Some(message);
-                    for sess in &mut self.sessions {
-                        for m in &mut sess.messages {
-                            if m.streaming {
-                                m.streaming = false;
-                                m.reparse();
-                            }
+                self.persist_sessions();
+            }
+            EngineEvent::Error { message } => {
+                // A failed boot leaves no model to serve, so the top bar must not say ready.
+                self.telemetry.phase = if self.telemetry.phase == EnginePhase::Booting {
+                    EnginePhase::Error(message.clone())
+                } else {
+                    EnginePhase::Ready
+                };
+                self.status_banner = Some(message);
+                for sess in &mut self.sessions {
+                    for m in &mut sess.messages {
+                        if m.streaming {
+                            m.streaming = false;
+                            m.reparse();
                         }
                     }
                 }
             }
         }
-        true
     }
 }
 

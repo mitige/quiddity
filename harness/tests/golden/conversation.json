@@ -1,0 +1,677 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "name": "human",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "←",
+                  "role": "label"
+                }
+              ],
+              "key": "sidebar-close",
+              "name": "Collapse sidebar",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "+",
+                  "role": "label"
+                },
+                {
+                  "name": "new chat",
+                  "role": "label"
+                },
+                {
+                  "name": "ctrl n",
+                  "role": "label"
+                }
+              ],
+              "key": "sidebar-new-chat",
+              "name": "New chat",
+              "role": "button"
+            },
+            {
+              "name": "recent",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "write a no_std binary search in…",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "×",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "sess-del-1",
+                      "name": "Delete session",
+                      "role": "button"
+                    }
+                  ],
+                  "key": "sess-1",
+                  "name": "write a no_std binary search in…",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "three mislabeled fruit boxes",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "sess-2",
+                  "name": "three mislabeled fruit boxes",
+                  "role": "button"
+                }
+              ],
+              "key": "sidebar-sessions-scroll",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "name": "checkpoints",
+              "role": "label"
+            },
+            {
+              "name": "40.6m bf16",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "m6_final",
+                  "role": "label"
+                },
+                {
+                  "name": "sig",
+                  "role": "label"
+                }
+              ],
+              "key": "ckpt-haec_v2_m6_final",
+              "name": "m6_final sig",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "m4_weaned",
+                  "role": "label"
+                },
+                {
+                  "name": "sig",
+                  "role": "label"
+                }
+              ],
+              "key": "ckpt-haec_v2_m4_weaned",
+              "name": "m4_weaned sig",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "m3_rust",
+                  "role": "label"
+                },
+                {
+                  "name": "sig",
+                  "role": "label"
+                }
+              ],
+              "key": "ckpt-haec_v2_m3_rust",
+              "name": "m3_rust sig",
+              "role": "button"
+            },
+            {
+              "name": "moe · qwen3.8 4b+9b (max 1)",
+              "role": "label"
+            },
+            {
+              "name": "rtx 3060 · zero-escape",
+              "role": "label"
+            }
+          ],
+          "key": "sidebar",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "haec-moe · qwen3.8 4b+9b (max 1) · m6_final",
+                  "role": "label"
+                },
+                {
+                  "name": "ready",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "key": "topbar-telemetry-toggle",
+                  "name": "Toggle telemetry",
+                  "role": "button"
+                }
+              ],
+              "key": "topbar",
+              "role": "group"
+            },
+            {
+              "children": [
+                {
+                  "name": "k",
+                  "role": "label"
+                },
+                {
+                  "name": "8/8",
+                  "role": "label"
+                },
+                {
+                  "name": "·",
+                  "role": "label"
+                },
+                {
+                  "name": "speed",
+                  "role": "label"
+                },
+                {
+                  "name": "42.6 tok/s",
+                  "role": "label"
+                },
+                {
+                  "name": "·",
+                  "role": "label"
+                },
+                {
+                  "name": "H",
+                  "role": "label"
+                },
+                {
+                  "name": "0.42",
+                  "role": "label"
+                },
+                {
+                  "name": "·",
+                  "role": "label"
+                },
+                {
+                  "name": "ccs",
+                  "role": "label"
+                },
+                {
+                  "name": "0.78",
+                  "role": "label"
+                },
+                {
+                  "name": "·",
+                  "role": "label"
+                },
+                {
+                  "name": "crav",
+                  "role": "label"
+                },
+                {
+                  "name": "0.14",
+                  "role": "label"
+                },
+                {
+                  "name": "·",
+                  "role": "label"
+                },
+                {
+                  "name": "vram",
+                  "role": "label"
+                },
+                {
+                  "name": "6.3/12.0g",
+                  "role": "label"
+                },
+                {
+                  "name": "·",
+                  "role": "label"
+                },
+                {
+                  "name": "gpu",
+                  "role": "label"
+                },
+                {
+                  "name": "88w 55°c",
+                  "role": "label"
+                },
+                {
+                  "name": "kb 1580 · ep 14 · std 36 · qwen3.8 4b+9b (max 1)",
+                  "role": "label"
+                }
+              ],
+              "key": "telemetry-bar",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "Write a clean `#![no_std]` Rust function `pub fn solve(xs: &[i32], target: i32) -> i32` that returns the index of `target` in sorted slice `xs` or `-1` if absent. Use zero unsafe.",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "msg-10",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "haec",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "moe → qwen3.8-9b (9b 69% · oracle 18%) · rust+oracle",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "thought for 0.6s · k̄=7.4",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "↓",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "think-toggle-11-0",
+                      "name": "thought for 0.6s · k̄=7.4 ↓",
+                      "role": "button"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "We need a `#![no_std]` binary search over a sorted `&[i32]` returning `i32` (`-1` if not found). Avoid `lo + hi` overflow by computing `lo + (hi - lo) / 2`, check empty slices cleanly, and use zero `unsafe`.",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "retrieve",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "\"rust no_std binary_search overflow mid\" · 1 doc",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "→",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ret-toggle-11-0",
+                      "name": "retrieve \"rust no_std binary_search overflow mid\" · 1 doc →",
+                      "role": "button"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "Here is a zero-`unsafe`, overflow-safe `#![no_std]` binary search implementation:",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "rust",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "verified · no_std · 518b · 0w · 142ms",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "click",
+                            "scroll-into-view"
+                          ],
+                          "children": [
+                            {
+                              "actions": [
+                                "scroll-into-view"
+                              ],
+                              "name": "verify",
+                              "role": "label"
+                            }
+                          ],
+                          "key": "verify-11-0",
+                          "name": "verify",
+                          "role": "button"
+                        },
+                        {
+                          "actions": [
+                            "click",
+                            "scroll-into-view"
+                          ],
+                          "children": [
+                            {
+                              "actions": [
+                                "scroll-into-view"
+                              ],
+                              "name": "copy",
+                              "role": "label"
+                            }
+                          ],
+                          "key": "copy-code-11-0",
+                          "name": "copy",
+                          "role": "button"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "pub fn solve(xs: &[i32], target: i32) -> i32 {\n    let mut lo: usize = 0;\n    let mut hi: usize = xs.len();\n    while lo < hi {\n        let mid = lo + (hi - lo) / 2;\n        let v = xs[mid];\n        if v == target {\n            return mid as i32;\n        } else if v < target {\n            lo = mid + 1;\n        } else {\n            hi = mid;\n        }\n    }\n    -1\n}",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "code-card-11-0",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "Runs in `O(log n)` time and `O(1)` stack space with no heap allocation.",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "138 tok · 42.6 tok/s · k̄=7.4",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "copy",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "copy-msg-11",
+                      "name": "copy",
+                      "role": "button"
+                    },
+                    {
+                      "actions": [
+                        "click",
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "retry",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "regen-11",
+                      "name": "retry",
+                      "role": "button"
+                    }
+                  ],
+                  "key": "msg-11",
+                  "role": "group"
+                }
+              ],
+              "key": "chat-scroll",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "children": [
+                {
+                  "actions": [
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "composer-input",
+                      "name": "Message haec",
+                      "placeholder": "ask haec anything — rust, logic, local kb…",
+                      "role": "multiline-text-input",
+                      "value": ""
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "moe",
+                      "role": "label"
+                    },
+                    {
+                      "name": "4b·9b·haec",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "pill-expert",
+                  "name": "moe 4b·9b·haec",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "adaptive",
+                      "role": "label"
+                    },
+                    {
+                      "name": "kl 2..8",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "pill-mode",
+                  "name": "adaptive kl 2..8",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "rag",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "pill-rag",
+                  "name": "rag",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "verify",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "pill-verify",
+                  "name": "verify",
+                  "role": "button"
+                },
+                {
+                  "name": "shift+enter ↵",
+                  "role": "label"
+                },
+                {
+                  "children": [
+                    {
+                      "name": "↑",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "composer-send",
+                  "name": "Send message",
+                  "role": "group"
+                }
+              ],
+              "key": "composer-card",
+              "role": "group"
+            }
+          ],
+          "key": "main-pane",
+          "role": "group"
+        }
+      ],
+      "key": "root",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

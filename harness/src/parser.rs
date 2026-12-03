@@ -544,6 +544,137 @@ mod tests {
         assert!(!parse_assistant_raw(in_code_block, false).refused);
     }
 
+    /// Tags that must never leak verbatim into a prose `Text` segment.
+    const STRUCTURAL: &[&str] = &[
+        "<think>",
+        "</think>",
+        "<retrieve>",
+        "</retrieve>",
+        "<result>",
+        "</result>",
+        "<code>",
+        "</code>",
+        "<err>",
+        "</err>",
+        "<refuse>",
+        "<eot>",
+        "<eos>",
+        "<bos>",
+        "<pad>",
+        "<assistant>",
+        "<user>",
+        "<system>",
+        "```",
+    ];
+
+    /// Building blocks for fuzzed model output: every tag, broken tag fragments, unclosed and
+    /// nested fences, and multi-byte UTF-8 (2-, 3- and 4-byte scalars, a combining mark).
+    const PIECES: &[&str] = &[
+        "<think>",
+        "</think>",
+        "<retrieve>",
+        "</retrieve>",
+        "<result>",
+        "</result>",
+        "<code>",
+        "</code>",
+        "<err>",
+        "</err>",
+        "<refuse>",
+        "<eot>",
+        "<eos>",
+        "<pad>",
+        "<user>",
+        "```",
+        "```rust\n",
+        "\n```",
+        "<",
+        ">",
+        "</",
+        "<thi",
+        "</cod",
+        "<re",
+        "`",
+        "\n",
+        " ",
+        "x < y",
+        "a > b",
+        "[doc 1]",
+        "pub fn f() {}",
+        "I don't know",
+        "é",
+        "日本語",
+        "🦀",
+        "e\u{301}",
+        "Ω≈ç",
+        "ok.",
+        "\r\n",
+    ];
+
+    fn fuzz_input(rng: &mut rand_xoshiro::Xoshiro256PlusPlus) -> String {
+        use rand::Rng;
+        let n = rng.gen_range(0..24);
+        (0..n)
+            .map(|_| PIECES[rng.gen_range(0..PIECES.len())])
+            .collect()
+    }
+
+    fn check_invariants(input: &str, parsed: &ParsedMessage, streaming: bool) {
+        let mut next_code_idx = 0usize;
+        for seg in &parsed.segments {
+            match seg {
+                MessageSegment::Text(t) => {
+                    for tag in STRUCTURAL {
+                        assert!(
+                            !t.contains(tag),
+                            "{tag:?} leaked into prose {t:?} (input {input:?}, streaming {streaming})"
+                        );
+                    }
+                }
+                MessageSegment::Code { code_idx, .. } => {
+                    assert_eq!(
+                        *code_idx, next_code_idx,
+                        "code indices skip (input {input:?})"
+                    );
+                    next_code_idx += 1;
+                }
+                _ => {}
+            }
+        }
+        // A trailing strict prefix of a known tag is held back: the stream must render exactly
+        // as if those bytes had not arrived yet.
+        if streaming
+            && let Some(lt) = input.rfind('<')
+            && KNOWN_OPENERS
+                .iter()
+                .any(|tag| tag.len() > input.len() - lt && tag.starts_with(&input[lt..]))
+            && trim_partial_tag_tail(&input[..lt]) == &input[..lt]
+        {
+            let held = parse_assistant_raw(&input[..lt], true);
+            assert_eq!(
+                format!("{:?}", parsed.segments),
+                format!("{:?}", held.segments),
+                "partial tag {:?} changed the render (input {input:?})",
+                &input[lt..]
+            );
+        }
+    }
+
+    #[test]
+    fn fuzzed_streams_never_panic_or_leak_tags() {
+        use rand::SeedableRng;
+        let mut rng = rand_xoshiro::Xoshiro256PlusPlus::seed_from_u64(0x5eed_a4);
+        for _ in 0..3_000 {
+            let input = fuzz_input(&mut rng);
+            check_invariants(&input, &parse_assistant_raw(&input, false), false);
+            for (cut, _) in input.char_indices().skip(1) {
+                let prefix = &input[..cut];
+                check_invariants(prefix, &parse_assistant_raw(prefix, true), true);
+            }
+            check_invariants(&input, &parse_assistant_raw(&input, true), true);
+        }
+    }
+
     #[test]
     fn unwraps_nested_markdown_fence_inside_code_tag_and_skips_empty() {
         let raw = "<code></code>\n<code>\n```rust\npub fn str_len(s: &str) -> usize { s.len() }\n```\n</code>";
