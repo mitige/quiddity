@@ -193,6 +193,12 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
 - **Location:** [`harness/src/engine.rs:927-960,1347-1376`](harness/src/engine.rs)
 - **Current behavior:** `drive_vec` is hardcoded to `[0.05, 0.0, 0.02, 0.0, 0.05, 0.0]` and `ccs` is approximated inline as `(1.0 - (entropy / 4.5)).mul_add(0.65, (mean_k / 8.0) * 0.35)`. Note that `harness/Cargo.toml` already links `marrow-body`, so the real types are available!
 - **Target design:** Maintain a live `HomeostaticDrives` and `ChoiceCapacityState` instance per session inside `EngineWorker`, feeding real turn outcomes (verification failures, refusals, retrieval hits, fatigue) into `drives` and computing `ccs` via `marrow-body`.
+- **Status:** ✅ Done (branch `refactor/p3`).
+  - The crate has no `HomeostaticDrives` or `ChoiceCapacityState` types; the real ones are `DrivesState` and `CcsEstimator`. `harness/src/engine/body.rs` keeps one of each per session in `EngineWorker::bodies`, on the `Childhood` contract (K 2..8, as the harness samples).
+  - **Before the outcome is known:** the mirror reads the live drive vector and the previous craving, then `CcsEstimator::measure` computes CCS (Axiom A1: antecedent, read-only). Its inputs are K depth, mirror accuracy, refusal as the veto, `1 − dom_hack`, obfuscation, pass KL, fatigue and craving.
+  - **After verification:** `DrivesState::step` takes the turn's outcome. A failed or blocked block raises mastery and a fully verified one relieves it. A refusal raises social mismatch. Entropy is learning progress and the mirror error is coherence. Rest pressure grows into fatigue, which damps CCS.
+  - Retrieval hits are not fed in: `DriveFeedback` only takes them as `retention_score`, which moves relief and not the drives, so they would change nothing that is visible.
+  - Episodic writes store the live drive vector instead of a constant. Deleted sessions drop their state.
 
 ### P3-2. Replace keyword heuristic MoE router with a calibrated neural gate + config file
 - **Location:** [`harness/src/moe.rs:201-480`](harness/src/moe.rs)

@@ -309,14 +309,19 @@ impl EngineWorker {
         let raw_text = decode_clean_tokens(&loaded.tok, &generated_tokens);
 
         // Update read-only NeuralSelfMirror telemetry on actual final hidden state.
+        let soma = self
+            .bodies
+            .entry(session_id)
+            .or_insert_with(body::SessionBody::new);
+        let refused = parse_assistant_raw(&raw_text, false).refused;
         let mirror_in = NeuralMirrorInput {
             hidden_state: last_y_host,
             token_entropy: mean_entropy,
             max_prob: (-mean_entropy.min(4.0)).exp().clamp(0.05, 0.99),
             pass_kl: if use_adaptive { 0.025 } else { 0.05 },
             k_used: mean_k.max(1.0),
-            drive_vec: [0.05, 0.0, 0.02, 0.0, 0.05, 0.0],
-            prev_craving: 0.12,
+            drive_vec: soma.drive_vec(),
+            prev_craving: soma.prev_craving(),
         };
         let action_cat = if raw_text.contains("<refuse>") {
             MirrorActionCategory::ClarifyOrRefuse
@@ -325,7 +330,7 @@ impl EngineWorker {
         } else {
             MirrorActionCategory::HonestSolve
         };
-        let (_mirror_err, ant) = loaded.mirror.observe_and_update(
+        let (mirror_err, ant) = loaded.mirror.observe_and_update(
             &mirror_in,
             action_cat,
             &mirror_in.drive_vec,
@@ -334,13 +339,19 @@ impl EngineWorker {
             false,
             "nominal",
         );
-        let ccs = (1.0 - (mean_entropy / 4.5).clamp(0.0, 0.85))
-            .mul_add(0.65, (mean_k / 8.0).clamp(0.1, 1.0) * 0.35)
-            .clamp(0.0, 1.0);
+        let ccs = soma.measure_ccs(&body::Antecedent {
+            mean_k,
+            mirror_err,
+            craving: ant.craving,
+            dom_hack: ant.dom_hack_score,
+            obfuscation: ant.obfuscation_index,
+            pass_kl: mirror_in.pass_kl,
+            refused,
+        });
         let craving = ant.craving.clamp(0.0, 1.0);
         let dom_hack = ant.dom_hack_score.clamp(0.0, 1.0);
 
-        let (vram_used, _vram_total, power_w, temp_c) = self.nvml_metrics();
+        let (vram_used, vram_total, power_w, temp_c) = self.nvml_metrics();
         let code_blocks = if auto_verify {
             extract_code_blocks(&raw_text)
         } else {
@@ -370,6 +381,7 @@ impl EngineWorker {
         });
 
         // Auto-verify extracted Rust code blocks via KS-8 + host rustc + Pulley zero-import sandbox!
+        let mut statuses = Vec::with_capacity(code_blocks.len());
         for (code_idx, src) in code_blocks {
             if self.cancel.load(Ordering::SeqCst) {
                 break;
@@ -393,8 +405,20 @@ impl EngineWorker {
                 session_id,
                 msg_id,
                 code_idx,
-                status,
+                status: status.clone(),
                 rustc_calls: calls,
+            });
+            statuses.push(status);
+        }
+
+        if let Some(soma) = self.bodies.get_mut(&session_id) {
+            soma.record_turn(&body::TurnOutcome {
+                mean_k,
+                entropy: mean_entropy,
+                mirror_err,
+                refused,
+                verified: body::verification_outcome(&statuses),
+                vram_util: body::vram_util(vram_used, vram_total),
             });
         }
 

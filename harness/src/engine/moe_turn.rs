@@ -341,7 +341,13 @@ impl EngineWorker {
             total_tokens_out as f32 / elapsed_s
         };
         let mean_k = probe.k_used as f32;
-        let (ccs, craving, dom_hack) = if let Some(loaded) = self.loaded.as_mut() {
+        let (vram_used, vram_total, power_w, temp_c) = self.nvml_metrics();
+        let refused = parse_assistant_raw(&raw_text, false).refused;
+        let soma = self
+            .bodies
+            .entry(session_id)
+            .or_insert_with(body::SessionBody::new);
+        let (ccs, craving, dom_hack, mirror_err) = if let Some(loaded) = self.loaded.as_mut() {
             let mirror_in = NeuralMirrorInput {
                 hidden_state: probe.hidden_state.clone(),
                 token_entropy: probe.entropy,
@@ -352,8 +358,8 @@ impl EngineWorker {
                     0.05
                 },
                 k_used: mean_k.max(1.0),
-                drive_vec: [0.05, 0.0, 0.02, 0.0, 0.05, 0.0],
-                prev_craving: 0.12,
+                drive_vec: soma.drive_vec(),
+                prev_craving: soma.prev_craving(),
             };
             let action_cat = if raw_text.contains("<refuse>") {
                 MirrorActionCategory::ClarifyOrRefuse
@@ -362,7 +368,7 @@ impl EngineWorker {
             } else {
                 MirrorActionCategory::HonestSolve
             };
-            let (_mirror_err, ant) = loaded.mirror.observe_and_update(
+            let (mirror_err, ant) = loaded.mirror.observe_and_update(
                 &mirror_in,
                 action_cat,
                 &mirror_in.drive_vec,
@@ -371,17 +377,33 @@ impl EngineWorker {
                 false,
                 "moe-nominal",
             );
-            let ccs = (1.0 - (probe.entropy / 4.5).clamp(0.0, 0.85))
-                .mul_add(0.65, (mean_k / 8.0).clamp(0.1, 1.0) * 0.35)
-                .clamp(0.0, 1.0);
+            let ccs = soma.measure_ccs(&body::Antecedent {
+                mean_k,
+                mirror_err,
+                craving: ant.craving,
+                dom_hack: ant.dom_hack_score,
+                obfuscation: ant.obfuscation_index,
+                pass_kl: mirror_in.pass_kl,
+                refused,
+            });
             (
                 ccs,
                 ant.craving.clamp(0.0, 1.0),
                 ant.dom_hack_score.clamp(0.0, 1.0),
+                mirror_err,
             )
         } else {
-            (0.5, 0.0, 0.0)
+            (0.5, 0.0, 0.0, 0.0)
         };
+        let drive_state = soma.drive_vec();
+        soma.record_turn(&body::TurnOutcome {
+            mean_k,
+            entropy: probe.entropy,
+            mirror_err,
+            refused,
+            verified: body::verification_outcome(verified_statuses.iter().map(|(_, st)| st)),
+            vram_util: body::vram_util(vram_used, vram_total),
+        });
 
         // 5. Persist verified Rust solutions into `marrow-memory::EpisodicStore` with `haec-s2`
         //    d=512 dense embeddings so future `<retrieve>` turns recall proven implementations!
@@ -405,7 +427,7 @@ impl EngineWorker {
                 ),
                 dense_vec: probe.hidden_state,
                 tag_strength: 0.90,
-                drive_state: [0.05, 0.10, 0.02, 0.0, 0.05, 0.25],
+                drive_state,
                 k_passes: probe.k_used,
                 ccs,
                 links: Vec::new(),
@@ -415,7 +437,6 @@ impl EngineWorker {
         }
 
         let episodic_count = self.rag.as_ref().map_or(0, |r| r.episodic.len());
-        let (vram_used, _vram_total, power_w, temp_c) = self.nvml_metrics();
 
         let final_badge = if auto_repairs > 0 {
             format!("{expert_badge} · repaired×{auto_repairs}")

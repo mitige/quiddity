@@ -26,6 +26,7 @@ impl EngineWorker {
             loaded: None,
             llm_pool: None,
             turn_counter: 1,
+            bodies: HashMap::new(),
         }
     }
 
@@ -99,6 +100,9 @@ impl EngineWorker {
                     });
                 }
                 EngineCmd::SaveSessions { sessions } => {
+                    // The UI sends the whole list, so a missing id is a deleted session.
+                    self.bodies
+                        .retain(|id, _| sessions.iter().any(|s| s.id == *id));
                     let _ = storage::save_sessions(&self.root, &sessions);
                 }
             }

@@ -3,6 +3,7 @@
 //!
 //! Runs completely off the Rune UI frame thread and wakes the UI via `rune::Waker`.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -36,7 +37,7 @@ use crate::moe::{
     ActiveExpert, ExpertCatalog, ExpertPolicy, HaecProbeSignal, LlmExpertPool, MoeRouteDecision,
     build_moe_system_prompt, extract_last_retrieve_query, route_moe,
 };
-use crate::parser::extract_code_blocks;
+use crate::parser::{extract_code_blocks, parse_assistant_raw};
 use crate::state::{
     CheckpointInfo, CodeVerifyStatus, EngineBridge, EngineCmd, EngineEvent, EnginePhase,
     GenerationMode, short_ckpt_label,
@@ -44,6 +45,7 @@ use crate::state::{
 use crate::storage;
 use quiddity_paths::WorkspacePaths;
 
+mod body;
 mod haec_pure;
 mod moe_turn;
 mod probe;
@@ -156,6 +158,8 @@ struct EngineWorker {
     loaded: Option<LoadedModel>,
     llm_pool: Option<LlmExpertPool>,
     turn_counter: u64,
+    /// Homeostatic drives and CCS estimator of each chat session, keyed by session id.
+    bodies: HashMap<u64, body::SessionBody>,
 }
 
 #[cfg(test)]
