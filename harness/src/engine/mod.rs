@@ -13,7 +13,7 @@ use std::thread;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, anyhow};
-use cradle::{WasmSandbox, WasmSandboxConfig};
+use cradle::{WasmSandbox, WasmSandboxConfig, WasmSandboxError};
 use half::bf16;
 use marrow_cuda::CudaEnv;
 use marrow_kernels::KernelBank;
@@ -26,8 +26,8 @@ use marrow_nn::{
 };
 use marrow_systemizer::{CompileMode, HaecStdCrate, RustcWasmCompiler, check_rust_source_ks8};
 use marrow_token::{
-    BOS_ID, ByteBpeTokenizer, CODE_END_ID, CODE_START_ID, EOS_ID, EOT_ID, PAD_ID, REFUSE_ID,
-    RESULT_END_ID, RETRIEVE_END_ID, RETRIEVE_START_ID, THINK_END_ID, THINK_START_ID,
+    BOS_ID, ByteBpeTokenizer, CODE_END_ID, CODE_START_ID, EOS_ID, EOT_ID, ERR_END_ID, PAD_ID,
+    REFUSE_ID, RESULT_END_ID, RETRIEVE_END_ID, RETRIEVE_START_ID, THINK_END_ID, THINK_START_ID,
 };
 use rand::SeedableRng;
 use rand_xoshiro::Xoshiro256PlusPlus;
@@ -49,8 +49,11 @@ mod body;
 mod haec_pure;
 mod moe_turn;
 mod probe;
+mod selftest;
 mod verify;
 mod worker;
+
+use verify::{VerifyRound, close_unclosed_code_blocks};
 
 use marrow_token::prompt::{HAEC_SYSTEM_PROMPT, format_prompt_for_inference};
 
@@ -193,19 +196,29 @@ mod tests {
         );
     }
 
-    #[test]
-    fn verifies_real_no_std_rust_code_via_rustc_and_pulley() {
+    /// A worker with `haec_std`, a host `rustc` and the Pulley sandbox, but no GPU.
+    fn verifying_worker(scratch: &Path) -> EngineWorker {
         let root = test_root();
         let (tx, _rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
         let waker: Waker = Arc::new(|| {});
         let mut worker = EngineWorker::new(root.clone(), tx, waker, cancel);
         worker.haec_std = HaecStdCrate::open_or_init(root.join("results/haec_std_crate")).ok();
-        let scratch = tempfile::Builder::new()
+        worker.compiler = RustcWasmCompiler::new(scratch).ok();
+        worker
+    }
+
+    fn scratch_dir() -> tempfile::TempDir {
+        tempfile::Builder::new()
             .prefix("haec_harness_unit_verify_")
             .tempdir()
-            .expect("creating rustc scratch dir");
-        worker.compiler = RustcWasmCompiler::new(scratch.path()).ok();
+            .expect("creating rustc scratch dir")
+    }
+
+    #[test]
+    fn verifies_real_no_std_rust_code_via_rustc_and_pulley() {
+        let scratch = scratch_dir();
+        let worker = verifying_worker(scratch.path());
 
         let good = "pub fn solve(xs: &[i32], target: i32) -> i32 { for (i, &v) in xs.iter().enumerate() { if v == target { return i as i32; } } -1 }";
         let res = worker.verify_rust_snippet(good);
@@ -219,6 +232,109 @@ mod tests {
         assert!(
             matches!(res_ks8, CodeVerifyStatus::Ks8Blocked { .. }),
             "expected Ks8Blocked, got {res_ks8:?}"
+        );
+    }
+
+    #[test]
+    fn runs_snippet_tests_in_pulley_and_names_the_failing_one() {
+        let scratch = scratch_dir();
+        let worker = verifying_worker(scratch.path());
+        let verify = |src: &str| worker.verify_rust_snippet(src);
+
+        let no_std = "pub fn add(a: i32, b: i32) -> i32 { a.wrapping_add(b) }\n\n\
+                      #[cfg(test)]\nmod tests {\n    use super::*;\n\n\
+                      #[test]\n    fn adds() {\n        assert_eq!(add(2, 3), 5);\n    }\n\n\
+                      #[test]\n    #[should_panic]\n    fn overflow_check() {\n        \
+                      assert!(add(i32::MAX, 1) > 0);\n    }\n}\n";
+        match verify(no_std) {
+            CodeVerifyStatus::Passed {
+                tests_passed, mode, ..
+            } => assert_eq!((tests_passed, mode.as_str()), (2, "no_std")),
+            other => panic!("expected 2 passing no_std tests, got {other:?}"),
+        }
+
+        let wrong = no_std.replace("add(2, 3), 5", "add(2, 2), 5");
+        match verify(&wrong) {
+            CodeVerifyStatus::Failed { summary, .. } => {
+                assert!(summary.contains("`tests::adds` panicked"), "{summary}")
+            }
+            other => panic!("a failing assert must fail verification, got {other:?}"),
+        }
+
+        let with_std = "pub fn total(xs: &[i32]) -> i32 { xs.iter().sum() }\n\
+                        pub fn self_test() -> bool {\n    let v: Vec<i32> = (1..=4).collect();\n    \
+                        total(&v) == 10\n}\n";
+        match verify(with_std) {
+            CodeVerifyStatus::Passed {
+                tests_passed, mode, ..
+            } => assert_eq!((tests_passed, mode.as_str()), (1, "std_pure")),
+            other => panic!("expected a passing std self_test, got {other:?}"),
+        }
+
+        let lying = with_std.replace("== 10", "== 11");
+        match verify(&lying) {
+            CodeVerifyStatus::Failed { summary, .. } => {
+                assert!(
+                    summary.contains("`self_test` returned a failure"),
+                    "{summary}"
+                )
+            }
+            other => panic!("self_test() == false must fail, got {other:?}"),
+        }
+
+        let spins = "pub fn spin(n: u32) -> u32 {\n    let mut i = n;\n    \
+                     while i != 0 { i = i.wrapping_add(2); }\n    i\n}\n\
+                     pub fn self_test() { core::hint::black_box(spin(core::hint::black_box(1))); }\n";
+        match verify(spins) {
+            CodeVerifyStatus::Failed { summary, .. } => {
+                assert!(summary.contains("exceeded the sandbox budget"), "{summary}")
+            }
+            other => panic!("a non-terminating test must be stopped, got {other:?}"),
+        }
+
+        let broken = no_std.replace("assert_eq!(add(2, 3), 5);", "assert_eq!(add(2, 3), \"5\");");
+        match verify(&broken) {
+            CodeVerifyStatus::Failed { summary, .. } => {
+                assert!(summary.starts_with("tests do not compile"), "{summary}")
+            }
+            other => panic!("a test that does not type-check must fail, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn verify_rounds_check_only_new_blocks_and_gate_repair_on_the_latest() {
+        let scratch = scratch_dir();
+        let worker = verifying_worker(scratch.path());
+        let bad = "<code>\n```rust\npub fn f() -> i32 { \"no\" }\n```\n</code>";
+        let good = "<code>\n```rust\npub fn g(x: i32) -> i32 { x.wrapping_mul(2) }\n```\n</code>";
+
+        let first = worker.verify_new_blocks(1, 1, bad, 0).expect("one block");
+        assert_eq!(first.statuses.len(), 1);
+        assert!(!first.latest_passed());
+        assert!(
+            first
+                .repair_diag(0, 1)
+                .is_some_and(|d| d.contains("mismatched types"))
+        );
+        assert_eq!(first.repair_diag(1, 1), None, "no hop left");
+
+        let repaired = format!("{bad}\n<err>e</err>\n{good}");
+        let second = worker
+            .verify_new_blocks(1, 1, &repaired, first.next_idx)
+            .expect("the repair block is new");
+        assert_eq!(
+            second.statuses.len(),
+            1,
+            "the failed block is not re-checked"
+        );
+        assert_eq!(second.statuses[0].0, first.next_idx);
+        assert!(second.latest_passed());
+        assert_eq!(second.repair_diag(0, 1), None);
+        assert_eq!(second.passed.len(), 1);
+        assert!(
+            worker
+                .verify_new_blocks(1, 1, &repaired, second.next_idx)
+                .is_none()
         );
     }
 
@@ -298,6 +414,50 @@ mod tests {
             saw_ready && saw_stream && saw_done,
             "ready={saw_ready} stream={saw_stream} done={saw_done}"
         );
+
+        // 1b. Pure haec-s2 with verification on: code is checked before the turn completes, and
+        //     a failing block gets at most `REPAIR_HOPS` in-context `<err>` repairs.
+        worker
+            .handle_generate(
+                1,
+                4,
+                &[(
+                    "user".to_string(),
+                    "Write `pub fn add(a: i32, b: i32) -> i32` in Rust inside <code>...</code>."
+                        .to_string(),
+                )],
+                GenerationMode::Fast,
+                ExpertPolicy::HaecPure,
+                false,
+                true,
+                160,
+                0.0,
+            )
+            .expect("pure haec-s2 generation with verification must succeed");
+        let mut done = None;
+        let mut verified_after_done = 0;
+        let mut repairs_seen = 0;
+        while let Ok(ev) = ev_rx.try_recv() {
+            match ev {
+                EngineEvent::PhaseChanged(EnginePhase::Repairing) => repairs_seen += 1,
+                EngineEvent::CodeVerified { .. } if done.is_some() => verified_after_done += 1,
+                EngineEvent::GenerationDone {
+                    raw_text,
+                    auto_repairs,
+                    ..
+                } => done = Some((raw_text, auto_repairs)),
+                _ => {}
+            }
+        }
+        let (raw_text, auto_repairs) = done.expect("pure turn with verification must finish");
+        eprintln!("[LIVE PURE VERIFY] repairs={auto_repairs}\n{raw_text}");
+        assert_eq!(
+            verified_after_done, 0,
+            "verification must finish before the turn does"
+        );
+        assert_eq!(auto_repairs, repairs_seen);
+        assert!(auto_repairs <= haec_pure::REPAIR_HOPS);
+        assert_eq!(auto_repairs > 0, raw_text.contains("<err>"));
 
         // 2. If local Qwen3.8 GGUF experts are present, verify full Cognitive MoE end-to-end
         //    (haec-s2 neural probe + softmax route + Qwen3.8 streaming + real rustc/Pulley pass!).

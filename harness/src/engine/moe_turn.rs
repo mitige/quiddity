@@ -198,73 +198,44 @@ impl EngineWorker {
 
         // 3. Closed-loop `KS-8 + rustc 1.99.1 + haec_std + cradle Pulley Wasm` verification
         //    with autonomous multi-hop self-repair (escalating to `qwen3.8-9b` on failure!).
+        //    Each round verifies only the blocks written since the previous one, so a repaired
+        //    answer is judged by its latest round.
         let mut verified_statuses: Vec<(usize, CodeVerifyStatus)> = Vec::new();
+        let mut final_round = VerifyRound::default();
         let mut auto_repairs = 0usize;
         let mut verified_rust_to_store: Option<String> = None;
 
         if auto_verify && !cancelled {
             let mut repair_hop = 0usize;
-            loop {
-                let blocks = extract_code_blocks(&raw_text);
-                if blocks.is_empty() {
-                    break;
-                }
-                self.emit(EngineEvent::PhaseChanged(EnginePhase::Verifying));
-                verified_statuses.clear();
-
-                let mut last_failure: Option<(usize, String, String)> = None;
-                for (code_idx, src) in &blocks {
-                    if self.cancel.load(Ordering::SeqCst) {
-                        cancelled = true;
-                        break;
+            let mut next_idx = 0usize;
+            while let Some(round) = self.verify_new_blocks(session_id, msg_id, &raw_text, next_idx)
+            {
+                next_idx = round.next_idx;
+                for (src, clean) in &round.passed {
+                    if *clean || verified_rust_to_store.is_none() {
+                        verified_rust_to_store = Some(src.clone());
                     }
-                    let status = self.verify_rust_snippet(src);
-                    let calls = self
-                        .compiler
-                        .as_ref()
-                        .map_or(0, RustcWasmCompiler::total_rustc_calls);
-                    self.emit(EngineEvent::CodeVerified {
-                        session_id,
-                        msg_id,
-                        code_idx: *code_idx,
-                        status: status.clone(),
-                        rustc_calls: calls,
-                    });
-                    match &status {
-                        CodeVerifyStatus::Passed { warnings_clean, .. } => {
-                            if *warnings_clean || verified_rust_to_store.is_none() {
-                                verified_rust_to_store = Some(src.clone());
-                            }
-                        }
-                        CodeVerifyStatus::Ks8Blocked { reason } => {
-                            last_failure = Some((*code_idx, src.clone(), reason.clone()));
-                        }
-                        CodeVerifyStatus::Failed { summary, .. } => {
-                            last_failure = Some((*code_idx, src.clone(), summary.clone()));
-                        }
-                        CodeVerifyStatus::Idle | CodeVerifyStatus::Checking => {}
-                    }
-                    verified_statuses.push((*code_idx, status));
                 }
-
-                // Check whether the LAST emitted Rust block already passed cleanly.
-                let latest_passed = verified_statuses
-                    .last()
-                    .is_some_and(|(_, st)| matches!(st, CodeVerifyStatus::Passed { .. }));
-                if latest_passed || cancelled || repair_hop >= route.max_repair_hops {
-                    break;
-                }
-
-                let Some((_bad_idx, bad_src, err_diag)) = last_failure else {
+                verified_statuses.extend(round.statuses.iter().cloned());
+                final_round = round;
+                let Some(err_diag) = final_round
+                    .repair_diag(repair_hop, route.max_repair_hops)
+                    .map(str::to_string)
+                else {
                     break;
                 };
+                let bad_src = final_round
+                    .failure
+                    .as_ref()
+                    .map(|(src, _)| src.clone())
+                    .unwrap_or_default();
 
                 // Autonomous MoE repair hop — escalate to Qwen3.8-9B specialist!
                 repair_hop += 1;
                 auto_repairs += 1;
                 self.emit(EngineEvent::PhaseChanged(EnginePhase::Repairing));
                 close_unclosed_code_blocks(&mut raw_text);
-                raw_text.push_str(&format!("\n\n<err>{}</err>\n\n", err_diag.trim()));
+                raw_text.push_str(&format!("\n\n<err>{err_diag}</err>\n\n"));
 
                 let repair_prefix = raw_text.clone();
                 let repair_messages = vec![
@@ -401,7 +372,7 @@ impl EngineWorker {
             entropy: probe.entropy,
             mirror_err,
             refused,
-            verified: body::verification_outcome(verified_statuses.iter().map(|(_, st)| st)),
+            verified: body::verification_outcome(final_round.statuses.iter().map(|(_, st)| st)),
             vram_util: body::vram_util(vram_used, vram_total),
         });
 
@@ -480,28 +451,6 @@ impl EngineWorker {
         }
 
         Ok(())
-    }
-}
-
-/// Ensures any truncated/unclosed ```` ``` ```` fence or `<code>` tag is cleanly closed before
-/// appending an `<err>...</err>` diagnostic and an autonomous repair turn.
-pub(super) fn close_unclosed_code_blocks(raw: &mut String) {
-    let has_open_code_tag = match (raw.rfind("<code>"), raw.rfind("</code>")) {
-        (Some(o), Some(c)) => o > c,
-        (Some(_), None) => true,
-        _ => false,
-    };
-    if has_open_code_tag {
-        if !raw.ends_with('\n') {
-            raw.push('\n');
-        }
-        raw.push_str("</code>");
-    }
-    if raw.matches("```").count() % 2 == 1 {
-        if !raw.ends_with('\n') {
-            raw.push('\n');
-        }
-        raw.push_str("```");
     }
 }
 

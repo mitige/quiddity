@@ -78,6 +78,9 @@ pub enum CodeVerifyStatus {
         wasm_bytes: usize,
         warnings_clean: bool,
         mode: String,
+        /// `#[test]`s and `self_test()` executed in the sandbox; absent in sessions saved earlier.
+        #[serde(default)]
+        tests_passed: usize,
     },
     Ks8Blocked {
         reason: String,
@@ -1186,6 +1189,7 @@ Runs in `O(log n)` time and `O(1)` stack space with no heap allocation.";
             wasm_bytes: 518,
             warnings_clean: true,
             mode: "no_std".to_string(),
+            tests_passed: 0,
         },
     );
 

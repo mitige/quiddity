@@ -536,11 +536,17 @@ fn code_card_view(
             wasm_bytes,
             warnings_clean,
             mode,
+            tests_passed,
         } => {
             let warn_tag = if *warnings_clean { "0w" } else { "warn" };
+            let tests = match tests_passed {
+                0 => String::new(),
+                1 => " · 1 test".to_string(),
+                n => format!(" · {n} tests"),
+            };
             (
                 Some(format!(
-                    "verified · {mode} · {wasm_bytes}b · {warn_tag} · {:.0}ms",
+                    "verified · {mode}{tests} · {wasm_bytes}b · {warn_tag} · {:.0}ms",
                     compile_ms
                 )),
                 None,

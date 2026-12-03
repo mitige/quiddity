@@ -649,11 +649,35 @@ impl WasmSandbox {
         c: i32,
         d: i32,
     ) -> Result<WasmRunOutcome<i32>, WasmSandboxError> {
+        self.call_typed_compiled(module, fn_name, (a, b, c, d))
+    }
+
+    /// Executes a named nullary `() -> i32` export on a precompiled [`CompiledWasmModule`], e.g. a
+    /// generated test runner whose guest panics surface as [`WasmSandboxError::Trap`].
+    pub fn run_i32_nullary_compiled(
+        &self,
+        module: &CompiledWasmModule,
+        fn_name: &str,
+    ) -> Result<WasmRunOutcome<i32>, WasmSandboxError> {
+        self.call_typed_compiled(module, fn_name, ())
+    }
+
+    /// Calls one typed export in a fresh fuel/epoch/memory-capped store.
+    fn call_typed_compiled<P, R>(
+        &self,
+        module: &CompiledWasmModule,
+        fn_name: &str,
+        params: P,
+    ) -> Result<WasmRunOutcome<R>, WasmSandboxError>
+    where
+        P: wasmtime::WasmParams,
+        R: wasmtime::WasmResults,
+    {
         self.verify_compiled_engine(module)?;
         let mut store = self.new_store()?;
         let instance = self.instantiate_zero_imports(&mut store, &module.module)?;
         let func = instance
-            .get_typed_func::<(i32, i32, i32, i32), i32>(&mut store, fn_name)
+            .get_typed_func::<P, R>(&mut store, fn_name)
             .map_err(|e| WasmSandboxError::MissingExport {
                 name: fn_name.to_string(),
                 detail: e.to_string(),
@@ -661,7 +685,7 @@ impl WasmSandbox {
 
         store.set_epoch_deadline(self.config.epoch_deadline_ticks.max(1));
         let start = Instant::now();
-        let res = func.call(&mut store, (a, b, c, d));
+        let res = func.call(&mut store, params);
         let elapsed = start.elapsed();
         let value = classify_call_result(res, elapsed, self.config.wall_deadline_ms)?;
         let remaining_fuel = store.get_fuel().unwrap_or(0);
@@ -1228,6 +1252,41 @@ mod tests {
             let too_big = vec![b'x'; 2000];
             let err = sb.run_bytes_compiled(&m_rev, &too_big).unwrap_err();
             assert!(matches!(err, WasmSandboxError::MemoryBounds(_)));
+        }
+    }
+
+    #[test]
+    fn nullary_runner_returns_value_and_reports_guest_panics_as_traps() {
+        let wat = r#"
+            (module
+                (func (export "ok") (result i32) (i32.const 7))
+                (func (export "boom") (result i32) unreachable)
+                (func (export "spin") (result i32) (loop $l (br $l)) (i32.const 0))
+            )
+        "#;
+        for cfg in [
+            WasmSandboxConfig::cranelift(),
+            WasmSandboxConfig::pulley_interpreter(),
+        ] {
+            let sb = WasmSandbox::new(cfg).unwrap();
+            let m = sb.compile_module(wat.as_bytes()).unwrap();
+            let ok = sb.run_i32_nullary_compiled(&m, "ok").unwrap();
+            assert_eq!(ok.value, 7);
+            assert!(matches!(
+                sb.run_i32_nullary_compiled(&m, "boom"),
+                Err(WasmSandboxError::Trap {
+                    trap: Some(Trap::UnreachableCodeReached),
+                    ..
+                })
+            ));
+            assert!(matches!(
+                sb.run_i32_nullary_compiled(&m, "spin"),
+                Err(WasmSandboxError::OutOfFuel { .. } | WasmSandboxError::EpochInterrupted { .. })
+            ));
+            assert!(matches!(
+                sb.run_i32_nullary_compiled(&m, "missing"),
+                Err(WasmSandboxError::MissingExport { .. })
+            ));
         }
     }
 

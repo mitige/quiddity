@@ -216,6 +216,7 @@ mod tests {
             wasm_bytes: 1,
             warnings_clean: true,
             mode: String::new(),
+            tests_passed: 0,
         };
         let failed = CodeVerifyStatus::Failed {
             summary: String::new(),

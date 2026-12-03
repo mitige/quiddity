@@ -213,6 +213,15 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
   - `verify_rust_snippet()` checks KS-8, compiles to `wasm32-unknown-unknown`, and calls `sandbox.compile_strict(&wasm_bytes)` (verifying zero host imports), but does **not** invoke exported functions or run `#[test]` assertions inside `cradle` Pulley.
   - `handle_generate_haec_pure()` verifies emitted code blocks but does not trigger the autonomous `<err>` repair loop that `handle_generate_moe_llm()` has.
 - **Target design:** If the snippet defines `pub fn solve(...)` or `#[cfg(test)]` / `pub fn self_test() -> i32`, compile a Pulley test harness and execute it under fuel/epoch limits; unify the verification+repair loop so both MoE and `HaecPure` share it.
+- **Status:** ✅ Done (branch `refactor/p3`).
+  - **What runs:** after `compile_strict`, `harness/src/engine/selftest.rs` rewrites the snippet so its own checks reach a generated export module. The checks are `#[test]` functions (in any inline module, `#[ignore]` skipped), `#[should_panic]` tests (they pass only if the guest traps) and a crate-root `self_test()`. Return types are `()`, `bool`, `i32` (0 = pass) and `Result`.
+  - **Line numbers:** the rewrite keeps them stable. The instrumented crate is compiled in the same mode (`no_std` or `std_pure`).
+  - **Execution:** each check becomes a nullary `() -> i32` export, run by the new `WasmSandbox::run_i32_nullary_compiled` under the usual fuel, epoch and wall-clock limits. A guest panic is a Wasm trap.
+  - **Failures:** a failing check names itself, for example ``test `tests::adds` panicked``. Tests that do not compile fail the block. A passing block reports `tests_passed` (a new `CodeVerifyStatus::Passed` field with a serde default, shown as `· N tests`).
+  - **Not run:** a bare `solve(..)`. It carries no expected value, so there is nothing to assert.
+  - **Shared loop:** `EngineWorker::verify_new_blocks` returns a `VerifyRound` and is now used by both MoE and `HaecPure`. Each repair round checks only the blocks it added, and the turn outcome comes from the last round.
+  - **`HaecPure` repair:** the turn verifies before `GenerationDone`, not after. A failing block gets one in-context hop (`REPAIR_HOPS = 1`): an unclosed block is closed (fence first, then `</code>`, a pre-existing ordering bug fixed here), the diagnostic is appended as `<err>…</err>` (capped at 96 tokens), and generation resumes. The badge shows `repaired×N`.
+  - **Coverage:** the GPU test checks the event ordering and repair accounting on the real M6 checkpoint. In that run the model emitted no code block, so the live repair hop itself has not been exercised on the GPU yet. The injection is covered by tests that use the real tokenizer.
 
 ### P3-4. Fix implicit refusal false positives in `parser.rs`
 - **Status:** ✅ Done (branch `refactor/p3`). `<refuse>` still sets the flag anywhere; without it, a refusal phrase only counts in the first sentence of the answer prose, with quoted (`"…"`, `“…”`, `«…»`) and inline-code spans ignored.
