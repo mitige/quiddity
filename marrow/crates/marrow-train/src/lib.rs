@@ -26,7 +26,6 @@ mod tests;
 pub use decode::generate::{
     generate_pass_k_batch, generate_with_rag, inspect_outcome_with_mirror, record_outcome_to_bridge,
 };
-pub use decode::sampling::apply_repetition_and_ngram_penalty;
 pub use decode::text::extract_rust_code_block;
 pub use decode::{
     DEFAULT_REPETITION_PENALTY, DecodeOutcome, DecodeSettings, PulleyPassPolicyAdapter,
@@ -48,6 +47,7 @@ pub use eval::rust_verify::{
     verify_frozen_rust_candidate, verify_frozen_rust_candidates_batch, wrap_frozen_rust_candidate,
 };
 pub use founder_key::load_founder_signing_key;
+pub use marrow_nn::apply_repetition_and_ngram_penalty;
 pub use stages::{
     StageAOpts, StageBOpts, StageCOpts, run_phase2_init, run_phase2_stage_a, run_phase2_stage_b,
     run_phase2_stage_c,

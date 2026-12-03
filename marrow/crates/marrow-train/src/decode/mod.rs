@@ -2,7 +2,6 @@
 //! decode settings and outcomes, and `PassContinuePolicy` adapters for the Pulley exit tool.
 
 pub(crate) mod generate;
-pub(crate) mod sampling;
 pub(crate) mod text;
 
 use marrow_loop::PassContinuePolicy;

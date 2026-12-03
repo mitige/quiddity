@@ -8,7 +8,7 @@ use marrow_kernels::KernelBank;
 use marrow_loop::PassContinuePolicy;
 use marrow_memory::LocalRagEngine;
 use marrow_mirror::{NeuralMirrorInput, NeuralMirrorOutput, NeuralSelfMirror};
-use marrow_nn::{LoopedKvCache, LoopedTransformer};
+use marrow_nn::{LoopedKvCache, LoopedTransformer, sample_from_bf16_logits};
 use marrow_token::{
     BOS_ID, ByteBpeTokenizer, EOS_ID, EOT_ID, PAD_ID, RESULT_END_ID, RETRIEVE_END_ID,
     RETRIEVE_START_ID,
@@ -17,7 +17,6 @@ use rand::SeedableRng;
 use rand_xoshiro::Xoshiro256PlusPlus;
 
 use crate::decode::DynPassPolicy;
-use crate::decode::sampling::sample_from_bf16_logits;
 use crate::decode::text::parse_outcome_texts;
 use crate::{DecodeOutcome, DecodeSettings};
 

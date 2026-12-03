@@ -1,4 +1,5 @@
-//! Repetition / n-gram penalties and BF16 logit sampling.
+//! Repetition / n-gram penalties and BF16 logit sampling shared by every host-side decoder
+//! (`marrow-train` RAG / pass@k decoding and the `haec-harness` chat engine).
 
 use std::collections::{HashMap, HashSet};
 
@@ -75,7 +76,7 @@ pub fn apply_repetition_and_ngram_penalty(
 ///
 /// Calibration statistics (`raw_logprob`, `raw_entropy`) are always computed against the
 /// unpenalized model distribution while token selection uses the repetition-guarded logits.
-pub(crate) fn sample_from_bf16_logits(
+pub fn sample_from_bf16_logits(
     row_bf16: &[bf16],
     recent_tokens: &[u32],
     repetition_penalty: f32,

@@ -2416,6 +2416,7 @@ dependencies = [
  "marrow-cuda",
  "marrow-kernels",
  "marrow-loop",
+ "marrow-token",
  "rand 0.8.8",
  "rand_xoshiro",
  "safetensors",

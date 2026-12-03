@@ -3,7 +3,6 @@
 //!
 //! Runs completely off the Rune UI frame thread and wakes the UI via `rune::Waker`.
 
-use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -22,14 +21,14 @@ use marrow_memory::{EpisodeRecord, EpisodicStore, KnowledgePartition, LocalRagEn
 use marrow_mirror::{MirrorActionCategory, NeuralMirrorInput, NeuralSelfMirror};
 use marrow_nn::{
     CheckpointManifest, LoopedKvCache, LoopedTransformer, founder_verifying_key,
-    load_bf16_checkpoint,
+    load_bf16_checkpoint, sample_from_bf16_logits,
 };
 use marrow_systemizer::{CompileMode, HaecStdCrate, RustcWasmCompiler, check_rust_source_ks8};
 use marrow_token::{
     BOS_ID, ByteBpeTokenizer, CODE_END_ID, CODE_START_ID, EOS_ID, EOT_ID, PAD_ID, REFUSE_ID,
     RESULT_END_ID, RETRIEVE_END_ID, RETRIEVE_START_ID, THINK_END_ID, THINK_START_ID,
 };
-use rand::{Rng, SeedableRng};
+use rand::SeedableRng;
 use rand_xoshiro::Xoshiro256PlusPlus;
 use rune::Waker;
 

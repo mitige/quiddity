@@ -4,6 +4,7 @@ pub mod grpo_kernels;
 pub mod kv_cache;
 pub mod model;
 pub mod param;
+pub mod sampling;
 
 pub use checkpoint::{
     CheckpointManifest, FOUNDER_PUBKEY_ENV, FOUNDER_VERIFYING_KEY_HEX, VerifiedBf16Checkpoint,
@@ -18,6 +19,7 @@ pub use model::{
     TrainableSnapshot,
 };
 pub use param::Param;
+pub use sampling::{apply_repetition_and_ngram_penalty, sample_from_bf16_logits};
 
 #[cfg(test)]
 mod v2_tests {
