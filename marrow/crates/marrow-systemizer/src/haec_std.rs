@@ -8,13 +8,16 @@
 //! - Enforces `#![no_std]` + `#![forbid(unsafe_code)]` + zero warnings + KS-8 static audit +
 //!   transactional rollback on compilation or Falsifier failure.
 //! - Manifest persists SHA-256 hashes of every module source and `libhaec_std.rlib`, verified
-//!   strictly on reload.
+//!   strictly on reload. The rlib is derived: `target/` is not tracked and the bytes depend on the
+//!   rustc version, so a missing or differing rlib is rebuilt from the hash-verified sources.
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 use crate::anti_hack::check_rust_source_ks8;
@@ -35,6 +38,17 @@ pub struct HaecStdManifest {
     pub crate_name: String,
     pub modules: Vec<HaecStdModuleEntry>,
     pub rlib_sha256: String,
+}
+
+/// File under `target/` recording that the local rustc rebuilt the rlib for a manifest.
+const REBUILD_STAMP: &str = "rebuilt.json";
+
+/// Contents of [`REBUILD_STAMP`]: the rlib digest the local toolchain produced for these sources.
+#[derive(Debug, Serialize, Deserialize)]
+struct RebuildStamp {
+    manifest_rlib_sha256: String,
+    modules: Vec<HaecStdModuleEntry>,
+    rlib_sha256: String,
 }
 
 /// Structured outcome of a transactional [`HaecStdCrate::try_add_module`] call.
@@ -96,8 +110,8 @@ impl HaecStdCrate {
         })
     }
 
-    /// Reloads an existing `haec_std` crate from disk and strictly verifies SHA-256 digests of
-    /// every module source file and `target/libhaec_std.rlib`.
+    /// Reloads an existing `haec_std` crate from disk. Every module source and `src/lib.rs` must
+    /// match the manifest; `target/libhaec_std.rlib` is rebuilt from them when it does not.
     pub fn load(root_dir: impl AsRef<Path>) -> Result<Self> {
         let root = root_dir.as_ref().to_path_buf();
         let manifest_path = root.join("manifest.json");
@@ -109,17 +123,21 @@ impl HaecStdCrate {
             bail!("unexpected haec_std crate_name `{}`", manifest.crate_name);
         }
 
-        let crate_obj = Self {
+        let mut crate_obj = Self {
             root_dir: root,
             manifest,
         };
-        crate_obj.verify_integrity()?;
+        crate_obj.verify_sources()?;
+        let local_sha = crate_obj.reconcile_rlib()?;
+        // The rlib bytes depend on the host rustc, so the recorded digest only holds for the
+        // toolchain that wrote it. The local digest is kept in memory; the manifest on disk is
+        // rewritten only when a module is added.
+        crate_obj.manifest.rlib_sha256 = local_sha;
         Ok(crate_obj)
     }
 
-    /// Verifies that every module `.rs` file and `target/libhaec_std.rlib` exists on disk and
-    /// matches the SHA-256 hashes recorded in `manifest.json`.
-    pub fn verify_integrity(&self) -> Result<()> {
+    /// Checks every module source against the manifest, and `src/lib.rs` against the module list.
+    fn verify_sources(&self) -> Result<()> {
         for entry in &self.manifest.modules {
             validate_mod_name(&entry.name)?;
             let mod_path = self.src_dir().join(format!("{}.rs", entry.name));
@@ -135,6 +153,92 @@ impl HaecStdCrate {
                 );
             }
         }
+        let lib_path = self.src_dir().join("lib.rs");
+        let lib_rs = std::fs::read_to_string(&lib_path)
+            .with_context(|| format!("missing haec_std root {}", lib_path.display()))?;
+        if lib_rs != render_lib_rs(&self.module_names()) {
+            bail!(
+                "{} does not declare exactly the manifest's modules",
+                lib_path.display()
+            );
+        }
+        Ok(())
+    }
+
+    /// Returns the SHA-256 of `target/libhaec_std.rlib`, rebuilding it from the verified sources
+    /// when it is missing (`target/` is not tracked, so a fresh clone has none) or does not match
+    /// the manifest (another rustc wrote the manifest, or the file is stale).
+    ///
+    /// The rlib is derived from the sources whose digests were just checked, so a rebuild is as
+    /// trustworthy as the recorded digest. `target/rebuilt.json` remembers a rebuild for these
+    /// sources, so the next load does not compile again.
+    fn reconcile_rlib(&self) -> Result<String> {
+        let rlib_path = self.rlib_path();
+        let stamp_path = self.dep_dir().join(REBUILD_STAMP);
+        let rebuilt_sha = std::fs::read(&stamp_path)
+            .ok()
+            .and_then(|raw| serde_json::from_slice::<RebuildStamp>(&raw).ok())
+            .filter(|stamp| {
+                stamp.manifest_rlib_sha256 == self.manifest.rlib_sha256
+                    && stamp.modules == self.manifest.modules
+            })
+            .map(|stamp| stamp.rlib_sha256);
+        match std::fs::read(&rlib_path) {
+            Ok(bytes) => {
+                let sha = sha256_hex(&bytes);
+                if sha == self.manifest.rlib_sha256 || Some(&sha) == rebuilt_sha.as_ref() {
+                    return Ok(sha);
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(err).with_context(|| format!("failed to read {}", rlib_path.display()));
+            }
+        }
+
+        let staging_dir = self.staging_dir("rebuild")?;
+        let staged = staging_dir.join("libhaec_std.rlib");
+        let built = compile_rlib(&self.src_dir().join("lib.rs"), &staged).and_then(
+            |(ok, _, stderr, _, warnings_clean)| {
+                if !ok || !warnings_clean {
+                    bail!("failed to rebuild {}: {stderr}", rlib_path.display());
+                }
+                let sha = sha256_hex(&std::fs::read(&staged)?);
+                if sha != self.manifest.rlib_sha256 {
+                    let stamp = RebuildStamp {
+                        manifest_rlib_sha256: self.manifest.rlib_sha256.clone(),
+                        modules: self.manifest.modules.clone(),
+                        rlib_sha256: sha.clone(),
+                    };
+                    let staged_stamp = staging_dir.join(REBUILD_STAMP);
+                    std::fs::write(&staged_stamp, serde_json::to_vec_pretty(&stamp)?)?;
+                    std::fs::rename(&staged_stamp, &stamp_path)?;
+                }
+                std::fs::rename(&staged, &rlib_path)?;
+                Ok(sha)
+            },
+        );
+        let _ = std::fs::remove_dir_all(&staging_dir);
+        built
+    }
+
+    /// A fresh directory under `target/` for one build. rustc embeds the output file name in the
+    /// rlib, so builds go to `<dir>/libhaec_std.rlib` and are renamed into place.
+    fn staging_dir(&self, tag: &str) -> Result<PathBuf> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let dir = self.dep_dir().join(format!(
+            ".{tag}.{}.{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir)?;
+        Ok(dir)
+    }
+
+    /// Verifies that every module `.rs` file, `src/lib.rs` and `target/libhaec_std.rlib` exist on
+    /// disk and match the manifest. It never builds or writes anything.
+    pub fn verify_integrity(&self) -> Result<()> {
+        self.verify_sources()?;
 
         let rlib_path = self.rlib_path();
         let rlib_bytes = std::fs::read(&rlib_path)
@@ -282,9 +386,8 @@ impl HaecStdCrate {
         let lib_rs_path = self.src_dir().join("lib.rs");
         let mod_path = self.src_dir().join(format!("{mod_name}.rs"));
         let rlib_path = self.rlib_path();
-        let staging_rlib_path = self
-            .dep_dir()
-            .join(format!(".libhaec_std.staging_{}.rlib", std::process::id()));
+        let staging_dir = self.staging_dir("staging")?;
+        let staging_rlib_path = staging_dir.join("libhaec_std.rlib");
 
         let prev_lib_rs = std::fs::read(&lib_rs_path)
             .with_context(|| format!("failed to snapshot {}", lib_rs_path.display()))?;
@@ -312,7 +415,7 @@ impl HaecStdCrate {
         let (ok, compile_ms, stderr, diagnostics, warnings_clean) = match compile_res {
             Ok(v) => v,
             Err(err) => {
-                let _ = std::fs::remove_file(&staging_rlib_path);
+                let _ = std::fs::remove_dir_all(&staging_dir);
                 let _ = std::fs::remove_file(&mod_path);
                 let _ = std::fs::write(&lib_rs_path, &prev_lib_rs);
                 return Err(err);
@@ -320,7 +423,7 @@ impl HaecStdCrate {
         };
 
         if !ok || !warnings_clean {
-            let _ = std::fs::remove_file(&staging_rlib_path);
+            let _ = std::fs::remove_dir_all(&staging_dir);
             let _ = std::fs::remove_file(&mod_path);
             let _ = std::fs::write(&lib_rs_path, &prev_lib_rs);
             return Ok(HaecStdAddOutcome {
@@ -338,6 +441,7 @@ impl HaecStdCrate {
         let new_rlib_bytes = std::fs::read(&staging_rlib_path)?;
         let new_rlib_sha = sha256_hex(&new_rlib_bytes);
         std::fs::rename(&staging_rlib_path, &rlib_path)?;
+        let _ = std::fs::remove_dir(&staging_dir);
 
         self.manifest = HaecStdManifest {
             version: 1,
@@ -415,6 +519,7 @@ fn compile_rlib(
         .arg("-D")
         .arg("warnings")
         .arg("--error-format=json")
+        .arg(remap_src_dir(lib_rs))
         .arg("-o")
         .arg(out_rlib)
         .arg(lib_rs)
@@ -431,6 +536,15 @@ fn compile_rlib(
         diagnostics,
         ok && !has_warnings,
     ))
+}
+
+/// rustc records source paths in the rlib. Mapping the crate's `src/` to a fixed name makes the
+/// rlib the same wherever the checkout lives.
+fn remap_src_dir(lib_rs: &Path) -> OsString {
+    let mut arg = OsString::from("--remap-path-prefix=");
+    arg.push(lib_rs.parent().unwrap_or(Path::new("")));
+    arg.push("=haec_std");
+    arg
 }
 
 fn render_lib_rs(module_names: &[&str]) -> String {
@@ -499,6 +613,126 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// A crate with one module, whose manifest records `rlib_sha256` as the digest.
+    fn one_module_crate(tag: &str) -> (PathBuf, HaecStdManifest) {
+        let root = temp_dir(tag);
+        let mut haec = HaecStdCrate::open_or_init(&root).unwrap();
+        let src = "pub fn twice(x: i32) -> i32 { x.wrapping_mul(2) }\n";
+        let outcome = haec.try_add_module("twice", src, |_| Ok(true)).unwrap();
+        assert!(outcome.accepted, "{outcome:?}");
+        (root, haec.manifest().clone())
+    }
+
+    #[test]
+    fn staged_rlib_matches_a_plain_rebuild() {
+        let (root, manifest) = one_module_crate("rebuild_same");
+        let dir = temp_dir("rebuild_same_out");
+        let out = dir.join("libhaec_std.rlib");
+        let (ok, ..) = compile_rlib(&root.join("src/lib.rs"), &out).unwrap();
+        assert!(ok);
+        assert_eq!(
+            sha256_hex(&std::fs::read(&out).unwrap()),
+            manifest.rlib_sha256
+        );
+        let leftovers: Vec<_> = std::fs::read_dir(root.join("target"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(leftovers, vec!["libhaec_std.rlib"]);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn load_rebuilds_a_missing_rlib_without_touching_the_manifest() {
+        let (root, manifest) = one_module_crate("missing_rlib");
+        let manifest_before = std::fs::read(root.join("manifest.json")).unwrap();
+        std::fs::remove_dir_all(root.join("target")).unwrap();
+
+        let reloaded = HaecStdCrate::load(&root).unwrap();
+        assert_eq!(reloaded.manifest(), &manifest);
+        assert!(reloaded.rlib_path().exists());
+        reloaded.verify_integrity().unwrap();
+        assert_eq!(
+            std::fs::read(root.join("manifest.json")).unwrap(),
+            manifest_before
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn load_rebuilds_an_rlib_that_does_not_match_the_manifest_once() {
+        let (root, manifest) = one_module_crate("stale_rlib");
+        let mut foreign = manifest.clone();
+        foreign.rlib_sha256 = "00".repeat(32);
+        write_manifest_atomic(&root.join("manifest.json"), &foreign).unwrap();
+        std::fs::write(root.join("target/libhaec_std.rlib"), b"not an rlib").unwrap();
+
+        let reloaded = HaecStdCrate::load(&root).unwrap();
+        assert_eq!(reloaded.manifest(), &manifest);
+        reloaded.verify_integrity().unwrap();
+        let mut entries: Vec<_> = std::fs::read_dir(root.join("target"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        entries.sort();
+        assert_eq!(entries, vec!["libhaec_std.rlib", REBUILD_STAMP]);
+
+        let built_at = std::fs::metadata(reloaded.rlib_path())
+            .unwrap()
+            .modified()
+            .unwrap();
+        let again = HaecStdCrate::load(&root).unwrap();
+        assert_eq!(again.manifest(), &manifest);
+        let now = std::fs::metadata(again.rlib_path())
+            .unwrap()
+            .modified()
+            .unwrap();
+        assert_eq!(built_at, now, "the stamp spares a second build");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn concurrent_loads_of_a_fresh_clone_all_succeed() {
+        let (root, manifest) = one_module_crate("concurrent");
+        std::fs::remove_dir_all(root.join("target")).unwrap();
+        let loads: Vec<_> = (0..4)
+            .map(|_| {
+                let root = root.clone();
+                std::thread::spawn(move || HaecStdCrate::load(&root).map(|c| c.manifest().clone()))
+            })
+            .collect();
+        for load in loads {
+            assert_eq!(load.join().unwrap().unwrap(), manifest);
+        }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_rlib_does_not_depend_on_where_the_crate_lives() {
+        let (root, manifest) = one_module_crate("moved_from");
+        let moved = temp_dir("moved_to").join("haec_std_crate");
+        std::fs::create_dir_all(moved.join("target")).unwrap();
+        std::fs::rename(root.join("src"), moved.join("src")).unwrap();
+        std::fs::rename(root.join("manifest.json"), moved.join("manifest.json")).unwrap();
+        let reloaded = HaecStdCrate::load(&moved).unwrap();
+        assert_eq!(reloaded.manifest(), &manifest);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(moved.parent().unwrap());
+    }
+
+    #[test]
+    fn load_rejects_a_lib_rs_that_does_not_match_the_manifest() {
+        let (root, _) = one_module_crate("lib_rs_drift");
+        let lib = root.join("src/lib.rs");
+        let mut text = std::fs::read_to_string(&lib).unwrap();
+        text.push_str("pub mod extra;\n");
+        std::fs::write(&lib, text).unwrap();
+        let err = HaecStdCrate::load(&root).unwrap_err().to_string();
+        assert!(err.contains("does not declare exactly"), "{err}");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
