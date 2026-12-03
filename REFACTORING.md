@@ -139,6 +139,7 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
   3. `marrow-rsi-runner`: Stage D 4-loop orchestration (`Proposer/Solver/Falsifier`, `haec_std` extraction, Pulley tool benchmarking, KS-1/KS-10 watch).
 
 ### P2-2. Split `marrow-nn/src/model.rs` (4,728 LOC)
+- **Status:** ✅ Done (branch `refactor/p2`). `model.rs` had grown to 7,812 LOC; now `model/{mod,layers,layer_f32,layer_bf16,forward_f32,forward_bf16,grpo,peft}.rs` (largest: 1,828 LOC). Decode/prefill already lived in `kv_cache.rs`, so no `decode.rs`. Public paths unchanged.
 - **Location:** [`marrow/crates/marrow-nn/src/model.rs`](marrow/crates/marrow-nn/src/model.rs)
 - **Target design:** Convert `model.rs` into a directory module:
   - `model/mod.rs` — `LoopedTransformer` struct, init, param iterators
