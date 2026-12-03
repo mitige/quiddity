@@ -38,7 +38,7 @@ flowchart TB
         State["state.rs + parser.rs + storage.rs\nSession state & incremental tag parser"]
     end
 
-    subgraph MoE["Heterogeneous Cognitive MoE Worker (harness/src/engine.rs + moe.rs)"]
+    subgraph MoE["Heterogeneous Cognitive MoE Worker (harness/src/engine/ + moe/)"]
         Probe["Expert 0: haec-s2 (40.6M BF16 Looped Transformer)\nLive CUDA prefill probe -> d=512 hidden state, entropy H, REFUSE/CODE/RETRIEVE priors"]
         Router["route_moe() Softmax Gate\nAutoMoe | Fast4B | Deep9B | HaecPure"]
         Llama["Expert 1 & 2: Loopback Vulkan llama-server\nQwen3.8-4B-Q4_K_M (~61 tok/s) + Qwen3.8-9B-Q4_K_M (~35 tok/s)"]
@@ -143,7 +143,7 @@ nix develop --command bash -lc '
 ./run-harness.sh --build
 ```
 
-> **Important `llama-server` / Vulkan Note:** When running Qwen3.8 Gated DeltaNet GGUFs on Vulkan (`llama-cpp`), do **not** pass `-ctk q8_0 -ctv q8_0 --flash-attn on` (it triggers CPU attention fallback and cuts speed ~3×). `harness/src/moe.rs` intentionally configures `--parallel 1 --flash-attn auto --fit on --reasoning-format deepseek`.
+> **Important `llama-server` / Vulkan Note:** When running Qwen3.8 Gated DeltaNet GGUFs on Vulkan (`llama-cpp`), do **not** pass `-ctk q8_0 -ctv q8_0 --flash-attn on` (it triggers CPU attention fallback and cuts speed ~3×). `harness/src/moe/pool.rs` intentionally configures `--parallel 1 --flash-attn auto --fit on --reasoning-format deepseek`.
 
 ---
 

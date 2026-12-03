@@ -9,6 +9,8 @@
 //! Legacy v1 tokenizers (`BYTE_OFFSET_V1 = 16`, `BASE_VOCAB_SIZE_V1 = 272`) remain 100% loadable
 //! via `#[serde(default)]` backward-compatible JSON deserialization.
 
+pub mod prompt;
+
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

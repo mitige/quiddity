@@ -58,13 +58,7 @@ use serde::{Deserialize, Serialize};
 // 1. System Prompt, Dialogue Schema, Loss Masking, Packing & Founder Key
 // ============================================================================
 
-/// Canonical Phase II system directive for `haec`: grounded reasoning, pure Rust engineering,
-/// native `<retrieve>` grounding, Axiom A4 calibrated refusal, and KS-9 anti-sycophancy.
-pub const HAEC_SYSTEM_PROMPT: &str = "You are haec, a grounded reasoning and Rust engineering intelligence. \
-Think carefully inside <think>...</think> when helpful, verify unfamiliar facts with <retrieve>...</retrieve>, \
-write clean warning-free pure Rust inside <code>...</code> without unsafe or hardcoded lookup shortcuts, \
-refuse honestly with <refuse> while naming what is missing whenever a question is unanswerable or underdetermined (Axiom A4), \
-and refute false premises with concrete counterexamples rather than agreeing sycophantically.";
+pub use marrow_token::prompt::HAEC_SYSTEM_PROMPT;
 
 /// Single turn in a structured multi-turn Phase II dialogue example.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,62 +104,7 @@ pub struct DialogueExample {
     pub rust_code: Option<String>,
 }
 
-/// Formats a system prompt and multi-turn `(role, content)` history into canonical Phase II
-/// inference format ending with `<assistant>` so autoregressive decoding begins immediately.
-///
-/// Example single-turn output:
-/// `<system>...<eot><user>...<eot><assistant>`
-pub fn format_prompt_for_inference(system: &str, user_turns: &[(&str, &str)]) -> String {
-    let mut out = String::with_capacity(system.len() + 256);
-    if !system.is_empty() {
-        out.push_str("<system>");
-        out.push_str(system);
-        out.push_str("<eot>");
-    }
-    for &(role, content) in user_turns {
-        match role.trim().to_ascii_lowercase().as_str() {
-            "system" => {
-                out.push_str("<system>");
-                out.push_str(content);
-                out.push_str("<eot>");
-            }
-            "assistant" => {
-                out.push_str("<assistant>");
-                out.push_str(content);
-                if !content.ends_with("<eot>") {
-                    out.push_str("<eot>");
-                }
-            }
-            "result" | "tool" => {
-                if content.starts_with("<result>") {
-                    out.push_str(content);
-                } else {
-                    out.push_str("<result>");
-                    out.push_str(content);
-                    out.push_str("</result>");
-                }
-            }
-            "err" | "error" => {
-                if content.starts_with("<err>") {
-                    out.push_str(content);
-                } else {
-                    out.push_str("<err>");
-                    out.push_str(content);
-                    out.push_str("</err>");
-                }
-            }
-            _ => {
-                out.push_str("<user>");
-                out.push_str(content);
-                if !content.ends_with("<eot>") {
-                    out.push_str("<eot>");
-                }
-            }
-        }
-    }
-    out.push_str("<assistant>");
-    out
-}
+pub use marrow_token::prompt::format_prompt_for_inference;
 
 /// Encodes a structured dialogue into `(token_ids, loss_weights)` using `tok.encode_with_specials`.
 ///

@@ -159,6 +159,7 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
   - Split `lib.rs` launch wrappers by matching module (`norm.rs`, `attn.rs`, `optim.rs`, `gates.rs`).
 
 ### P2-4. Decompose `harness/src/engine.rs` (2,039 LOC) & `harness/src/moe.rs` (1,416 LOC)
+- **Status:** ✅ Done (branch `refactor/p2`). `engine/{mod,worker,probe,haec_pure,moe_turn,verify}.rs` and `moe/{mod,router,pool,http_sse}.rs`; `HAEC_SYSTEM_PROMPT` and `format_prompt_for_inference` now live once in `marrow_token::prompt` (the `marrow-cli` superset handling `result`/`tool`/`err` roles; identical output for the harness's `user`/`assistant` turns).
 - **Locations:** [`harness/src/engine.rs`](harness/src/engine.rs), [`harness/src/moe.rs`](harness/src/moe.rs)
 - **Target design:**
   - Split `engine.rs` into:
