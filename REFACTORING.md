@@ -150,6 +150,7 @@ The codebase is **97,472 LOC** total, and **55% of all code lives in just 12 mon
   - `model/peft.rs` — `freeze_base`, `unfreeze_all`, `merge_adapters`, `TrainableSnapshot`
 
 ### P2-3. Externalize inline CUDA-C strings from `marrow-kernels/src/cuda_src.rs` (3,604 LOC)
+- **Status:** ✅ Done (branch `refactor/p2`). Four `.cu` files, one per NVRTC module (`elementwise_norm`, `bf16_kernels`, `flash_attn`, `flash_attn_bf16`) rather than seven, so module boundaries and PTX cache hashes stay byte-identical; `lib.rs` launchers split into nine private `impl KernelBank` modules (public API unchanged).
 - **Locations:** [`marrow/crates/marrow-kernels/src/cuda_src.rs`](marrow/crates/marrow-kernels/src/cuda_src.rs) (3,604 LOC), [`marrow/crates/marrow-kernels/src/lib.rs`](marrow/crates/marrow-kernels/src/lib.rs) (3,374 LOC)
 - **Problem:** 3,600 lines of CUDA-C and inline PTX live inside Rust `r#"..."#` raw strings — no IDE CUDA syntax highlighting, no `clang-format`, painful git diffs.
 - **Target design:**
