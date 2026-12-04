@@ -1,6 +1,6 @@
 # `marrow` v2 — Framework Architecture Reference
 
-This document describes the **`marrow`** pure-CUDA Rust workspace ([`marrow/`](../marrow/)): 20 crates totaling **106,766 LOC** of Rust and CUDA-C that implement the looped transformer core, NVRTC SM 8.6 BF16 kernels, zero-escape `cradle` containment, local RAG + bitemporal memory, GPU Dusk sleep consolidation, neural self-modeling (`mirror` + `veto` + `CCS`), unconstrained Rust/Wasm synthesis, and 4-loop autopoietic RSI v2.
+This document describes the **`marrow`** pure-CUDA Rust workspace ([`marrow/`](../marrow/)): 20 crates totaling **106,766 LOC** of Rust and CUDA-C. Together they implement the looped transformer core, NVRTC SM 8.6 BF16 kernels, zero-escape `cradle` containment, local RAG + bitemporal memory, GPU Dusk sleep consolidation, neural self-modeling (`mirror` + `veto` + `CCS`), unconstrained Rust/Wasm synthesis, and 4-loop autopoietic RSI v2.
 
 ---
 

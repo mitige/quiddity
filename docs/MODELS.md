@@ -78,4 +78,4 @@ Used by `haec-harness` (`human`) via local loopback Vulkan `llama-server`:
     head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > results/founder_private/founder_ed25519.hex
     chmod 600 results/founder_private/founder_ed25519.hex
     ```
-  - **Recommended refactor:** See [`REFACTORING.md#p0-1`](../REFACTORING.md#p0-1-harness-reads-the-private-ed25519-signing-key-just-to-derive-the-public-verifying-key) to decouple runtime verification from the private key file.
+  - **Key-handling refactor (done):** [`REFACTORING.md#p0-1`](../REFACTORING.md#p0-1-harness-reads-the-private-ed25519-signing-key-just-to-derive-the-public-verifying-key) decoupled runtime verification from the private key file; the harness now resolves the public verifying key directly.

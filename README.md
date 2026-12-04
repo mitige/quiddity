@@ -1,7 +1,7 @@
 # quiddity
 
 > **What makes us, us.**  
-> A full-CUDA Rust developmental intelligence framework (**`marrow` v2**), zero-escape execution containment (**`cradle`**), and a minimalistic desktop Heterogeneous Cognitive Mixture-of-Experts harness (**`haec-harness`** / **`human`**) engineered to train, verify, and run on a single desktop GPU (**NVIDIA RTX 3060 12 GB**, SM 8.6).
+> quiddity is three pieces: a full-CUDA Rust developmental intelligence framework (**`marrow` v2**), zero-escape execution containment (**`cradle`**), and a minimalistic desktop Heterogeneous Cognitive Mixture-of-Experts harness (**`haec-harness`** / **`human`**). All three are engineered to train, verify, and run on a single desktop GPU (**NVIDIA RTX 3060 12 GB**, SM 8.6).
 
 **Zero Python in the hot loop. Zero `nvcc` required (runtime NVRTC JIT). `#![forbid(unsafe_code)]` in the desktop harness. Strictly graded, falsifiable science.**
 
