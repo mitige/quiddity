@@ -24,11 +24,12 @@ members = [
     "marrow/crates/marrow-rsi-runner",
     "marrow/crates/marrow-cli",
     "marrow/crates/quiddity-paths",
+    "marrow/crates/quiddity-ui",
     "harness",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["quiddity / primord"]
@@ -46,6 +47,8 @@ landlock = "0.4.8"
 libc = "0.2.180"
 libloading = "0.9.1"
 memmap2 = "0.9.12"
+parking_lot = "0.12.5"
+png = "0.18.1"
 rand = "0.8.5"
 rand_xoshiro = "0.6.0"
 rayon = "1.12.0"

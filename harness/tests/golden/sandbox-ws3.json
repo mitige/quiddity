@@ -1,0 +1,1819 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "key": "viewport-3d",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "name": "quiddity",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-0",
+              "name": "workspace 1",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-1",
+              "name": "workspace 2",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-2",
+              "name": "workspace 3",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-3",
+              "name": "workspace 4",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-4",
+              "name": "workspace 5",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-train",
+              "name": "training off",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-sim",
+              "name": "sim live",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-dusk",
+              "name": "dusk",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-motor",
+              "name": "strict",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-3d-mode",
+              "name": "trace mono",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-theme",
+              "name": "dark",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "–",
+                  "role": "label"
+                }
+              ],
+              "key": "win-minimize",
+              "name": "minimize window",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "×",
+                  "role": "label"
+                }
+              ],
+              "key": "win-close",
+              "name": "close window",
+              "role": "button"
+            }
+          ],
+          "key": "top-bar",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "sandbox",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-sandbox",
+                  "name": "diminish sandbox",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-sandbox",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "elapsed",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "1.6s",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "sb-time",
+                      "name": "elapsed",
+                      "role": "group",
+                      "value": "1.6s"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "rustc calls",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "1",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "sb-rustc",
+                      "name": "rustc calls",
+                      "role": "group",
+                      "value": "1"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "fuel",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "1000000",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "sb-fuel",
+                      "name": "fuel",
+                      "role": "group",
+                      "value": "1000000"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "tests passed",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "24",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "sb-tests",
+                      "name": "tests passed",
+                      "role": "group",
+                      "value": "24"
+                    }
+                  ],
+                  "key": "sandbox-stats",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "sb-play",
+                  "name": "pause",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "sb-step",
+                  "name": "step",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "sb-kickoff",
+                  "name": "new turn",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "sb-reset-match",
+                  "name": "new chat",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "execution mode",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "policy-pulley",
+                  "name": "pulley",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "policy-cranelift",
+                  "name": "cranelift",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "policy-static-only",
+                  "name": "static-only",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "fuel budget",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "1000000 instr",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "slider-fuel",
+                  "name": "fuel budget",
+                  "range": [
+                    6.0,
+                    3.0,
+                    7.0,
+                    0.10000000149011612
+                  ],
+                  "role": "slider"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "fuel-tight",
+                  "name": "tight",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "fuel-default",
+                  "name": "default",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "fuel-loose",
+                  "name": "loose",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "fuel-epoch",
+                  "name": "epoch",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "sb-boost",
+                  "name": "ignore wall cap",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "probe presets",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "launch-search",
+                  "name": "binary search",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "launch-nostd",
+                  "name": "no_std add",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "launch-spin",
+                  "name": "spin loop",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "launch-unsafe",
+                  "name": "unsafe bait",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "launch-import",
+                  "name": "import bait",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "module",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "ms",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "fuel",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "state",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "142",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "12",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "exec-row-0",
+                  "name": "inspect module binary search",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "96",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "8",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "exec-row-1",
+                  "name": "inspect module no_std add",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "2000",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "100",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "timeout",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "exec-row-2",
+                  "name": "inspect module spin loop",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "0",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "0",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "blocked",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "exec-row-3",
+                  "name": "inspect module unsafe bait",
+                  "role": "button"
+                }
+              ],
+              "key": "scroll-sandbox",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-sandbox",
+              "name": "resize sandbox",
+              "role": "button"
+            }
+          ],
+          "key": "panel-sandbox",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "events",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-events",
+                  "name": "diminish events",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-events",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ev-filter-turn",
+                  "name": "turn",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ev-filter-stream",
+                  "name": "stream",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ev-filter-route",
+                  "name": "route",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ev-filter-verify",
+                  "name": "verify",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ev-filter-repair",
+                  "name": "repair",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ev-filter-guard",
+                  "name": "guard",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ev-filter-control",
+                  "name": "control",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "20 shown  20 total",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ev-clear",
+                  "name": "clear",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   9.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "guard",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "guard ks-8 blocked unsafe",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-19",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   9.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "repair",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "repair hop 1 applied",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-18",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   8.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "verify",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "verify passed no_std",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-17",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   8.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "route",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "route selected moe 9b",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-16",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   7.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "stream",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "stream update k=7",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-15",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   7.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "turn",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "turn completed with caps",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-14",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   6.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "control",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "control fuel set to 1m",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-13",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   6.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "guard",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "guard ks-8 blocked unsafe",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-12",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   5.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "repair",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "repair hop 1 applied",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-11",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   5.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "verify",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "verify passed no_std",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-10",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   4.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "route",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "route selected moe 9b",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-9",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   4.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "stream",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "stream update k=7",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-8",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   3.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "turn",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "turn completed with caps",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-7",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   3.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "control",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "control fuel set to 1m",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-6",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   2.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "guard",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "guard ks-8 blocked unsafe",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-5",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   2.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "repair",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "repair hop 1 applied",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-4",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   1.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "verify",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "verify passed no_std",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-3",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   1.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "route",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "route selected moe 9b",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-2",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   0.50",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "stream",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "stream update k=7",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-1",
+                      "role": "group"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "   0.00",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "turn",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "turn completed with caps",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "ev-0",
+                      "role": "group"
+                    }
+                  ],
+                  "key": "event-list",
+                  "role": "group"
+                }
+              ],
+              "key": "scroll-events",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-events",
+              "name": "resize events",
+              "role": "button"
+            }
+          ],
+          "key": "panel-events",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "view",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-view",
+                  "name": "diminish view",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-view",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-cam-tokens",
+                  "name": "tokens",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-cam-loops",
+                  "name": "loops",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-cam-attention",
+                  "name": "attention",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-cam-orbit",
+                  "name": "orbit",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "view fov",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "72 deg",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "slider-fov",
+                  "name": "view fov",
+                  "range": [
+                    72.0,
+                    25.0,
+                    120.0,
+                    1.0
+                  ],
+                  "role": "slider"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "view distance",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "2600 uu",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "slider-zoom",
+                  "name": "view distance",
+                  "range": [
+                    2600.0,
+                    350.0,
+                    9000.0,
+                    50.0
+                  ],
+                  "role": "slider"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-reset-orbit",
+                  "name": "reset camera",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-follow-next",
+                  "name": "follow next",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-capture",
+                  "name": "capture png",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-hide-panels",
+                  "name": "hide panels",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "view-reset-layout",
+                  "name": "reset layout",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "shortcuts",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "space",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "play / pause",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": ".",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "step one tick",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "r",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "new turn",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "shift+r",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "new chat",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "[  ]",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "slower / faster",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "c",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "next view",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "f",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "follow next lane",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "0",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "reset orbit",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "drag trace",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "pan",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "wheel trace",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "zoom",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "1  2  3",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "think / retrieve / attention",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "h",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "hide panels",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "t  m",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "theme / trace mode",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "tab",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "next panel",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "ctrl+1..9",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "workspace",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "super+alt+arrow",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "carry panel",
+                  "role": "label"
+                }
+              ],
+              "key": "scroll-view",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-view",
+              "name": "resize view",
+              "role": "button"
+            }
+          ],
+          "key": "panel-view",
+          "role": "group"
+        }
+      ],
+      "key": "workspace-stage",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

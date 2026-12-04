@@ -1,0 +1,1386 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "key": "viewport-3d",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "name": "quiddity",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-0",
+              "name": "workspace 1",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-1",
+              "name": "workspace 2",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-2",
+              "name": "workspace 3",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-3",
+              "name": "workspace 4",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-4",
+              "name": "workspace 5",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-train",
+              "name": "training off",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-sim",
+              "name": "sim live",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-dusk",
+              "name": "dusk",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-motor",
+              "name": "strict",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-3d-mode",
+              "name": "trace mono",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-theme",
+              "name": "dark",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "–",
+                  "role": "label"
+                }
+              ],
+              "key": "win-minimize",
+              "name": "minimize window",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "×",
+                  "role": "label"
+                }
+              ],
+              "key": "win-close",
+              "name": "close window",
+              "role": "button"
+            }
+          ],
+          "key": "top-bar",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "train",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-train",
+                  "name": "diminish train",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-train",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "job selector",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-smoke",
+                  "name": "smoke",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-gradcheck",
+                  "name": "gradcheck",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-bench",
+                  "name": "bench",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-sanity",
+                  "name": "sanity",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-ablate",
+                  "name": "ablate",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-gestation",
+                  "name": "gestation",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-phase2-init",
+                  "name": "phase2-init",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-stage-a",
+                  "name": "stage-a",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-stage-b",
+                  "name": "stage-b",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-stage-c",
+                  "name": "stage-c",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-stage-d",
+                  "name": "stage-d",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "job-escape-tests",
+                  "name": "escape-tests",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "job",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "idle",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "train-status",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "btn-job-start",
+                  "name": "start job",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "btn-job-stop",
+                  "name": "stop job (idle)",
+                  "role": "button",
+                  "states": [
+                    "disabled"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "hyperparameters (enter to commit)",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "resume-ckpt",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-resume-ckpt",
+                      "name": "option resume-ckpt",
+                      "role": "multiline-text-input",
+                      "value": ""
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "pretrain-steps",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-pretrain-steps",
+                      "name": "option pretrain-steps",
+                      "role": "multiline-text-input",
+                      "value": "1600"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "foundation-steps",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-foundation-steps",
+                      "name": "option foundation-steps",
+                      "role": "multiline-text-input",
+                      "value": "800"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "peft-steps",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-peft-steps",
+                      "name": "option peft-steps",
+                      "role": "multiline-text-input",
+                      "value": "500"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "batch-size",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-batch-size",
+                      "name": "option batch-size",
+                      "role": "multiline-text-input",
+                      "value": "8"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "seq-len",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-seq-len",
+                      "name": "option seq-len",
+                      "role": "multiline-text-input",
+                      "value": "512"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "lr-foundation",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-lr-foundation",
+                      "name": "option lr-foundation",
+                      "role": "multiline-text-input",
+                      "value": "0.0004"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "lr-peft",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-lr-peft",
+                      "name": "option lr-peft",
+                      "role": "multiline-text-input",
+                      "value": "0.00015"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "weight-decay",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-weight-decay",
+                      "name": "option weight-decay",
+                      "role": "multiline-text-input",
+                      "value": "0.08"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "export-zpd-outbox",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-export-zpd-outbox",
+                      "name": "option export-zpd-outbox",
+                      "role": "multiline-text-input",
+                      "value": "24"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "eval-max-tasks",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-eval-max-tasks",
+                      "name": "option eval-max-tasks",
+                      "role": "multiline-text-input",
+                      "value": ""
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "eval-only",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-eval-only",
+                      "name": "option eval-only",
+                      "role": "multiline-text-input",
+                      "value": "false"
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "resume checkpoint",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "resume-haec_v2_m6_final",
+                  "name": "haec_v2_m6_final",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "resume-haec_v2_m4_weaned",
+                  "name": "haec_v2_m4_weaned",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "resume-haec_v2_m3_rust",
+                  "name": "haec_v2_m3_rust",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "resume-haec_v2_m2_english",
+                  "name": "haec_v2_m2_english",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "resume-haec_v2_m1_init",
+                  "name": "haec_v2_m1_init",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "resume-haec_v2_m05_kb",
+                  "name": "haec_v2_m05_kb",
+                  "role": "button"
+                }
+              ],
+              "key": "scroll-train",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-train",
+              "name": "resize train",
+              "role": "button"
+            }
+          ],
+          "key": "panel-train",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "eval",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-eval",
+                  "name": "diminish eval",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-eval",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "suite",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-frozen-english",
+                  "name": "frozen english",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-frozen-rust",
+                  "name": "frozen rust",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-neural",
+                  "name": "neural p1-p8",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-ks",
+                  "name": "kill switches",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "btn-run-eval",
+                  "name": "run suite",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "btn-escape",
+                  "name": "run 24 escape tests",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "research rounds",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "round-smoke",
+                  "name": "smoke",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "round-gradcheck",
+                  "name": "gradcheck",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "round-bench",
+                  "name": "bench",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "round-sanity",
+                  "name": "sanity",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "round-ablate",
+                  "name": "ablate",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "round-gestation",
+                  "name": "gestation",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "checkpoint",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-ckpt-haec_v2_m6_final",
+                  "name": "m6 final",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-ckpt-haec_v2_m4_weaned",
+                  "name": "m4 weaned",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-ckpt-haec_v2_m3_rust",
+                  "name": "m3 rust",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-ckpt-haec_v2_m2_english",
+                  "name": "m2 english",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-ckpt-haec_v2_m1_init",
+                  "name": "m1 init",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "eval-ckpt-haec_v2_m05_kb",
+                  "name": "m0.5 kb",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "eval-max-tasks",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view",
+                    "scroll-up",
+                    "scroll-down",
+                    "set-scroll-offset"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "click",
+                        "focus",
+                        "set-value",
+                        "replace-selected-text",
+                        "set-text-selection",
+                        "scroll-into-view"
+                      ],
+                      "key": "opt-eval-max-tasks",
+                      "name": "option eval-max-tasks",
+                      "role": "multiline-text-input",
+                      "value": ""
+                    }
+                  ],
+                  "key": "scroll",
+                  "role": "scroll-view",
+                  "states": [
+                    "clips"
+                  ]
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "gates",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m0.5 pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "gate-m0.5",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m1 pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "gate-m1",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m2 pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "gate-m2",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m3 pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "gate-m3",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m4 pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "gate-m4",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m5 pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "gate-m5",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m6 pass",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "gate-m6",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "suite",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "ckpt",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "score",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "tasks",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "frozen english",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m6 final",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "0.91",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "210",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "eval-row-0",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "frozen rust",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m6 final",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "0.86",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "120",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "eval-row-1",
+                  "role": "group"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "neural p1-p8",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "m4 weaned",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "0.78",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "8",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "eval-row-2",
+                  "role": "group"
+                }
+              ],
+              "key": "scroll-eval",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-eval",
+              "name": "resize eval",
+              "role": "button"
+            }
+          ],
+          "key": "panel-eval",
+          "role": "group"
+        }
+      ],
+      "key": "workspace-stage",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

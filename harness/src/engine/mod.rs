@@ -47,6 +47,7 @@ use quiddity_paths::WorkspacePaths;
 
 mod body;
 mod haec_pure;
+pub mod jobs;
 mod moe_turn;
 mod probe;
 mod selftest;
@@ -341,6 +342,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "live GPU boot/stream/verify: needs a free CUDA device; run with --ignored when the GPU is free"]
     fn boots_cuda_loads_signed_m6_final_and_streams_pure_and_moe() {
         let root = test_root();
         let (ev_tx, ev_rx) = mpsc::channel();

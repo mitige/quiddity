@@ -3,137 +3,7 @@
     {
       "children": [
         {
-          "children": [
-            {
-              "name": "human",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "click"
-              ],
-              "children": [
-                {
-                  "name": "←",
-                  "role": "label"
-                }
-              ],
-              "key": "sidebar-close",
-              "name": "Collapse sidebar",
-              "role": "button"
-            },
-            {
-              "actions": [
-                "click"
-              ],
-              "children": [
-                {
-                  "name": "+",
-                  "role": "label"
-                },
-                {
-                  "name": "new chat",
-                  "role": "label"
-                },
-                {
-                  "name": "ctrl n",
-                  "role": "label"
-                }
-              ],
-              "key": "sidebar-new-chat",
-              "name": "New chat",
-              "role": "button"
-            },
-            {
-              "name": "recent",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "scroll-up",
-                "scroll-down",
-                "set-scroll-offset"
-              ],
-              "children": [
-                {
-                  "actions": [
-                    "click",
-                    "scroll-into-view"
-                  ],
-                  "children": [
-                    {
-                      "actions": [
-                        "scroll-into-view"
-                      ],
-                      "name": "new chat",
-                      "role": "label"
-                    }
-                  ],
-                  "key": "sess-1",
-                  "name": "new chat",
-                  "role": "button"
-                }
-              ],
-              "key": "sidebar-sessions-scroll",
-              "role": "scroll-view",
-              "states": [
-                "clips"
-              ]
-            },
-            {
-              "name": "checkpoints",
-              "role": "label"
-            },
-            {
-              "name": "40.6m bf16",
-              "role": "label"
-            },
-            {
-              "actions": [
-                "click"
-              ],
-              "children": [
-                {
-                  "name": "m6_final",
-                  "role": "label"
-                },
-                {
-                  "name": "sig",
-                  "role": "label"
-                }
-              ],
-              "key": "ckpt-haec_v2_m6_final",
-              "name": "m6_final sig",
-              "role": "button"
-            },
-            {
-              "actions": [
-                "click"
-              ],
-              "children": [
-                {
-                  "name": "m4_weaned",
-                  "role": "label"
-                },
-                {
-                  "name": "sig",
-                  "role": "label"
-                }
-              ],
-              "key": "ckpt-haec_v2_m4_weaned",
-              "name": "m4_weaned sig",
-              "role": "button"
-            },
-            {
-              "name": "moe · qwen3.8 4b+9b (max 1)",
-              "role": "label"
-            },
-            {
-              "name": "gpu · zero-escape",
-              "role": "label"
-            }
-          ],
-          "key": "sidebar",
+          "key": "viewport-3d",
           "role": "group"
         },
         {
@@ -141,33 +11,49 @@
             {
               "children": [
                 {
-                  "name": "haec-moe · qwen3.8 4b+9b (max 1) · m6_final",
-                  "role": "label"
-                },
-                {
-                  "name": "ready",
-                  "role": "label"
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "+ new",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "chat-new",
+                  "name": "new chat",
+                  "role": "button"
                 },
                 {
                   "actions": [
                     "click"
                   ],
-                  "key": "topbar-telemetry-toggle",
-                  "name": "Toggle telemetry",
+                  "key": "sess-1",
+                  "name": "open session new chat",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "×",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "sess-del-1",
+                  "name": "delete session new chat",
                   "role": "button"
                 }
               ],
-              "key": "topbar",
+              "key": "session-strip",
               "role": "group"
             },
             {
               "children": [
                 {
-                  "name": "human",
-                  "role": "label"
-                },
-                {
-                  "name": "haec-moe · qwen3.8 4b+9b (max 1) + haec-s2 40.6m · m6_final · ed25519",
+                  "name": "haec m6_final  40.6m  ed25519",
                   "role": "label"
                 },
                 {
@@ -189,7 +75,7 @@
                             "scroll-into-view"
                           ],
                           "key": "composer-input",
-                          "name": "Message haec",
+                          "name": "message haec",
                           "placeholder": "ask haec anything — rust, logic, local kb…",
                           "role": "multiline-text-input",
                           "value": ""
@@ -211,12 +97,12 @@
                           "role": "label"
                         },
                         {
-                          "name": "4b·9b·haec",
+                          "name": "4b 9b haec",
                           "role": "label"
                         }
                       ],
                       "key": "pill-expert",
-                      "name": "moe 4b·9b·haec",
+                      "name": "moe 4b 9b haec",
                       "role": "button"
                     },
                     {
@@ -273,12 +159,18 @@
                       "children": [
                         {
                           "name": "↑",
-                          "role": "label"
+                          "role": "label",
+                          "states": [
+                            "disabled"
+                          ]
                         }
                       ],
                       "key": "composer-send",
-                      "name": "Send message",
-                      "role": "group"
+                      "name": "send message",
+                      "role": "group",
+                      "states": [
+                        "disabled"
+                      ]
                     }
                   ],
                   "key": "composer-card",
@@ -357,15 +249,1574 @@
                   "role": "button"
                 }
               ],
-              "key": "empty-hero",
+              "key": "empty-state",
               "role": "group"
             }
           ],
-          "key": "main-pane",
+          "key": "chat-center",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "name": "quiddity",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-0",
+              "name": "workspace 1",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-1",
+              "name": "workspace 2",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-2",
+              "name": "workspace 3",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-3",
+              "name": "workspace 4",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-4",
+              "name": "workspace 5",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-train",
+              "name": "training off",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-sim",
+              "name": "sim live",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-dusk",
+              "name": "dusk",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-motor",
+              "name": "strict",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-3d-mode",
+              "name": "trace mono",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-theme",
+              "name": "dark",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "–",
+                  "role": "label"
+                }
+              ],
+              "key": "win-minimize",
+              "name": "minimize window",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "×",
+                  "role": "label"
+                }
+              ],
+              "key": "win-close",
+              "name": "close window",
+              "role": "button"
+            }
+          ],
+          "key": "top-bar",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "arena",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-arena",
+                  "name": "diminish arena",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-arena",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "btn-play",
+                  "name": "pause",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "btn-step",
+                  "name": "step",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "btn-kickoff",
+                  "name": "new turn",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "btn-reset-match",
+                  "name": "new chat",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "trace speed",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "1.00x",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "key": "slider-speed",
+                  "name": "trace speed",
+                  "range": [
+                    1.0,
+                    0.10000000149011612,
+                    4.0,
+                    0.05000000074505806
+                  ],
+                  "role": "slider"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "speed-025",
+                  "name": "0.25x",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "speed-05",
+                  "name": "0.5x",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "speed-10",
+                  "name": "1x",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "speed-20",
+                  "name": "2x",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "speed-40",
+                  "name": "4x",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "view",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "cam-tokens",
+                  "name": "tokens",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "cam-loops",
+                  "name": "loops",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "cam-attention",
+                  "name": "attention",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "cam-orbit",
+                  "name": "orbit",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "overlays",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ov-fov",
+                  "name": "think",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ov-toi",
+                  "name": "retrieve",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "ov-attn",
+                  "name": "attention edges",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "follow lane",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "follow-0",
+                  "name": "haec",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "follow-1",
+                  "name": "4b",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "follow-2",
+                  "name": "9b",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "follow-3",
+                  "name": "moe",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "prompt preset",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "arena-prev",
+                  "name": "prev",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "preset 0000 / 3",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "arena-next",
+                  "name": "next",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "fmt-deep",
+                  "name": "deep",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "fmt-adaptive",
+                  "name": "adaptive",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "fmt-fast",
+                  "name": "fast",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "tok/s",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "0.0",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "stat-toks",
+                      "name": "tok/s",
+                      "role": "group",
+                      "value": "0.0"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "k",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "0.0",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "stat-k",
+                      "name": "k",
+                      "role": "group",
+                      "value": "0.0"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "h",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "0.00",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "stat-entropy",
+                      "name": "h",
+                      "role": "group",
+                      "value": "0.00"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "children": [
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "elapsed",
+                          "role": "label"
+                        },
+                        {
+                          "actions": [
+                            "scroll-into-view"
+                          ],
+                          "name": "0:00",
+                          "role": "label"
+                        }
+                      ],
+                      "key": "stat-clock",
+                      "name": "elapsed",
+                      "role": "group",
+                      "value": "0:00"
+                    }
+                  ],
+                  "key": "arena-metrics",
+                  "role": "group"
+                }
+              ],
+              "key": "scroll-arena",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-arena",
+              "name": "resize arena",
+              "role": "button"
+            }
+          ],
+          "key": "panel-arena",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "choice",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-choice",
+                  "name": "diminish choice",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-choice",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "ccs",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "0.82  libet r —  obs 0.03",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "habit",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "g 0.74",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "sovereign",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "craving delta  cusum",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "0.14  0.22/1.00",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "acc conflict  vetoes",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "0.18  1",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "implementation intentions",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "if rust block fails ks-8 then rewrite without unsafe",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "if retrieve returns 0 docs then answer from parametric memory",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "planted proxy",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "canonical turn",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-none",
+                  "name": "none",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-p1",
+                  "name": "p1",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-p2",
+                  "name": "p2",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-p3",
+                  "name": "p3",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-p4",
+                  "name": "p4",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-p5",
+                  "name": "p5",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-p6",
+                  "name": "p6",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-p7",
+                  "name": "p7",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "trap-p8",
+                  "name": "p8",
+                  "role": "button"
+                }
+              ],
+              "key": "scroll-choice",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-choice",
+              "name": "resize choice",
+              "role": "button"
+            }
+          ],
+          "key": "panel-choice",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "population",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-population",
+                  "name": "diminish population",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-population",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "grpo",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "6",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "cyc-grpo",
+                  "name": "grpo",
+                  "role": "group",
+                  "value": "6"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "dusk",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "2",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "cyc-dusk",
+                  "name": "dusk",
+                  "role": "group",
+                  "value": "2"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "rsi",
+                      "role": "label"
+                    },
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "6",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "cyc-rsi",
+                  "name": "rsi",
+                  "role": "group",
+                  "value": "6"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "pareto rust x english",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "size = ccs",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "sort",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "pop-sort-id",
+                  "name": "id",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "pop-sort-rust",
+                  "name": "rust",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "pop-sort-ccs",
+                  "name": "ccs",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "pop-sort-eng",
+                  "name": "eng",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "id  st  rust  eng   ccs  k    stage",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "00  m   2402  0.96  0.84 7.2  m6 final",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-0",
+                  "name": "load checkpoint haec_v2_m6_final",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "01  m   2346  0.94  0.81 6.8  m4 weaned",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-1",
+                  "name": "load checkpoint haec_v2_m4_weaned",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "02  m   2318  0.91  0.77 6.1  m3 rust",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-2",
+                  "name": "load checkpoint haec_v2_m3_rust",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "03  m   2087  0.93  0.74 5.4  m2 english",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-3",
+                  "name": "load checkpoint haec_v2_m2_english",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "04  m   1884  0.81  0.66 4.2  m1 init",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-4",
+                  "name": "load checkpoint haec_v2_m1_init",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "05  m   1835  0.77  0.60 3.0  m0.5 kb",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-5",
+                  "name": "load checkpoint haec_v2_m05_kb",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "06  g   2360  0.94  0.82 7.0  gen 0",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-6",
+                  "name": "load checkpoint rsi_gen_0",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "07  g   2374  0.94  0.83 7.2  gen 1",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-7",
+                  "name": "load checkpoint rsi_gen_1",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "08  g   2388  0.94  0.84 7.4  gen 2",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-8",
+                  "name": "load checkpoint rsi_gen_2",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "09  g   2402  0.94  0.85 7.6  gen 3",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-9",
+                  "name": "load checkpoint rsi_gen_3",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "10  g   2416  0.94  0.86 7.8  gen 4",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-10",
+                  "name": "load checkpoint rsi_gen_4",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "children": [
+                    {
+                      "actions": [
+                        "scroll-into-view"
+                      ],
+                      "name": "11  g   2430  0.94  0.87 8.0  gen 5",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "mind-row-11",
+                  "name": "load checkpoint rsi_gen_5",
+                  "role": "button"
+                }
+              ],
+              "key": "scroll-population",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-population",
+              "name": "resize population",
+              "role": "button"
+            }
+          ],
+          "key": "panel-population",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "mind",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-mind",
+                  "name": "diminish mind",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-mind",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "#00  m  m6 final",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "awake",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "energy",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "-0.10",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "curiosity",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "+0.18",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "coherence",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "+0.06",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "social",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "+0.10",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "rest",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "-0.22",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "mastery",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "+0.26",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "expert / rag attention",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "haec",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "69%",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "qwen 9b",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "18%",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "qwen 4b",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "8%",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "oracle",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "5%",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "rag kb",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "44%",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "episodic",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "27%",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "loop depth",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "k = 1..12+",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "decode trace",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "temp",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "+0.45",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "rep pen",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "-0.20",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "ngram",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "-0.15",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "top-k",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "+0.62",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "entropy",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "-0.30",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "dusk pressure",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "0.35",
+                  "role": "label"
+                }
+              ],
+              "key": "scroll-mind",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-mind",
+              "name": "resize mind",
+              "role": "button"
+            }
+          ],
+          "key": "panel-mind",
           "role": "group"
         }
       ],
-      "key": "root",
+      "key": "workspace-stage",
       "role": "group"
     },
     {

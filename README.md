@@ -33,9 +33,11 @@ If you are onboarding to this codebase, read these documents in order:
 
 ```mermaid
 flowchart TB
-    subgraph UI["haec-harness (`human` Desktop App — Rune UI, #![forbid(unsafe_code)])"]
-        Views["views/{chat,composer,inspector,sidebar}.rs\nMonochrome OKLab UI + Streaming <think>/<retrieve>/<code>/<err>/<refuse>"]
+    subgraph UI["haec-harness (`human` Desktop App — unified Rune UI, #![forbid(unsafe_code)])"]
+        Shell["shell.rs + quiddity-ui crate\nThrive-identical 12-panel monochrome OKLab shell (5 workspaces)\nchat column in ws1 center + train/eval/research panels"]
+        Views["views/{chat,composer}.rs\nStreaming <think>/<retrieve>/<code>/<err>/<refuse>"]
         State["state.rs + parser.rs + storage.rs\nSession state & incremental tag parser"]
+        Jobs["engine/jobs.rs (option B subprocess runner)\nSpawns `marrow` CLI + `cradle-test`; VRAM gate; report polling"]
     end
 
     subgraph MoE["Heterogeneous Cognitive MoE Worker (harness/src/engine/ + moe/)"]
@@ -52,6 +54,9 @@ flowchart TB
     end
 
     Views <--> State
+    Shell <--> Views
+    Shell <-->|"BoundedLatestSlot + UiIntentQueue"| Jobs
+    Jobs -->|"spawn marrow / cradle-test"| Core
     State <-->|"mpsc + rune::Waker"| Probe
     Probe --> Router
     Router --> Llama
@@ -68,8 +73,8 @@ flowchart TB
 
 | Path | Size / Scope | Description |
 |---|---|---|
-| [`marrow/`](marrow/) | 20 crates, 106,766 LOC | Pure-CUDA Rust developmental intelligence framework (`marrow-cuda`, `marrow-kernels`, `marrow-nn`, `cradle`, `nursery`, `marrow-cli`, etc.) + Nix flake |
-| [`harness/`](harness/) | 20 files, 7,061 LOC | Native Rust Rune desktop chat & verification harness (`haec-harness` / `human`) + Heterogeneous Cognitive MoE + Nix flake |
+| [`marrow/`](marrow/) | 21 crates | Pure-CUDA Rust developmental intelligence framework (`marrow-cuda`, `marrow-kernels`, `marrow-nn`, `cradle`, `nursery`, `marrow-cli`, etc.) + the CUDA-free `quiddity-ui` Rune UI crate + Nix flake |
+| [`harness/`](harness/) | Native Rust Rune desktop harness | Unified thrive-identical 12-panel UI (`haec-harness` / `human`) + Heterogeneous Cognitive MoE + option-B subprocess job runner + Nix flake |
 | [`docs/`](docs/) | Technical docs | In-depth English developer references: [`ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`HARNESS.md`](docs/HARNESS.md), [`MODELS.md`](docs/MODELS.md) |
 | [`REFACTORING.md`](REFACTORING.md) | Engineering backlog | Concrete, line-referenced refactoring roadmap for onboarding developers |
 | [`scripts/`](scripts/) | Tooling | [`fetch-models.sh`](scripts/fetch-models.sh) — downloads & SHA-256 verifies Hugging Face GGUFs and private GitHub Release checkpoints |
@@ -144,6 +149,52 @@ nix develop --command bash -lc '
 ```
 
 > **Important `llama-server` / Vulkan Note:** When running Qwen3.8 Gated DeltaNet GGUFs on Vulkan (`llama-cpp`), do **not** pass `-ctk q8_0 -ctv q8_0 --flash-attn on` (it triggers CPU attention fallback and cuts speed ~3×). `harness/src/moe/pool.rs` intentionally configures `--parallel 1 --flash-attn auto --fit on --reasoning-format deepseek`.
+
+---
+
+## Unified UI (thrive-identical chrome, ML/research drivable)
+
+`human` now launches a **single unified Rune UI** ported from `thrive-ui` (frozen `104e92e`): the
+same sober zero-chroma `OKLab` monochrome chrome, tokens, floating-panel mechanics, shortcuts, and
+transport, with every panel's data rebound to `marrow` v2. The new pure-presentation crate
+[`marrow/crates/quiddity-ui/`](marrow/crates/quiddity-ui/) (`#![forbid(unsafe_code)]`, zero CUDA)
+holds `tokens`/`state`/`telemetry`/`view`/`host`/`adapter`; the harness embeds it via
+[`harness/src/shell.rs`](harness/src/shell.rs).
+
+**Twelve panels across five workspaces** (thrive's exact nine default rects are preserved):
+
+| Workspace | Panels | marrow binding |
+|---|---|---|
+| 1 `live` | arena, choice, population, mind (+ chat column in the open center) | live generation trace canvas (tok/s, k, entropy, elapsed); CCS/choice/craving/`ImplementationIntention`/DomHack; checkpoint registry + RSI generations (pareto rust×english); `DrivesState` 6 drives + loop histogram + MoE/RAG attention + dusk |
+| 2 `analytics` | league, system | frozen-suite/expert ladder + KS-8 quarantine + experts bridge; `NvmlMonitor` + `KillSwitchV2` KS-1..10 + `verify_strict` (SHA-256 + Ed25519) |
+| 3 `sandbox` | sandbox, events, view | `cradle` verify/escape-tests/fuel presets/execution modes; `EngineEvent`/provenance ring (7 kinds); UI-local view controls |
+| 4 `ml` | **train**, **eval** | job selector + hyperparameters + start/stop + live progress; eval suite launcher + results tables + gate badges |
+| 5 `research` | **research** | read-only file tree + sanitized text viewer (`literature/`, `research/`, `spec/`, `results/*.md`) |
+
+**All ML/research is drivable from the UI** via the option-B subprocess job runner
+([`harness/src/engine/jobs.rs`](harness/src/engine/jobs.rs), zero marrow changes): it spawns the
+`marrow` CLI (or `cradle-test`) with the exact subcommand + flags, one GPU job at a time (queue +
+cancel), captures stdout into the event ring, mtime-polls `results/*.json` reports into the
+snapshot, and gates GPU starts on free VRAM (KS-2). `btn-train` → StartJob/StopJob, `btn-dusk` →
+RunDusk (real replay consolidation over the episodic store), population rows → LoadCheckpoint,
+`btn-ckpt-verify` → `verify_strict`, sandbox probes → `cradle`, eval suites → `marrow phase2-stage-*
+--eval-only`. Coverage-matrix + intent→argv tests prove every `JobKind` maps to its CLI argv.
+
+```bash
+# GPU-free law tests + ergonomics audit for the unified UI crate (31 tests)
+cargo test -p quiddity-ui
+# Harness a11y goldens (12-panel UI) + engine/parser/moe tests; re-bless with RUNE_BLESS=1
+cargo test -p haec-harness
+# Headless snapshots of any registered scene (release tooling feature)
+./harness/target/release/haec-harness --scene turn --snap /tmp/turn.png
+```
+
+Sober laws enforced by tests: strict zero-chroma `OKLab` (a=b=0) in dark+light, full lowercase via
+`lc()`, zero `·`, header exactly 2 children, no double titles, dock auto-hide, zero pairwise panel
+overlap, ws1 center opening ≥500 px, drag/clamp/Escape/z-order, Super+Alt+Arrow workspace carry,
+slider drag/wheel, keyboard map, events filter/clear, optimistic handshake (no fakes for host-owned
+flags), layout roundtrip+garbage rejection, intent coalescing, and an ergonomics audit (every control
+reachable/labeled/effective; disabled chips never act).
 
 ---
 

@@ -1,29 +1,56 @@
-//! Headless UI checks: each demo scene is laid out by a windowless `rune::Runtime` and its
-//! accessibility tree (roles, names, states; no bounds) is compared with a golden under
-//! `harness/tests/golden/`. Accept an intended change with `RUNE_BLESS=1` and review the diff.
+//! Headless UI checks for the unified twelve-panel shell: each demo scene is laid out by a
+//! windowless `rune::Runtime` and its accessibility tree (roles, names, states; no bounds) is
+//! compared with a golden under `harness/tests/golden/`. Accept an intended change with
+//! `RUNE_BLESS=1` and review the diff. GPU-free.
 
 use std::path::PathBuf;
 
+use quiddity_ui::state::QuiddityUiState;
+use quiddity_ui::telemetry::UiSnapshot;
+use quiddity_ui::tokens::{VIEWPORT_H, VIEWPORT_W};
+use quiddity_ui::view::view_for_state;
 use rune::{Env, Runtime};
 use serde_json::Value;
 
-use crate::state::{
-    AppState, EngineEvent, EnginePhase, populate_demo_conversation, populate_demo_empty,
-};
+use crate::shell::HarnessShell;
+use crate::state::{EngineEvent, EnginePhase, populate_demo_conversation, populate_demo_empty};
 
-fn mount(populate: fn(&mut AppState)) -> Runtime<AppState> {
-    let mut state = AppState::new();
+fn mount(populate: impl FnOnce(&mut HarnessShell)) -> Runtime<HarnessShell> {
+    let mut state = HarnessShell::new();
     populate(&mut state);
-    let mut rt = Runtime::new(state, crate::view, (1180.0, 780.0), Env::new(false, 1.0));
+    let mut rt = Runtime::new(
+        state,
+        |s, _cx| view_for_state::<HarnessShell>(s),
+        (VIEWPORT_W, VIEWPORT_H),
+        Env::new(false, 1.0),
+    );
     settle(&mut rt);
     rt
 }
 
-fn settle(rt: &mut Runtime<AppState>) {
+fn settle(rt: &mut Runtime<HarnessShell>) {
     rt.frame(0.0);
     rt.settle_all();
     rt.frame(1.0 / 60.0);
     rt.frame(1.0 / 60.0);
+}
+
+fn pop_empty(s: &mut HarnessShell) {
+    populate_demo_empty(&mut s.app);
+    s.ui = QuiddityUiState::from_snapshot(UiSnapshot::idle());
+}
+
+fn pop_conversation(s: &mut HarnessShell) {
+    populate_demo_conversation(&mut s.app);
+    s.ui = QuiddityUiState::from_snapshot(UiSnapshot::turn());
+}
+
+fn pop_ws(ws: usize) -> impl Fn(&mut HarnessShell) {
+    move |s: &mut HarnessShell| {
+        populate_demo_conversation(&mut s.app);
+        s.ui = QuiddityUiState::from_snapshot(UiSnapshot::turn());
+        s.ui.switch_workspace(ws);
+    }
 }
 
 fn find<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
@@ -37,7 +64,6 @@ fn node<'a>(tree: &'a Value, key: &str) -> &'a Value {
     find(tree, key).unwrap_or_else(|| panic!("no node keyed {key:?}"))
 }
 
-/// Names of every label under `v`, in reading order.
 fn label_names(v: &Value) -> Vec<String> {
     let mut out = Vec::new();
     if v["role"] == "label"
@@ -97,15 +123,18 @@ fn golden(name: &str, tree: &Value) {
 
 #[test]
 fn empty_scene_matches_golden() {
-    let rt = mount(populate_demo_empty);
+    let rt = mount(pop_empty);
     let tree = rt.accessibility_json();
-    assert_eq!(node(&tree, "composer-input")["name"], "Message haec");
+    assert_eq!(node(&tree, "composer-input")["name"], "message haec");
+    // The unified shell exposes all twelve panel kinds across five workspaces.
+    assert!(find(&tree, "top-bar").is_some());
+    assert!(find(&tree, "chat-center").is_some());
     golden("empty", &tree);
 }
 
 #[test]
 fn conversation_scene_matches_golden() {
-    let rt = mount(populate_demo_conversation);
+    let rt = mount(pop_conversation);
     let tree = rt.accessibility_json();
     let code_card = label_names(node(&tree, "code-card-11-0"));
     assert!(
@@ -116,38 +145,81 @@ fn conversation_scene_matches_golden() {
 }
 
 #[test]
-fn toggles_change_the_tree() {
-    let mut rt = mount(populate_demo_conversation);
-    assert!(find(&rt.accessibility_json(), "telemetry-bar").is_some());
-    assert!(find(&rt.accessibility_json(), "sidebar").is_some());
+fn workspace_switch_changes_the_tree() {
+    let mut rt = mount(pop_conversation);
+    assert!(find(&rt.accessibility_json(), "chat-center").is_some());
+    assert!(find(&rt.accessibility_json(), "panel-league").is_none());
     rt.update(|s, _| {
-        s.inspector_open = false;
-        s.sidebar_open = false;
+        s.ui.switch_workspace(1);
     });
     settle(&mut rt);
     let tree = rt.accessibility_json();
-    assert!(find(&tree, "telemetry-bar").is_none());
-    assert!(find(&tree, "sidebar").is_none());
-    assert!(find(&tree, "topbar-sidebar-open").is_some());
+    assert!(find(&tree, "chat-center").is_none());
+    assert!(find(&tree, "panel-league").is_some());
+    assert!(find(&tree, "panel-system").is_some());
 }
 
 #[test]
 fn failed_boot_is_not_shown_as_ready() {
-    let mut rt = mount(populate_demo_empty);
+    let mut rt = mount(pop_empty);
     rt.update(|s, _| {
-        s.telemetry.phase = EnginePhase::Booting;
-        s.apply_engine_event(EngineEvent::Error {
-            message: "cuda init failed".to_string(),
-        });
+        s.app.telemetry.phase = EnginePhase::Booting;
+        s.app.apply_engine_event(EngineEvent::Error { message: "cuda init failed".to_string() });
+        s.ui.snapshot.system.stage = "error: cuda init failed".into();
+        s.ui.switch_workspace(1);
     });
     settle(&mut rt);
-    let topbar = label_names(node(&rt.accessibility_json(), "topbar"));
+    let tree = rt.accessibility_json();
+    let sys = label_names(node(&tree, "panel-system"));
     assert!(
-        !topbar.iter().any(|n| n == "ready"),
-        "top bar claims ready after a failed boot: {topbar:?}"
+        sys.iter().any(|n| n.contains("cuda init failed")),
+        "system panel hides the boot error: {sys:?}"
     );
     assert!(
-        topbar.iter().any(|n| n.contains("cuda init failed")),
-        "top bar hides the boot error: {topbar:?}"
+        !sys.iter().any(|n| n == "ready"),
+        "system panel claims ready after a failed boot: {sys:?}"
     );
+}
+
+#[test]
+fn live_ws1_matches_golden() {
+    let rt = mount(pop_ws(0));
+    golden("live-ws1", &rt.accessibility_json());
+}
+
+#[test]
+fn analytics_ws2_matches_golden() {
+    let rt = mount(pop_ws(1));
+    let tree = rt.accessibility_json();
+    assert!(find(&tree, "btn-experts").is_some());
+    assert!(find(&tree, "btn-ckpt-verify").is_some());
+    golden("analytics-ws2", &tree);
+}
+
+#[test]
+fn sandbox_ws3_matches_golden() {
+    let rt = mount(pop_ws(2));
+    let tree = rt.accessibility_json();
+    assert!(find(&tree, "slider-fuel").is_some());
+    assert!(find(&tree, "launch-search").is_some());
+    golden("sandbox-ws3", &tree);
+}
+
+#[test]
+fn ml_ws4_matches_golden() {
+    let rt = mount(pop_ws(3));
+    let tree = rt.accessibility_json();
+    assert!(find(&tree, "panel-train").is_some());
+    assert!(find(&tree, "panel-eval").is_some());
+    assert!(find(&tree, "btn-job-start").is_some());
+    assert!(find(&tree, "btn-run-eval").is_some());
+    golden("ml-ws4", &tree);
+}
+
+#[test]
+fn research_ws5_matches_golden() {
+    let rt = mount(pop_ws(4));
+    let tree = rt.accessibility_json();
+    assert!(find(&tree, "panel-research").is_some());
+    golden("research-ws5", &tree);
 }

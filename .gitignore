@@ -33,3 +33,6 @@ results/checkpoints/*/*.safetensors
 *.swp
 *.swo
 *~
+
+# UI port scratch (rebuild env)
+.ui-port-tmp/

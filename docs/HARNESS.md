@@ -10,17 +10,22 @@ In the UI and launcher, the application identifies itself as **`human`** (window
 
 | File | LOC | Responsibility |
 |---|---:|---|
-| [`main.rs`](../harness/src/main.rs) | 257 | Rune `AppSpec` entry point, top status bar, global keyboard shortcuts (`Ctrl+N`, `Ctrl+B`, `Ctrl+I`, `Esc`), headless demo scenes (`empty`, `conversation`), and UI poll loop draining `EngineEvent`s. |
-| [`engine/`](../harness/src/engine/) | 2,080 | Background worker thread (`haec-gpu-engine`). `mod.rs`: checkpoint discovery, `spawn_engine`, worker state. `worker.rs`: command loop, CUDA + `KernelBank` + `NvmlMonitor` boot, checkpoint loading, generation dispatch, telemetry. `probe.rs`: `haec-s2` looped probing (`probe_haec_neural_state`). `haec_pure.rs`: pure `haec-s2` decoding with KV-cached `<retrieve>` (`handle_generate_haec_pure`). `moe_turn.rs`: MoE turn streaming, mid-stream `<retrieve>`, autonomous `<err>` repair, `EpisodicStore` writeback (`handle_generate_moe_llm`). `verify.rs`: KS-8 `rustc` + `haec_std` + Pulley verifier. The system prompt and prompt layout come from `marrow_token::prompt`, shared with `marrow-cli`. |
-| [`moe/`](../harness/src/moe/) | 1,780 | `router.rs`: `ExpertPolicy` (`AutoMoe`, `Fast4B`, `Deep9B`, `HaecPure`), 4-expert softmax router (`route_moe`), role-tuned system prompt builder (`build_moe_system_prompt`). `pool.rs`: loopback Vulkan `llama-server` subprocess lifecycle (`LlmExpertPool` with NVML-adaptive `--models-max`, model discovery, rotating stderr log, clean `Drop` teardown). `http_sse.rs`: zero-dependency raw `TcpStream` HTTP/1.1 + chunked + UTF-8-safe SSE streaming client. |
-| [`state.rs`](../harness/src/state.rs) | 1,221 | `AppState`, `Session`, `Message`, `MessageSegment`, `GenerationMode` (`DeepThink`, `Adaptive`, `Fast`), `CodeVerifyStatus`, `MindTelemetry`, `EngineCmd` / `EngineEvent` channel protocol, starter prompts, and demo scene builders. |
-| [`parser.rs`](../harness/src/parser.rs) | 483 | Streaming-safe incremental parser for `<think>`, `<retrieve>`, `<result>`, `<code>`, ```` ``` ````, `<err>`, and `<refuse>` tags, holding back partial trailing tag prefixes (`</thi`) so raw markers never flicker during streaming. |
+| [`main.rs`](../harness/src/main.rs) | ~100 | Rune `AppSpec` entry point for the **unified shell** (`view_for_state::<HarnessShell>`), app id `human`, headless demo scenes (`empty`, `conversation`, `idle`, `turn`, `verify`, `rsi`, `dusk`, `workspace`, `minimized`, `dark`, `light`), engine spawn on `setup`, `Boot` on ready, poll + key delegation to the shell. |
+| [`shell.rs`](../harness/src/shell.rs) | ~430 | `HarnessShell`: embeds `QuiddityUiState` (thrive-identical chrome) + chat `AppState` + `UiAdapter` + `JobRunner`. Folds engine/job/NVML/body inputs into a `UiSnapshot` published into the `BoundedLatestSlot` (~30 Hz), routes `UiIntent`s to the engine / job runner, hosts the chat column in workspace 1's center, and persists layout (800 ms debounce). |
+| [`engine/`](../harness/src/engine/) | 2,080+ | Background worker thread (`haec-gpu-engine`). `mod.rs`: checkpoint discovery, `spawn_engine`, worker state. `worker.rs`: command loop, CUDA + `KernelBank` + `NvmlMonitor` boot, checkpoint loading, generation dispatch, telemetry. `probe.rs`: `haec-s2` looped probing. `haec_pure.rs`: pure `haec-s2` KV-cached decoding. `moe_turn.rs`: MoE turn streaming, mid-stream `<retrieve>`, autonomous `<err>` repair, `EpisodicStore` writeback. `verify.rs`: KS-8 `rustc` + `haec_std` + Pulley verifier. **`jobs.rs`**: option-B subprocess job runner (see §5). |
+| [`moe/`](../harness/src/moe/) | 1,780 | `router.rs`: `ExpertPolicy` (`AutoMoe`, `Fast4B`, `Deep9B`, `HaecPure`), 4-expert softmax router (`route_moe`). `pool.rs`: loopback Vulkan `llama-server` subprocess lifecycle (`LlmExpertPool`, NVML-adaptive `--models-max`, clean `Drop`). `http_sse.rs`: zero-dependency raw `TcpStream` HTTP/1.1 + chunked + UTF-8-safe SSE client. |
+| [`state.rs`](../harness/src/state.rs) | 1,250 | `AppState`, `Session`, `Message`, `MessageSegment`, `GenerationMode`, `CodeVerifyStatus`, `MindTelemetry`, `EngineCmd` / `EngineEvent` channel protocol, starter prompts, demo scene builders. |
+| [`parser.rs`](../harness/src/parser.rs) | 685 | Streaming-safe incremental parser for `<think>`, `<retrieve>`, `<result>`, `<code>`, fences, `<err>`, `<refuse>`, holding back partial trailing tag prefixes; seeded fuzz. |
 | [`storage.rs`](../harness/src/storage.rs) | 56 | Atomic (`*.json.tmp` → rename) persistence of up to 40 chat sessions to `results/harness_sessions.json`, sanitized through `console::ConsoleRenderer`. |
-| [`theme.rs`](../harness/src/theme.rs) | 81 | Zero-chroma monochrome OKLab palette (`oklch(L, 0.0, 0.0)`) and typography constants. |
-| [`views/chat.rs`](../harness/src/views/chat.rs) | 722 | Empty hero + 4 starter prompt cards, scrolling chat thread (`stick_bottom`), right-aligned user bubbles, collapsible `<think>` drawer, expandable `<retrieve>` knowledge cards, and verified `<code>` cards with `verify`, `auto-repair`, and `copy` controls. |
-| [`views/composer.rs`](../harness/src/views/composer.rs) | 202 | Floating auto-grow prompt composer (`Enter` sends, `Shift+Enter` newline) + toggle pills (`moe`/`qwen 4b`/`qwen 9b`/`haec`, `adaptive`/`deepthink`/`fast`, `rag`, `verify`) + live tok/s & send/stop control. |
-| [`views/sidebar.rs`](../harness/src/views/sidebar.rs) | 233 | Collapsible left sidebar with session history, delete controls, and live founder-signed BF16 checkpoint switcher (`haec_v2_*`). |
-| [`views/inspector.rs`](../harness/src/views/inspector.rs) | 69 | Optional read-only telemetry strip (`k`, `tok/s`, entropy `H`, `ccs`, `crav`, NVML `vram`, GPU power/temp, KB doc count, episodic count, `haec_std` module count, MoE status). |
+| [`theme.rs`](../harness/src/theme.rs) | ~110 | Thin compatibility shim: maps the chat `Palette` onto `quiddity_ui::tokens::MonoTheme` (thrive-identical zero-chroma `OKLab`) and re-exports the unified type scale. The old dark-only `oklch` palette is retired. |
+| [`views/chat.rs`](../harness/src/views/chat.rs) | ~470 | Monochrome chat thread (generic over `ChatHost`): compact empty state (composer + starter chip rows, zero hero), scrolling thread (`stick_bottom`), user bubbles, collapsible `<think>` drawer, `<retrieve>` cards, verified `<code>` cards with `verify`/`auto-repair`/`copy`. `chat_center` wraps it with a session strip for the unified shell's workspace-1 center. |
+| [`views/composer.rs`](../harness/src/views/composer.rs) | ~160 | Auto-grow prompt composer (`Enter` sends, `Shift+Enter` newline) + capability pills + live tok/s & send/stop, re-skinned with thrive tokens. |
+| [`ui_tests.rs`](../harness/src/ui_tests.rs) | ~230 | Headless a11y-JSON goldens for the unified 12-panel UI (`empty`, `conversation`, `live-ws1`, `analytics-ws2`, `sandbox-ws3`, `ml-ws4`, `research-ws5`) + behavior checks; `RUNE_BLESS=1` re-blesses. |
+
+The unified chrome itself lives in the CUDA-free crate
+[`marrow/crates/quiddity-ui/`](../marrow/crates/quiddity-ui/) (`tokens`, `state`, `telemetry`,
+`view`, `host`, `adapter`, `tests`), a verbatim port of `thrive-ui` (frozen `104e92e`) with panel
+payloads rebound to marrow. See §5.
 
 ---
 
@@ -109,7 +114,51 @@ nix develop --command bash -lc '
 
 ### Keyboard Shortcuts
 - `Enter` — Send prompt (`Shift+Enter` inserts newline)
-- `Esc` — Cancel active generation / repair stream
+- `Esc` — Cancel active generation / repair stream, or roll back an in-flight panel drag/resize
 - `Ctrl+N` — New chat
-- `Ctrl+B` — Toggle sidebar
-- `Ctrl+I` — Toggle live telemetry bar
+- `Tab` — Cycle panel focus; `Ctrl+1..9` — switch workspace
+- `Super+Alt+Arrow` (fallback `Ctrl+Alt+Shift+Arrow`) — carry the focused panel to another workspace (creates one dynamically)
+- `space` play/pause trace, `.` step, `r` new turn, `Shift+R` new chat, `[`/`]` trace speed
+- `c` next view preset, `f` follow next lane, `0` reset orbit, `h` hide panels, `t` theme, `m` trace mono/invert, `1`/`2`/`3` think/retrieve/attention overlays
+- Drag a panel header to move (double-click to maximize), drag the bottom-right grip to resize, drag the trace viewport to pan, wheel to zoom
+
+---
+
+## 5. Unified UI & Job Runner (thrive-identical, ML/research drivable)
+
+`human` is now a **single unified Rune UI** ported from `thrive-ui` (frozen `104e92e`). The pure
+presentation crate [`quiddity-ui`](../marrow/crates/quiddity-ui/) (`#![forbid(unsafe_code)]`, zero
+CUDA) provides thrive's verbatim tokens, panel/workspace/drag/resize/clamp/Escape/maximize/minimize/
+dock/keyboard/layout machinery, `BoundedLatestSlot` + `UiIntentQueue` transport, widget kit, and
+floating-panel/top-bar/dock chrome. Panel payloads are rebound to marrow (spec §4); the full-bleed
+viewport is a 2D monochrome generation **trace canvas** (`rune::Shape`), not a 3D stadium.
+
+**Twelve panels / five workspaces:** thrive's nine exact rects are preserved (arena, choice,
+population, mind on ws1; league, system on ws2; sandbox, events, view on ws3), plus **train** +
+**eval** on ws4 `ml` and **research** on ws5. The chat column occupies ws1's open center.
+
+**Job runner (option B, zero marrow changes)** — [`harness/src/engine/jobs.rs`](../harness/src/engine/jobs.rs):
+- Spawns the `marrow` CLI binary (or `cradle-test`) as a child process with the exact subcommand +
+  flags from `JobKind::argv` (spec §3.2). `JobKind`: Smoke, Gradcheck, Bench, Sanity, Ablate,
+  Gestation, Phase2Init, StageA, StageB, StageC, StageD, EscapeTests.
+- **One GPU job at a time** (queue + cancel via child kill); stdout/stderr lines → bounded event
+  ring + progress parsing; mtime-polls `results/*.json` reports → snapshot (scores, gates, KS-1..10,
+  RSI generations).
+- **VRAM gate (KS-2):** refuses a GPU start when free VRAM < 2048 MiB, emitting a visible event.
+- CPU side-jobs in-process: cradle **probe** verification (KS-8 → rustc → Pulley/Cranelift),
+  **`verify_strict`** checkpoint hashing (SHA-256 + Ed25519 via `marrow_nn::verify_bf16_checkpoint`),
+  and **dusk** replay consolidation (phases 1–2 over `results/harness_episodic.jsonl`; the GPU
+  distill/consolidate phases require the trainer and are reported honestly).
+- The bridge ([`shell.rs`](../harness/src/shell.rs)) folds `EngineEvent` + NVML + a bridge-side
+  `DrivesState` mirror into the snapshot and routes intents: `btn-train`→StartJob/StopJob,
+  `btn-dusk`→RunDusk, population row→LoadCheckpoint, `btn-ckpt-verify`→verify_strict, sandbox
+  probes→cradle, eval suites→`marrow phase2-stage-* --eval-only`, trap chips→neural-proxy eval.
+
+**Binary resolution:** the runner resolves `marrow`/`cradle-test` next to the running executable,
+then `target/release/`, then `harness/target/release/`. Build them with
+`cargo build --release -p marrow-cli -p cradle` (same `CARGO_TARGET_DIR` as the harness).
+
+**Tests:** `cargo test -p quiddity-ui` runs 31 GPU-free law tests + the ergonomics audit +
+coverage-matrix (every `JobKind`→argv) + intent→job-start planning. `cargo test -p haec-harness`
+runs the a11y goldens (re-bless with `RUNE_BLESS=1`) + engine/parser/moe tests; the live CUDA
+boot/stream test is `#[ignore]` (run with `--ignored` when the GPU is free).

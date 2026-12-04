@@ -1,13 +1,16 @@
 [package]
 name = "haec-harness"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
-description = "Minimalistic DeepSeek-style full-Rust Rune UI harness for haec (marrow v2)"
+description = "Unified thrive-identical Rune UI harness for quiddity (marrow v2) — ML/research/eval drivable"
 publish = false
 
 [dependencies]
 # Native Rune UI (git rev and crates.io patches live in the root Cargo.toml)
 rune.workspace = true
+
+# Unified thrive-identical Rune UI crate (pure presentation + transport, CUDA-free)
+quiddity-ui = { path = "../marrow/crates/quiddity-ui" }
 
 # Direct path links to marrow v2 full-CUDA Rust engine (zero HTTP, zero Python)
 marrow-cuda = { path = "../marrow/crates/marrow-cuda" }
@@ -18,6 +21,7 @@ marrow-token = { path = "../marrow/crates/marrow-token" }
 marrow-memory = { path = "../marrow/crates/marrow-memory" }
 marrow-mirror = { path = "../marrow/crates/marrow-mirror" }
 marrow-body = { path = "../marrow/crates/marrow-body" }
+marrow-dusk = { path = "../marrow/crates/marrow-dusk" }
 marrow-systemizer = { path = "../marrow/crates/marrow-systemizer" }
 cradle = { path = "../marrow/crates/cradle" }
 console = { path = "../marrow/crates/console" }

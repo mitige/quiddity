@@ -1,0 +1,277 @@
+{
+  "children": [
+    {
+      "children": [
+        {
+          "key": "viewport-3d",
+          "role": "group"
+        },
+        {
+          "children": [
+            {
+              "name": "quiddity",
+              "role": "label"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-0",
+              "name": "workspace 1",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-1",
+              "name": "workspace 2",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-2",
+              "name": "workspace 3",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-3",
+              "name": "workspace 4",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "ws-4",
+              "name": "workspace 5",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-train",
+              "name": "training off",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-sim",
+              "name": "sim live",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-dusk",
+              "name": "dusk",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-motor",
+              "name": "strict",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-3d-mode",
+              "name": "trace mono",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "key": "btn-theme",
+              "name": "dark",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "–",
+                  "role": "label"
+                }
+              ],
+              "key": "win-minimize",
+              "name": "minimize window",
+              "role": "button"
+            },
+            {
+              "actions": [
+                "click"
+              ],
+              "children": [
+                {
+                  "name": "×",
+                  "role": "label"
+                }
+              ],
+              "key": "win-close",
+              "name": "close window",
+              "role": "button"
+            }
+          ],
+          "key": "top-bar",
+          "role": "group"
+        },
+        {
+          "actions": [
+            "click"
+          ],
+          "children": [
+            {
+              "children": [
+                {
+                  "name": "research",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click"
+                  ],
+                  "children": [
+                    {
+                      "name": "–",
+                      "role": "label"
+                    }
+                  ],
+                  "key": "min-research",
+                  "name": "diminish research",
+                  "role": "button"
+                }
+              ],
+              "key": "drag-research",
+              "role": "group"
+            },
+            {
+              "actions": [
+                "scroll-up",
+                "scroll-down",
+                "set-scroll-offset"
+              ],
+              "children": [
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "literature/",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "research-file-1",
+                  "name": "open literature/notes.md",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "research/",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "research-file-3",
+                  "name": "open research/tracks.md",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "spec/",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "research-file-5",
+                  "name": "open spec/architecture.md",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "results/",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "click",
+                    "scroll-into-view"
+                  ],
+                  "key": "research-file-7",
+                  "name": "open results/phase2_summary.md",
+                  "role": "button"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "select a file to view its sanitized content",
+                  "role": "label"
+                },
+                {
+                  "actions": [
+                    "scroll-into-view"
+                  ],
+                  "name": "demo corpus (host scans literature/, research/, spec/, results/*.md)",
+                  "role": "label"
+                }
+              ],
+              "key": "scroll-research",
+              "role": "scroll-view",
+              "states": [
+                "clips"
+              ]
+            },
+            {
+              "key": "resize-research",
+              "name": "resize research",
+              "role": "button"
+            }
+          ],
+          "key": "panel-research",
+          "role": "group"
+        }
+      ],
+      "key": "workspace-stage",
+      "role": "group"
+    },
+    {
+      "role": "status",
+      "states": [
+        "live-polite"
+      ]
+    }
+  ],
+  "role": "window"
+}

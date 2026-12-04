@@ -551,7 +551,11 @@ pub struct AppState {
     pub expert_policy: ExpertPolicy,
     pub rag_enabled: bool,
     pub verify_enabled: bool,
+    // Legacy chat-layout toggles: the unified shell replaced the sidebar/inspector with
+    // floating panels, but the demo scene builders still set these for compatibility.
+    #[allow(dead_code)]
     pub sidebar_open: bool,
+    #[allow(dead_code)]
     pub inspector_open: bool,
     pub checkpoints: Vec<CheckpointInfo>,
     pub telemetry: MindTelemetry,
@@ -845,6 +849,9 @@ impl AppState {
     }
 
     /// Drains pending events from the engine worker. Returns `true` iff visible state changed.
+    /// The unified shell taps the stream directly (to fold events into the snapshot); this
+    /// convenience drain is kept for standalone `AppState` use.
+    #[allow(dead_code)]
     pub fn drain_engine_events(&mut self) -> bool {
         let mut events = Vec::new();
         if let Some(eng) = &self.engine {
