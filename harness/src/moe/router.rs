@@ -63,8 +63,8 @@ pub enum ActiveExpert {
 impl ActiveExpert {
     pub fn short_label(self) -> &'static str {
         match self {
-            Self::Qwen38_4B => "qwen3.8-4b",
-            Self::Qwen38_9B => "qwen3.8-9b",
+            Self::Qwen38_4B => "qwen-4b",
+            Self::Qwen38_9B => "qwen-9b",
             Self::HaecS2 => "haec-s2",
         }
     }
@@ -145,6 +145,39 @@ impl ExpertCatalog {
         self.has_4b || self.has_9b
     }
 
+    /// Registers a stable llama-server model id. Preview weights require an
+    /// explicit HAEC_DEEP_MODEL override and are never selected automatically.
+    pub fn register_model_id(&mut self, id: &str) {
+        let low = id.to_ascii_lowercase();
+        if low.contains("preview") {
+            return;
+        }
+        if (low.contains("4b") || low.contains("3b") || low.contains("2b"))
+            && self.model_4b_id.is_none()
+        {
+            self.model_4b_id = Some(id.to_string());
+            self.has_4b = true;
+        } else if (low.contains("9b")
+            || low.contains("8b")
+            || low.contains("7b")
+            || low.contains("coder"))
+            && self.model_9b_id.is_none()
+        {
+            self.model_9b_id = Some(id.to_string());
+            self.has_9b = true;
+        }
+    }
+
+    /// Fallback for filenames without size hints. Previews are excluded here as
+    /// well so the 4B fallback cannot re-enable an explicitly opt-in model.
+    pub fn register_fallback_model_id(&mut self, id: &str) {
+        if self.has_any_llm() || id.to_ascii_lowercase().contains("preview") {
+            return;
+        }
+        self.model_4b_id = Some(id.to_string());
+        self.has_4b = true;
+    }
+
     pub fn model_id_for(&self, expert: ActiveExpert) -> Option<&str> {
         match expert {
             ActiveExpert::Qwen38_4B => self.model_4b_id.as_deref().or(self.model_9b_id.as_deref()),
@@ -154,10 +187,19 @@ impl ExpertCatalog {
     }
 
     pub fn short_status(&self) -> String {
+        let label = |id: Option<&String>| {
+            id.map(|s| s.trim_end_matches(".gguf").to_string())
+                .unwrap_or_else(|| "unknown".to_string())
+        };
         match (self.has_4b, self.has_9b) {
-            (true, true) => format!("qwen3.8 4b+9b (max {})", self.models_max),
-            (true, false) => "qwen3.8 4b".to_string(),
-            (false, true) => "qwen3.8 9b".to_string(),
+            (true, true) => format!(
+                "{} + {} (max {})",
+                label(self.model_4b_id.as_ref()),
+                label(self.model_9b_id.as_ref()),
+                self.models_max
+            ),
+            (true, false) => label(self.model_4b_id.as_ref()).to_string(),
+            (false, true) => label(self.model_9b_id.as_ref()).to_string(),
             (false, false) => "haec-s2 only".to_string(),
         }
     }
@@ -396,15 +438,17 @@ pub fn build_moe_system_prompt(
     pre_rag_context: Option<&str>,
 ) -> String {
     let mut s = String::with_capacity(1400);
-    s.push_str("You are haec inside the `human` cognitive MoE framework (marrow v2 CUDA core + Qwen3.8 specialist experts + local RAG + zero-escape rustc/Pulley Wasm oracle).\n");
+    s.push_str("You are haec inside the `human` cognitive MoE framework (marrow v2 CUDA core + Qwen specialist experts + local RAG + zero-escape rustc/Pulley Wasm oracle).\n");
 
     match expert {
         ActiveExpert::Qwen38_9B => {
-            s.push_str("Active specialist: Deep Systems, Rust & Analytical Reasoning Expert (Qwen3.8-9B).\n");
+            s.push_str(
+                "Active specialist: Deep Systems, Rust & Analytical Reasoning Expert (Qwen 9B).\n",
+            );
         }
         ActiveExpert::Qwen38_4B => {
             s.push_str(
-                "Active specialist: Fast Reasoning, Language & Synthesis Expert (Qwen3.8-4B).\n",
+                "Active specialist: Fast Reasoning, Language & Synthesis Expert (Qwen 4B).\n",
             );
         }
         ActiveExpert::HaecS2 => {}

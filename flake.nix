@@ -14,7 +14,27 @@
       };
       lib = pkgs.lib;
       cuda = pkgs.cudaPackages_13_5;
-      llamaCpp = pkgs.llama-cpp.override { vulkanSupport = true; };
+      # Qwen4-9B-Preview requires qwen4exp support (llama.cpp b12973+).
+      # Pin the official b12973 Vulkan build (commit 59b7165) and patch its
+      # Ubuntu dependencies for NixOS; the archive's $ORIGIN RUNPATH keeps the
+      # bundled llama/ggml shared libraries beside llama-server.
+      llamaCpp = pkgs.stdenv.mkDerivation {
+        pname = "llama-cpp-qwen4exp";
+        version = "12973";
+        src = pkgs.fetchurl {
+          url = "https://github.com/ggml-org/llama.cpp/releases/download/b12973/llama-b12973-bin-ubuntu-vulkan-x64.tar.gz";
+          hash = "sha256-qtvE/cDqf+pO1hN2j6Il+P4nQrbYXDz7g2OodIsil/o=";
+        };
+        sourceRoot = "llama-b12973";
+        nativeBuildInputs = [ pkgs.autoPatchelfHook ];
+        buildInputs = [ pkgs.stdenv.cc.cc.lib pkgs.openssl pkgs.vulkan-loader ];
+        installPhase = ''
+          runHook preInstall
+          mkdir -p "$out/bin"
+          cp -a ./* "$out/bin/"
+          runHook postInstall
+        '';
+      };
 
       # Runtime-loaded by cudarc (dlopen), so they only need to be on LD_LIBRARY_PATH.
       cudaLibs = [

@@ -5,8 +5,9 @@ set -euo pipefail
 # historical custom haec checkpoints (private GitHub Release on mitige/quiddity).
 #
 # Usage:
-#   ./scripts/fetch-models.sh --gguf          # Download Qwen3.8-4B & 9B GGUFs (~8.0 GiB)
-#   ./scripts/fetch-models.sh --checkpoints   # Download 10 historical .safetensors (~1.43 GiB) via gh
+#   ./scripts/fetch-models.sh --gguf          # Download stable Qwen3.8-4B & 9B GGUFs (~8.0 GiB)
+#   ./scripts/fetch-models.sh --qwen4-preview # Download optional Qwen4-9B-Preview (~3.05 GiB)
+#   ./scripts/fetch-models.sh --checkpoints   # Download 10 historical .safetensors (~1.375 GiB) via gh
 #   ./scripts/fetch-models.sh --all           # Download both GGUFs and historical checkpoints
 #   ./scripts/fetch-models.sh --verify        # Verify SHA-256 of all locally present weights
 
@@ -18,6 +19,11 @@ RELEASE_TAG="${QUIDDITY_RELEASE_TAG:-v0.1.0-checkpoints}"
 GGUF_SPECS=(
   "models/Qwen3.8-4B-Q4_K_M.gguf|dec96e8cf2e11b613bb46513dec485377f9ca5a351e71712ee0e244f287c6790|https://huggingface.co/empero-ai/Qwen3.8-4B-Distill-GGUF/resolve/main/Qwen3.8-4B-Q4_K_M.gguf"
   "models/Qwen3.8-9B-Q4_K_M.gguf|df13d66021cef676f82be74053220fd75af6bf2a6a7fb77f5222ab9e50744a7a|https://huggingface.co/empero-ai/Qwen3.8-9B-Distill-GGUF/resolve/main/Qwen3.8-9B-Q4_K_M.gguf"
+)
+
+# Experimental opt-in preview; fetched only with --qwen4-preview (or verified if present).
+QWEN4_GGUF_SPEC=(
+  "models/Qwen4-9B-Preview.gguf|56f1e966d69d2a57fc72c82b6246a3e7f6630d195622f639340c00d67c1baf63|https://huggingface.co/AGofficial/Qwen4-9b-Preview/resolve/main/Qwen4-9B-Preview.gguf"
 )
 
 # Format: "relative_path|sha256|release_asset_name"
@@ -49,10 +55,10 @@ verify_sha256() {
   echo "[OK] SHA-256 verified: ${file#"$ROOT_DIR"/}"
 }
 
-fetch_gguf() {
+fetch_specs() {
   command -v curl >/dev/null 2>&1 || { echo "[ERROR] curl is required." >&2; exit 1; }
   mkdir -p "$ROOT_DIR/models"
-  for spec in "${GGUF_SPECS[@]}"; do
+  for spec in "$@"; do
     IFS='|' read -r rel sha url <<<"$spec"
     local dst="$ROOT_DIR/$rel"
     if [[ -f "$dst" ]]; then
@@ -65,6 +71,14 @@ fetch_gguf() {
     verify_sha256 "${dst}.part" "$sha"
     mv "${dst}.part" "$dst"
   done
+}
+
+fetch_gguf() {
+  fetch_specs "${GGUF_SPECS[@]}"
+}
+
+fetch_qwen4_preview() {
+  fetch_specs "${QWEN4_GGUF_SPEC[@]}"
 }
 
 fetch_checkpoints() {
@@ -103,7 +117,7 @@ fetch_checkpoints() {
 
 verify_all_present() {
   local checked=0
-  for spec in "${GGUF_SPECS[@]}" "${CHECKPOINT_SPECS[@]}"; do
+  for spec in "${GGUF_SPECS[@]}" "${QWEN4_GGUF_SPEC[@]}" "${CHECKPOINT_SPECS[@]}"; do
     IFS='|' read -r rel sha _ <<<"$spec"
     local dst="$ROOT_DIR/$rel"
     if [[ -f "$dst" ]]; then
@@ -118,13 +132,14 @@ verify_all_present() {
 
 usage() {
   cat <<'EOF'
-Usage: ./scripts/fetch-models.sh [--gguf | --checkpoints | --all | --verify]
+Usage: ./scripts/fetch-models.sh [--gguf | --qwen4-preview | --checkpoints | --all | --verify]
 
 Options:
-  --gguf         Download & SHA-256 verify Qwen3.8-4B + Qwen3.8-9B GGUFs from Hugging Face (~8.0 GiB)
-  --checkpoints  Download & SHA-256 verify all 10 historical custom checkpoints from GitHub Release (~1.43 GiB)
-  --all          Download both GGUFs and historical custom checkpoints
-  --verify       Verify SHA-256 checksums of all locally present models & checkpoints
+  --gguf          Download & SHA-256 verify stable Qwen3.8-4B + Qwen3.8-9B GGUFs (~8.0 GiB)
+  --qwen4-preview Download experimental Qwen4-9B-Preview GGUF (~3.05 GiB); opt in with HAEC_DEEP_MODEL
+  --checkpoints   Download & SHA-256 verify all 10 historical custom checkpoints from GitHub Release (~1.375 GiB)
+  --all           Download stable GGUFs and historical custom checkpoints (not the Qwen4 preview)
+  --verify        Verify SHA-256 checksums of all locally present models & checkpoints
 EOF
 }
 
@@ -136,6 +151,7 @@ fi
 for arg in "$@"; do
   case "$arg" in
     --gguf) fetch_gguf ;;
+    --qwen4-preview) fetch_qwen4_preview ;;
     --checkpoints) fetch_checkpoints ;;
     --all) fetch_gguf; fetch_checkpoints ;;
     --verify) verify_all_present ;;

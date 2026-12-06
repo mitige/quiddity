@@ -138,7 +138,14 @@ pub(crate) fn run_loop1_self_play(
         }
     }
 
-    let k_rollouts = 4usize;
+    // QUIDDITY_K_ROLLOUTS scales the self-play group size (default 4 = frozen protocol).
+    // Larger groups give lower-variance GRPO advantages and bigger decode batches on
+    // large-VRAM GPUs; every rollout is still Falsifier-verified on an independent seed.
+    let k_rollouts = std::env::var("QUIDDITY_K_ROLLOUTS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&k| (2..=64).contains(&k))
+        .unwrap_or(4);
     let k_eval = 4usize.min(model.cfg.max_lora_passes.max(1));
     let mut goldilocks_accepted = 0usize;
     let mut pass_rate_sum = 0.0f64;

@@ -36,3 +36,11 @@ results/checkpoints/*/*.safetensors
 
 # UI port scratch (rebuild env)
 .ui-port-tmp/
+
+# Operator-only remote runs, DSH state, and generated release bundles
+.dsh/
+results_vast/
+results/checkpoints/haec_v2_rsi_vast_verified/
+release/
+scripts/vast-rsi-budget-guard.sh
+models/*.gguf.part

@@ -343,7 +343,7 @@ mod tests {
 
     #[test]
     #[ignore = "live GPU boot/stream/verify: needs a free CUDA device; run with --ignored when the GPU is free"]
-    fn boots_cuda_loads_signed_m6_final_and_streams_pure_and_moe() {
+    fn boots_selected_signed_checkpoint_and_streams_pure_and_moe() {
         let root = test_root();
         let (ev_tx, ev_rx) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -376,13 +376,24 @@ mod tests {
         while let Ok(ev) = ev_rx.try_recv() {
             match ev {
                 EngineEvent::Ready {
+                    checkpoint,
                     signed,
                     rag_docs,
                     haec_std_mods,
                     moe_active,
+                    moe_status,
                     ..
                 } => {
-                    assert!(signed, "m6_final must verify ed25519 signature");
+                    let expected = std::env::var("HAEC_CHECKPOINT")
+                        .unwrap_or_else(|_| "haec_v2_m6_final".to_string());
+                    assert_eq!(checkpoint, expected, "boot loaded a different checkpoint");
+                    assert!(signed, "selected checkpoint must verify ed25519 signature");
+                    let expected_deep = std::env::var("HAEC_DEEP_MODEL")
+                        .unwrap_or_else(|_| "Qwen3.8-9B-Q4_K_M".to_string());
+                    assert!(
+                        moe_status.contains(&expected_deep),
+                        "expected deep model {expected_deep:?} in MoE status {moe_status:?}"
+                    );
                     assert!(
                         rag_docs >= 1000,
                         "expected local RAG KB docs, got {rag_docs}"
@@ -417,6 +428,10 @@ mod tests {
         assert!(
             saw_ready && saw_stream && saw_done,
             "ready={saw_ready} stream={saw_stream} done={saw_done}"
+        );
+        assert!(
+            saw_moe_active,
+            "release smoke test requires the Qwen MoE pool; native-only success is insufficient"
         );
 
         // 1b. Pure haec-s2 with verification on: code is checked before the turn completes, and
@@ -463,8 +478,9 @@ mod tests {
         assert!(auto_repairs <= haec_pure::REPAIR_HOPS);
         assert_eq!(auto_repairs > 0, raw_text.contains("<err>"));
 
-        // 2. If local Qwen3.8 GGUF experts are present, verify full Cognitive MoE end-to-end
-        //    (haec-s2 neural probe + softmax route + Qwen3.8 streaming + real rustc/Pulley pass!).
+        // 2. Verify deterministic MoE code generation end-to-end with the required
+        //    expert pool. RAG is exercised above; disable it here to isolate the
+        //    model + rustc/Pulley gate from stochastic retrieval content.
         if saw_moe_active {
             worker
                 .handle_generate(
@@ -474,12 +490,12 @@ mod tests {
                         "user".to_string(),
                         "Write a clean `#![no_std]` Rust function `pub fn str_len(s: &str) -> usize` inside `<code>...</code>` with zero unsafe.".to_string(),
                     )],
-                    GenerationMode::Fast,
+                    GenerationMode::Adaptive,
                     ExpertPolicy::AutoMoe,
+                    false,
                     true,
-                    true,
-                    192,
-                    0.2,
+                    256,
+                    0.0,
                 )
                 .expect("Cognitive MoE generation + Rust verification must succeed");
 

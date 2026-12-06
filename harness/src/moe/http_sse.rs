@@ -100,6 +100,19 @@ impl LlmExpertPool {
             GenerationMode::Adaptive => 320,
             GenerationMode::DeepThink => 768,
         };
+        let is_qwen4 = model_id.to_ascii_lowercase().contains("qwen4");
+        // Qwen4's model card recommends top_p=0.95/top_k=20 without penalties
+        // for thinking, and top_p=0.80/top_k=20/presence=1.5 for non-thinking.
+        // Preserve the caller's temperature, including low-temperature Rust repair.
+        let (top_p, top_k, presence_penalty, repeat_penalty) = if is_qwen4 {
+            if enable_thinking {
+                (0.95, 20, 0.0, 1.0)
+            } else {
+                (0.80, 20, 1.5, 1.0)
+            }
+        } else {
+            (0.92, 24, 0.0, 1.08)
+        };
 
         let mut payload = json!({
             "model": model_id,
@@ -107,9 +120,10 @@ impl LlmExpertPool {
             "stream": true,
             "max_tokens": max_tokens,
             "temperature": temperature,
-            "top_p": 0.92,
-            "top_k": 24,
-            "repeat_penalty": 1.08,
+            "top_p": top_p,
+            "top_k": top_k,
+            "presence_penalty": presence_penalty,
+            "repeat_penalty": repeat_penalty,
             "reasoning_budget": reasoning_budget,
             "chat_template_kwargs": {
                 "enable_thinking": enable_thinking

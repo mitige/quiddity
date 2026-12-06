@@ -6,6 +6,12 @@ BIN="${ROOT_DIR}/target/release/haec-harness"
 
 export HAEC_ROOT="${ROOT_DIR}"
 
+# Prefer the verified Vast RSI package when installed. Callers can select any
+# other discovered bf16_full checkpoint explicitly with HAEC_CHECKPOINT.
+if [[ -z "${HAEC_CHECKPOINT:-}" && -d "${ROOT_DIR}/results/checkpoints/haec_v2_rsi_vast_verified" ]]; then
+  export HAEC_CHECKPOINT="haec_v2_rsi_vast_verified"
+fi
+
 # Inside the root flake's dev shell when Nix is available; otherwise the caller's own
 # environment must provide CUDA (LD_LIBRARY_PATH) and, for MoE experts, llama-server.
 in_env() {

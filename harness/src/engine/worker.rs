@@ -121,10 +121,21 @@ impl EngineWorker {
             self.emit(EngineEvent::SessionsLoaded { sessions });
         }
         let ckpts = discover_checkpoints(&self.root);
-        let default_name = ckpts
-            .first()
-            .map(|c| c.name.clone())
-            .unwrap_or_else(|| "haec_v2_m6_final".to_string());
+        let default_name = match std::env::var("HAEC_CHECKPOINT") {
+            Ok(name) if !name.trim().is_empty() => {
+                if !ckpts.iter().any(|c| c.name == name) {
+                    return Err(anyhow!(
+                        "HAEC_CHECKPOINT={name:?} is not a discovered bf16_full checkpoint under {}",
+                        self.root.join("results").join("checkpoints").display()
+                    ));
+                }
+                name
+            }
+            _ => ckpts
+                .first()
+                .map(|c| c.name.clone())
+                .unwrap_or_else(|| "haec_v2_m6_final".to_string()),
+        };
         self.emit(EngineEvent::CheckpointsDiscovered { checkpoints: ckpts });
 
         // 2. Initialize local RAG KB, haec_std, and host rustc compiler.

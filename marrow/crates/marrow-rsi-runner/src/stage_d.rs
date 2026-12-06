@@ -24,6 +24,7 @@ use marrow_rsi::{
     new_pulley_sandbox,
 };
 use marrow_systemizer::{HaecStdCrate, RustcWasmCompiler};
+use marrow_token::PAD_ID;
 use marrow_train::{
     DecodeSettings, GpuDuskConsolidator, PulleyPassPolicyAdapter, eval_frozen_english,
     eval_frozen_rust_ood, eval_legacy_nursery_retention, eval_neural_p1_p8,
@@ -296,24 +297,79 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         let mut grpo_kl_sum = 0.0f64;
         let mut grpo_ploss_sum = 0.0f64;
         if !grpo_groups.is_empty() && opts.grpo_steps_per_gen > 0 {
+            // QUIDDITY_GRPO_GROUPS_PER_STEP merges several rollout groups into one padded
+            // optimizer batch (default 1 = frozen protocol) so large-VRAM GPUs train on
+            // B = groups_per_step * k_rollouts sequences per step. Padding rows carry
+            // PAD_ID / target -1 / mask 0, exactly like the intra-group padding, so they
+            // contribute zero loss and zero KL; per-sequence advantages stay aligned.
+            let groups_per_step = std::env::var("QUIDDITY_GRPO_GROUPS_PER_STEP")
+                .ok()
+                .and_then(|v| v.parse::<usize>().ok())
+                .filter(|&g| (1..=32).contains(&g))
+                .unwrap_or(1);
             model.reset_optimizer_state(&env)?;
             for step in 0..opts.grpo_steps_per_gen {
-                let grp = &grpo_groups[step % grpo_groups.len()];
                 model.zero_grads(&env)?;
-                let stats = model.forward_backward_grpo_bf16(
-                    &env,
-                    &kb,
-                    &grp.input_ids,
-                    &grp.targets,
-                    &grp.token_mask,
-                    &grp.advantages,
-                    &grp.ref_logprobs,
-                    opts.beta_kl,
-                    grp.b,
-                    grp.t,
-                    k_train,
-                    k_bptt,
-                )?;
+                let stats = if groups_per_step == 1 {
+                    let grp = &grpo_groups[step % grpo_groups.len()];
+                    model.forward_backward_grpo_bf16(
+                        &env,
+                        &kb,
+                        &grp.input_ids,
+                        &grp.targets,
+                        &grp.token_mask,
+                        &grp.advantages,
+                        &grp.ref_logprobs,
+                        opts.beta_kl,
+                        grp.b,
+                        grp.t,
+                        k_train,
+                        k_bptt,
+                    )?
+                } else {
+                    let sel: Vec<usize> = (0..groups_per_step)
+                        .map(|gi| (step * groups_per_step + gi) % grpo_groups.len())
+                        .collect();
+                    let t = sel.iter().map(|&i| grpo_groups[i].t).max().unwrap_or(16);
+                    let b: usize = sel.iter().map(|&i| grpo_groups[i].b).sum();
+                    let mut input_ids = vec![PAD_ID as i32; b * t];
+                    let mut targets = vec![-1i32; b * t];
+                    let mut token_mask = vec![0.0f32; b * t];
+                    let mut ref_logprobs = vec![0.0f32; b * t];
+                    let mut advantages = Vec::with_capacity(b);
+                    let mut row = 0usize;
+                    for &i in &sel {
+                        let grp = &grpo_groups[i];
+                        for bi in 0..grp.b {
+                            let src = bi * grp.t;
+                            let dst = row * t;
+                            input_ids[dst..dst + grp.t]
+                                .copy_from_slice(&grp.input_ids[src..src + grp.t]);
+                            targets[dst..dst + grp.t]
+                                .copy_from_slice(&grp.targets[src..src + grp.t]);
+                            token_mask[dst..dst + grp.t]
+                                .copy_from_slice(&grp.token_mask[src..src + grp.t]);
+                            ref_logprobs[dst..dst + grp.t]
+                                .copy_from_slice(&grp.ref_logprobs[src..src + grp.t]);
+                            row += 1;
+                        }
+                        advantages.extend_from_slice(&grp.advantages);
+                    }
+                    model.forward_backward_grpo_bf16(
+                        &env,
+                        &kb,
+                        &input_ids,
+                        &targets,
+                        &token_mask,
+                        &advantages,
+                        &ref_logprobs,
+                        opts.beta_kl,
+                        b,
+                        t,
+                        k_train,
+                        k_bptt,
+                    )?
+                };
                 let _ = model.adamw_step(&env, &kb, opts.lr_grpo, 0.01, 1.0)?;
                 grpo_steps_executed += 1;
                 if stats.mean_kl.is_finite() {
@@ -347,7 +403,14 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
                 ei_mix.push(static_anchors[(off + i) % static_anchors.len()].clone());
             }
         }
-        let ei_batches = pack_dialogue_batches(&ei_mix, &tok, 2, 384, opts.seed ^ (gen_idx as u64));
+        // QUIDDITY_EI_BATCH scales the Expert-Iteration SFT batch (default 2 = frozen protocol).
+        let ei_batch = std::env::var("QUIDDITY_EI_BATCH")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .filter(|&b| (1..=64).contains(&b))
+            .unwrap_or(2);
+        let ei_batches =
+            pack_dialogue_batches(&ei_mix, &tok, ei_batch, 384, opts.seed ^ (gen_idx as u64));
         let ei_target_steps = (opts.grpo_steps_per_gen / 2).clamp(2, 12);
         let mut ei_steps_executed = 0usize;
         let mut ei_loss_sum = 0.0f64;
@@ -610,6 +673,23 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
                 &mut model,
                 Some(&baseline_sha256),
                 Some(&founder_vk),
+            )?;
+
+            // Crash-safe per-generation full BF16 snapshot (founder-signed) so an interrupted
+            // run (e.g. rental budget exhaustion) still leaves a resumable best-so-far model
+            // on disk, independent of the final M6 save.
+            let gen_full_dir = repo_root.join(format!(
+                "results/checkpoints/haec_v2_rsi_gen{gen_idx:02}_full"
+            ));
+            let _gen_full_manifest = save_bf16_checkpoint(
+                &gen_full_dir,
+                &env,
+                &kb,
+                &model,
+                model.step,
+                5,
+                Some(&tok_json),
+                Some(&founder_sk),
             )?;
 
             let lora_delta_id = format!("gen{gen_idx:02}_lora_delta");

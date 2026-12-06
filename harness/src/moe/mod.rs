@@ -6,10 +6,11 @@
 //!   acting as live neural gating sensor (`d=512` hidden state, entropy `H`, trained
 //!   `REFUSE`/`CODE`/`RETRIEVE` probabilities, `NeuralSelfMirror` `CCS`/`craving`/`dom_hack`),
 //!   dense RAG encoder, and pure standalone generator.
-//! - Expert 1 (`qwen3.8-4b`): fast Qwen3.8-4B-Distill hybrid Gated DeltaNet expert for
-//!   responsive English dialogue, synthesis, calibrated refusal, and fast reasoning.
-//! - Expert 2 (`qwen3.8-9b`): heavyweight Qwen3.8-9B-Distill expert for systems Rust,
-//!   `#![no_std]` algorithms, multi-step proofs/puzzles, and autonomous `<err>` repair.
+//! - Expert 1 (`qwen-4b`): fast Qwen3.8-4B-Distill expert for responsive English
+//!   dialogue, synthesis, calibrated refusal, and fast reasoning.
+//! - Expert 2 (`qwen-9b`): stable Qwen3.8-9B for systems Rust, `#![no_std]`
+//!   algorithms, multi-step proofs/puzzles, and autonomous `<err>` repair.
+//!   Qwen4-9B-Preview is available as an explicit experimental override.
 //! - Expert 3 (`oracle`): `marrow-memory::LocalRagEngine` (`1,580` local docs + `EpisodicStore`)
 //!   + `marrow-systemizer::RustcWasmCompiler` + `haec_std` + `cradle::WasmSandbox(Pulley)`.
 
@@ -123,6 +124,35 @@ mod tests {
             model_9b_id: Some("Qwen3.8-9B-Q4_K_M".to_string()),
             models_max: 1,
         }
+    }
+
+    #[test]
+    fn stable_9b_wins_over_preview_regardless_of_discovery_order() {
+        for ids in [
+            ["Qwen3.8-9B-Q4_K_M", "Qwen4-9B-Preview"],
+            ["Qwen4-9B-Preview", "Qwen3.8-9B-Q4_K_M"],
+        ] {
+            let mut catalog = ExpertCatalog::default();
+            catalog.register_model_id("Qwen3.8-4B-Q4_K_M");
+            for id in ids {
+                catalog.register_model_id(id);
+            }
+            assert_eq!(catalog.model_9b_id.as_deref(), Some("Qwen3.8-9B-Q4_K_M"));
+            assert!(catalog.short_status().contains("Qwen3.8-9B-Q4_K_M"));
+            assert!(catalog.short_status().contains("Qwen3.8-4B-Q4_K_M"));
+        }
+    }
+
+    #[test]
+    fn preview_only_model_is_not_selected_automatically() {
+        let mut catalog = ExpertCatalog::default();
+        catalog.register_model_id("Qwen4-9B-Preview");
+        catalog.register_fallback_model_id("Qwen4-9B-Preview");
+        assert!(!catalog.has_any_llm());
+        assert_eq!(catalog.short_status(), "haec-s2 only");
+        catalog.register_fallback_model_id("custom-model-without-size");
+        assert!(catalog.has_4b);
+        assert!(!catalog.has_9b);
     }
 
     #[test]

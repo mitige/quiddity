@@ -11,8 +11,9 @@ GitHub enforces strict per-file size limits (**100 MiB** hard cap per Git blob; 
 | Tier | Hosted Where | Included Files | How to Obtain |
 |---|---|---|---|
 | **Active runtime core (`haec-s2`)** | **Directly in Git** | `results/checkpoints/haec_v2_m6_final/` (`77.64 MiB` BF16 weights + `manifest.json` + `tokenizer.json`), `haec_v2_tokenizer.json`, `r08_jepa.json` (`6.9 MiB`), all checkpoint `manifest.json` & `.sha256` metadata | Automatically present after `git clone` |
-| **Historical & Phase I/II checkpoints** | **Private GitHub Release `v0.1.0-checkpoints`** (`mitige/quiddity`) | All 10 remaining `.safetensors` checkpoints (`21.6 MiB`–`497.3 MiB`, total `~1.43 GiB`) | `./scripts/fetch-models.sh --checkpoints` |
-| **MoE LLM Experts (`Qwen3.8-4B` & `9B`)** | **Hugging Face** (`empero-ai/*`) | `Qwen3.8-4B-Q4_K_M.gguf` (`2.59 GiB`) & `Qwen3.8-9B-Q4_K_M.gguf` (`5.38 GiB`) | `./scripts/fetch-models.sh --gguf` |
+| **Historical & Phase I/II checkpoints** | **Private GitHub Release `v0.1.0-checkpoints`** (`mitige/quiddity`) | All 10 remaining `.safetensors` checkpoints (`21.6 MiB`–`497.3 MiB`, total `~1.375 GiB`) | `./scripts/fetch-models.sh --checkpoints` |
+| **Stable MoE LLM Experts (`Qwen3.8-4B` & `9B`)** | **Hugging Face** (`empero-ai/*`) | `Qwen3.8-4B-Q4_K_M.gguf` (`2.59 GiB`) & `Qwen3.8-9B-Q4_K_M.gguf` (`5.38 GiB`) | `./scripts/fetch-models.sh --gguf` |
+| **Experimental Qwen4 preview** | **Hugging Face** (`AGofficial/*`) | `Qwen4-9B-Preview.gguf` (`3.05 GiB`); opt in after reviewing the measured limitations | `./scripts/fetch-models.sh --qwen4-preview` |
 
 To fetch everything and verify all SHA-256 checksums in one command:
 
@@ -31,6 +32,7 @@ All Phase II checkpoints share ONE locked architecture (`d=512`, `H_q/H_kv=8/4`,
 | Checkpoint Dir | File | Size | Format | Params | Hosting | SHA-256 | Stage / Notes |
 |---|---|---:|---|---:|---|---|---|
 | `haec_v2_m6_final` | `model.bf16.safetensors` | `77.64 MiB` | `bf16_full` | 40,610,305 | **In Git** | `b38c3fcadfca4a080a485f4acc4ba4cee26bf203463a7cbaed967fe62ab41213` | **Active default in `haec-harness`.** Identical weights to `m4_weaned` because Stage D kill-switches (`KS-1/8/9/10` + `CCS`) honestly blocked every unsound RSI weight delta (`0` corrupted weights admitted); Stage D gains live in `results/haec_std_crate/` (`36` modules) and Pulley tools. |
+| `haec_v2_rsi_vast_verified` | `model.bf16.safetensors` | `77.64 MiB` | `bf16_full` | 40,610,305 | Release `v1.1.0` + source alias | `b38c3fcadfca4a080a485f4acc4ba4cee26bf203463a7cbaed967fe62ab41213` | Selected signed fallback from the 2026-12-06 Vast RSI run; byte-identical to `haec_v2_m6_final`. No candidate passed the gates. See [run report](RSI_VAST_2026-12-06.md). |
 | `haec_v2_n03_init` | `model.bf16.safetensors` | `77.64 MiB` | `bf16_full` | 40,610,305 | Release `v0.1.0-checkpoints` | `ab281b6f7ce0606d7910d293cdc878f6e4231811b010ce1ebe19d9df0f17831b` | Round N03 founder-signed initialization before Stage A training. |
 | `haec_v2_m2_english` | `model.bf16.safetensors` | `77.64 MiB` | `bf16_full` | 40,610,305 | Release `v0.1.0-checkpoints` | `1c03cd2889090a0d810677a589838437476a6e612ef6a9cd2d98e8a971bce425` | Post-Stage A (N04–N05) grounded English + live `primord-live` GKD. |
 | `haec_v2_m2_english_adapter` | `adapter.bf16.safetensors` | `21.64 MiB` | `bf16_adapter` | 11,250,177 | Release `v0.1.0-checkpoints` | `908405af191b0558753854e6cf64e53b36ef60a6f23eda607244650ef3a31b87` | Stage A PEFT adapter delta only. |
@@ -57,7 +59,8 @@ Used by `haec-harness` (`human`) via local loopback Vulkan `llama-server`:
 | File | Size | Quantization | Source (Hugging Face) | Verified SHA-256 | Role in `haec-moe` |
 |---|---:|---|---|---|---|
 | `models/Qwen3.8-4B-Q4_K_M.gguf` | `2.59 GiB` (`2,783,446,304` B) | `Q4_K_M` | [`empero-ai/Qwen3.8-4B-Distill-GGUF`](https://huggingface.co/empero-ai/Qwen3.8-4B-Distill-GGUF/resolve/main/Qwen3.8-4B-Q4_K_M.gguf) | `dec96e8cf2e11b613bb46513dec485377f9ca5a351e71712ee0e244f287c6790` | Expert 1 — Fast English, dialogue, synthesis (~61.6 tok/s Vulkan0) |
-| `models/Qwen3.8-9B-Q4_K_M.gguf` | `5.38 GiB` (`5,780,090,176` B) | `Q4_K_M` | [`empero-ai/Qwen3.8-9B-Distill-GGUF`](https://huggingface.co/empero-ai/Qwen3.8-9B-Distill-GGUF/resolve/main/Qwen3.8-9B-Q4_K_M.gguf) | `df13d66021cef676f82be74053220fd75af6bf2a6a7fb77f5222ab9e50744a7a` | Expert 2 — Systems Rust, `#![no_std]` algorithms, deep logic, autonomous `<err>` repair (~31–38 tok/s Vulkan0) |
+| `models/Qwen3.8-9B-Q4_K_M.gguf` | `5.38 GiB` (`5,780,090,176` B) | `Q4_K_M` | [`empero-ai/Qwen3.8-9B-Distill-GGUF`](https://huggingface.co/empero-ai/Qwen3.8-9B-Distill-GGUF/resolve/main/Qwen3.8-9B-Q4_K_M.gguf) | `df13d66021cef676f82be74053220fd75af6bf2a6a7fb77f5222ab9e50744a7a` | Expert 2 — Stable systems Rust, `#![no_std]` algorithms, deep logic, autonomous `<err>` repair (~31–38 tok/s Vulkan0 in prior measurements) |
+| `models/Qwen4-9B-Preview.gguf` | `3.05 GiB` (`3,270,983,104` B) | `IQ1_S`, `qwen4exp` | [`AGofficial/Qwen4-9b-Preview`](https://huggingface.co/AGofficial/Qwen4-9b-Preview/resolve/main/Qwen4-9B-Preview.gguf) | `56f1e966d69d2a57fc72c82b6246a3e7f6630d195622f639340c00d67c1baf63` | Optional preview; requires llama.cpp b12973+. Failed the 2026-12-06 live Rust verification and a direct signature probe, so it is not the default |
 
 ---
 

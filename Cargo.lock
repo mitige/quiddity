@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "console"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "cradle"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "console",
@@ -1698,7 +1698,7 @@ dependencies = [
 
 [[package]]
 name = "haec-harness"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "console",
@@ -2244,7 +2244,7 @@ checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
 name = "marrow-body"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -2255,7 +2255,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-cli"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2289,7 +2289,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-cuda"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "cudarc",
@@ -2304,7 +2304,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-curriculum"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "console",
@@ -2322,7 +2322,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-dusk"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -2338,7 +2338,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-eval"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -2353,7 +2353,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-jepa"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "nursery",
@@ -2366,7 +2366,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-kernels"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "cudarc",
@@ -2378,7 +2378,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-loop"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "rand 0.8.8",
  "rand_xoshiro",
@@ -2387,7 +2387,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-memory"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -2399,7 +2399,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-mirror"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "serde",
@@ -2408,7 +2408,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-nn"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -2430,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-rsi"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "cradle",
@@ -2448,7 +2448,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-rsi-runner"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "console",
@@ -2475,7 +2475,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-systemizer"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "cradle",
@@ -2490,7 +2490,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-token"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -2501,7 +2501,7 @@ dependencies = [
 
 [[package]]
 name = "marrow-train"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "console",
@@ -2709,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "nursery"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "hex",
@@ -3570,14 +3570,14 @@ dependencies = [
 
 [[package]]
 name = "quiddity-paths"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
 ]
 
 [[package]]
 name = "quiddity-ui"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "parking_lot",

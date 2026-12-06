@@ -56,6 +56,10 @@ Combines `haec-s2`'s neural probe, top RAG score, prompt structure, `GenerationM
 
 If no GGUF models or `llama-server` binary are installed, `haec-harness` degrades gracefully to standalone `haec-s2` CUDA generation with zero crash.
 
+`Qwen4-9B-Preview.gguf` can replace the deep 9B slot explicitly with `HAEC_DEEP_MODEL=Qwen4-9B-Preview`. It requires llama.cpp b12973+ and is not the default: on 2026-12-06 it failed live Rust verification and a direct signature probe, while stable Qwen3.8-9B passed the complete live test. When both are installed, stable 9B wins independently of discovery order. Preview weights are never registered automatically, including when Qwen4 is the only 9B-class file; only the explicit override enables them.
+
+The native and MoE paths share one signed BF16 checkpoint. `run-harness.sh` selects `haec_v2_rsi_vast_verified` when that directory is installed; otherwise it retains `haec_v2_m6_final`, which has identical verified weights. Set `HAEC_CHECKPOINT` to another discovered directory name to override either default. An unknown name is an error rather than a silent fallback.
+
 ### Stage 4 — Closed-Loop Tool Execution & Multi-Hop Autonomous Repair
 1. **Mid-stream `<retrieve>...</retrieve>`:** When an expert emits `</retrieve>` (configured as a stop sequence up to 2 hops), the harness pauses streaming, executes `LocalRagEngine`, injects `<result>...</result>` into the transcript and continuation context, and resumes streaming seamlessly.
 2. **Closed-loop Rust Verification (`auto_verify`):** Every extracted `rust` code block runs through:
@@ -69,7 +73,7 @@ If no GGUF models or `llama-server` binary are installed, `haec-harness` degrade
 
 ## 3. Managed `llama-server` Subprocess & Critical Vulkan Notes
 
-`LlmExpertPool::start` ([`harness/src/moe/pool.rs`](../harness/src/moe/pool.rs)) binds an ephemeral loopback port (`127.0.0.1:<port>`) and spawns `llama-server` in multi-model router mode (`--models-dir <root>/models`).
+`LlmExpertPool::start` ([`harness/src/moe/pool.rs`](../harness/src/moe/pool.rs)) binds an ephemeral loopback port (`127.0.0.1:<port>`) and spawns `llama-server` in multi-model router mode (`--models-dir <root>/models`). The root flake pins official b12973 (`59b716523f1ba73be12a9f0f51eb4c072b7fa523`) with Vulkan support and NixOS dependency patching; this is required for the optional Qwen4 `qwen4exp` model.
 
 - **NVML-Adaptive VRAM Policy:**
   - If NVML reports `>= 9,400 MiB` free VRAM → `--models-max 2` (both 4B and 9B stay hot).
@@ -88,6 +92,8 @@ If no GGUF models or `llama-server` binary are installed, `haec-harness` degrade
 | Variable | Default / Fallback | Purpose |
 |---|---|---|
 | `QUIDDITY_ROOT` / `HAEC_ROOT` | Auto-detected by walking up from `cwd`, then from the executable; error if not found | Path to repository root containing `results/`, `data/`, and `models/` (`QUIDDITY_ROOT` wins over `HAEC_ROOT`) |
+| `HAEC_CHECKPOINT` | `haec_v2_rsi_vast_verified` when installed by `run-harness.sh`; otherwise `haec_v2_m6_final` | Exact discovered signed `bf16_full` directory used for both native generation and the MoE neural probe |
+| `HAEC_DEEP_MODEL` | Stable non-preview 9B model reported by llama-server | Exact model ID override for the deep slot, including optional `Qwen4-9B-Preview`; unknown IDs fail with the available IDs listed |
 | `LLAMA_SERVER_BIN` | Set by the root `flake.nix` dev shell; else `PATH` or `/nix/store/*-llama-cpp-*` | Path to Vulkan-enabled `llama-server` binary |
 | `HAEC_LLM_URL` | Unset (spawns managed `llama-server`) | Optional URL of an external local OpenAI-compatible server |
 | `VK_ICD_FILENAMES` | Inherited if set; else the NixOS `/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json` when it exists; else the Vulkan loader's own discovery | Vulkan ICD manifest seen by `llama-server` |
@@ -100,10 +106,16 @@ If no GGUF models or `llama-server` binary are installed, `haec-harness` degrade
 # Build & launch desktop UI
 ./run-harness.sh --build
 
-# Run full release unit + integration test suite (10/10 tests, warnings denied)
+# Run release unit + integration tests (53 passed, one live GPU test ignored)
 nix develop --command bash -lc '
   RUSTFLAGS="-D warnings" cargo test --release -p haec-harness -- --nocapture
 '
+
+# Required live native + MoE gate: signed checkpoint, Qwen route, rustc/Pulley pass
+HAEC_CHECKPOINT=haec_v2_rsi_vast_verified nix develop --command \
+  cargo test --locked --release -p haec-harness \
+  boots_selected_signed_checkpoint_and_streams_pure_and_moe \
+  -- --ignored --nocapture --test-threads=1
 
 # Headless UI snapshot verification (no GPU inference spawned)
 nix develop --command bash -lc '

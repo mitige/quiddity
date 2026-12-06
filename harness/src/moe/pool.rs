@@ -322,30 +322,36 @@ impl LlmExpertPool {
         }
 
         for id in &ids {
-            let low = id.to_ascii_lowercase();
-            if (low.contains("4b") || low.contains("3b") || low.contains("2b"))
-                && self.catalog.model_4b_id.is_none()
-            {
-                self.catalog.model_4b_id = Some(id.clone());
-                self.catalog.has_4b = true;
-            } else if (low.contains("9b")
-                || low.contains("8b")
-                || low.contains("7b")
-                || low.contains("coder"))
-                && self.catalog.model_9b_id.is_none()
-            {
-                self.catalog.model_9b_id = Some(id.clone());
-                self.catalog.has_9b = true;
+            self.catalog.register_model_id(id);
+        }
+
+        // Fallback if model filenames didn't contain size hints. The helper
+        // applies the same preview exclusion to this alternate assignment path.
+        if !self.catalog.has_4b && !self.catalog.has_9b {
+            for id in &ids {
+                self.catalog.register_fallback_model_id(id);
             }
         }
 
-        // Fallback if model filenames didn't contain size hints.
-        if !self.catalog.has_4b
-            && !self.catalog.has_9b
-            && let Some(first) = ids.first()
+        if let Ok(preferred) = std::env::var("HAEC_DEEP_MODEL")
+            && !preferred.trim().is_empty()
         {
-            self.catalog.model_4b_id = Some(first.clone());
-            self.catalog.has_4b = true;
+            let selected = ids
+                .iter()
+                .find(|id| {
+                    *id == &preferred
+                        || id
+                            .trim_end_matches(".gguf")
+                            .eq_ignore_ascii_case(&preferred)
+                })
+                .ok_or_else(|| {
+                    anyhow!(
+                        "HAEC_DEEP_MODEL={preferred:?} was not reported by llama-server; available: {}",
+                        ids.join(", ")
+                    )
+                })?;
+            self.catalog.model_9b_id = Some(selected.clone());
+            self.catalog.has_9b = true;
         }
 
         if !self.catalog.has_any_llm() {
