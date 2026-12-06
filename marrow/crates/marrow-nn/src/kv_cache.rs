@@ -1059,6 +1059,7 @@ impl LoopedTransformer {
         b: usize,
         t_new: usize,
         k_passes: usize,
+        engram_residual: Option<&CudaSlice<bf16>>,
         logits_out: &mut CudaSlice<bf16>,
     ) -> Result<()> {
         if b == 0 || t_new == 0 {
@@ -1098,11 +1099,26 @@ impl LoopedTransformer {
 
         let mut scratch = cache.take_or_alloc_scratch(env, &self.cfg, b, t_new)?;
 
-        // 1. Embedding
+        // 1. Embedding (+ optional host-RAM Engram conditional-memory residual)
         let tok_d = env.stream.clone_htod(tokens)?;
         {
             let mut h_v = scratch.h.slice_mut(0..nd);
             kb.embedding_fwd_bf16(env, self.embed.bf16_ref()?, &tok_d, &mut h_v, n, d, v)?;
+        }
+        if let Some(eng) = engram_residual {
+            if eng.len() < nd {
+                return Err(anyhow!(
+                    "engram_residual len {} < b*t_new*d ({nd})",
+                    eng.len()
+                ));
+            }
+            {
+                let h_ro = scratch.h.slice(0..nd);
+                let e_ro = eng.slice(0..nd);
+                let mut hn_mut = scratch.h_next.slice_mut(0..nd);
+                kb.add_bf16(env, &h_ro, &e_ro, &mut hn_mut, nd)?;
+            }
+            std::mem::swap(&mut scratch.h, &mut scratch.h_next);
         }
 
         // 2. Prelude layers (appending to prelude KV cache at pos_offset)
@@ -1398,9 +1414,35 @@ impl LoopedTransformer {
         t: usize,
         k_passes: usize,
     ) -> Result<CudaSlice<bf16>> {
+        self.prefill_bf16_with_engram(env, kb, cache, tokens, b, t, k_passes, None)
+    }
+
+    /// Prefill variant injecting an optional `[B*T, D]` BF16 `HostEngramTable` residual.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prefill_bf16_with_engram(
+        &mut self,
+        env: &CudaEnv,
+        kb: &KernelBank,
+        cache: &mut LoopedKvCache,
+        tokens: &[i32],
+        b: usize,
+        t: usize,
+        k_passes: usize,
+        engram_residual: Option<&CudaSlice<bf16>>,
+    ) -> Result<CudaSlice<bf16>> {
         cache.reset();
         let mut logits = env.alloc_bf16_uninit(b * self.cfg.vocab_size)?;
-        self.forward_kv_step_into_bf16(env, kb, cache, tokens, b, t, k_passes, &mut logits)?;
+        self.forward_kv_step_into_bf16(
+            env,
+            kb,
+            cache,
+            tokens,
+            b,
+            t,
+            k_passes,
+            engram_residual,
+            &mut logits,
+        )?;
         Ok(logits)
     }
 
@@ -1416,7 +1458,17 @@ impl LoopedTransformer {
         k_passes: usize,
     ) -> Result<CudaSlice<bf16>> {
         let mut logits = env.alloc_bf16_uninit(b * self.cfg.vocab_size)?;
-        self.forward_kv_step_into_bf16(env, kb, cache, next_tokens, b, 1, k_passes, &mut logits)?;
+        self.forward_kv_step_into_bf16(
+            env,
+            kb,
+            cache,
+            next_tokens,
+            b,
+            1,
+            k_passes,
+            None,
+            &mut logits,
+        )?;
         Ok(logits)
     }
 
@@ -1432,7 +1484,43 @@ impl LoopedTransformer {
         k_passes: usize,
         logits_out: &mut CudaSlice<bf16>,
     ) -> Result<()> {
-        self.forward_kv_step_into_bf16(env, kb, cache, next_tokens, b, 1, k_passes, logits_out)
+        self.forward_kv_step_into_bf16(
+            env,
+            kb,
+            cache,
+            next_tokens,
+            b,
+            1,
+            k_passes,
+            None,
+            logits_out,
+        )
+    }
+
+    /// Zero-allocation single-token decode injecting an optional `[B, D]` `HostEngramTable` residual.
+    #[allow(clippy::too_many_arguments)]
+    pub fn decode_step_bf16_into_with_engram(
+        &mut self,
+        env: &CudaEnv,
+        kb: &KernelBank,
+        cache: &mut LoopedKvCache,
+        next_tokens: &[i32],
+        b: usize,
+        k_passes: usize,
+        engram_residual: Option<&CudaSlice<bf16>>,
+        logits_out: &mut CudaSlice<bf16>,
+    ) -> Result<()> {
+        self.forward_kv_step_into_bf16(
+            env,
+            kb,
+            cache,
+            next_tokens,
+            b,
+            1,
+            k_passes,
+            engram_residual,
+            logits_out,
+        )
     }
 
     /// Single-token adaptive-depth decode step with live `kl_div_rows_bf16` convergence check,
@@ -1448,8 +1536,68 @@ impl LoopedTransformer {
         k_min: usize,
         k_max: usize,
         kl_exit_threshold: f32,
-        mut policy: Option<&mut P>,
+        policy: Option<&mut P>,
     ) -> Result<(CudaSlice<bf16>, PonderTrace)> {
+        self.decode_step_adaptive_bf16_with_engram(
+            env,
+            kb,
+            cache,
+            next_tokens,
+            b,
+            k_min,
+            k_max,
+            kl_exit_threshold,
+            policy,
+            None,
+        )
+    }
+
+    /// Adaptive-depth decode step injecting an optional `[B, D]` `HostEngramTable` residual.
+    #[allow(clippy::too_many_arguments)]
+    pub fn decode_step_adaptive_bf16_with_engram<P: PassContinuePolicy>(
+        &mut self,
+        env: &CudaEnv,
+        kb: &KernelBank,
+        cache: &mut LoopedKvCache,
+        next_tokens: &[i32],
+        b: usize,
+        k_min: usize,
+        k_max: usize,
+        kl_exit_threshold: f32,
+        policy: Option<&mut P>,
+        engram_residual: Option<&CudaSlice<bf16>>,
+    ) -> Result<(CudaSlice<bf16>, PonderTrace)> {
+        let (logits, trace, _) = self.decode_step_adaptive_bf16_inner(
+            env,
+            kb,
+            cache,
+            next_tokens,
+            b,
+            k_min,
+            k_max,
+            kl_exit_threshold,
+            policy,
+            None,
+            engram_residual,
+        )?;
+        Ok((logits, trace))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn decode_step_adaptive_bf16_inner<P: PassContinuePolicy>(
+        &mut self,
+        env: &CudaEnv,
+        kb: &KernelBank,
+        cache: &mut LoopedKvCache,
+        next_tokens: &[i32],
+        b: usize,
+        k_min: usize,
+        k_max: usize,
+        kl_exit_threshold: f32,
+        mut policy: Option<&mut P>,
+        capture_early_pass_1based: Option<usize>,
+        engram_residual: Option<&CudaSlice<bf16>>,
+    ) -> Result<(CudaSlice<bf16>, PonderTrace, Option<Vec<bf16>>)> {
         if b == 0 || b > cache.max_b {
             return Err(anyhow!(
                 "invalid batch size {b} for cache.max_b {}",
@@ -1482,11 +1630,23 @@ impl LoopedTransformer {
 
         let mut scratch = cache.take_or_alloc_scratch(env, &self.cfg, b, 1)?;
 
-        // 1. Embedding + Prelude at pos_offset
+        // 1. Embedding + Prelude at pos_offset (+ optional host-RAM Engram residual)
         let tok_d = env.stream.clone_htod(next_tokens)?;
         {
             let mut h_v = scratch.h.slice_mut(0..nd);
             kb.embedding_fwd_bf16(env, self.embed.bf16_ref()?, &tok_d, &mut h_v, b, d, v)?;
+        }
+        if let Some(eng) = engram_residual {
+            if eng.len() < nd {
+                return Err(anyhow!("engram_residual len {} < b*d ({nd})", eng.len()));
+            }
+            {
+                let h_ro = scratch.h.slice(0..nd);
+                let e_ro = eng.slice(0..nd);
+                let mut hn_mut = scratch.h_next.slice_mut(0..nd);
+                kb.add_bf16(env, &h_ro, &e_ro, &mut hn_mut, nd)?;
+            }
+            std::mem::swap(&mut scratch.h, &mut scratch.h_next);
         }
         for (li, layer) in self.prelude.iter().enumerate() {
             {
@@ -1544,6 +1704,7 @@ impl LoopedTransformer {
         let mut cur_logits_in_a = true;
         let mut exited_k_0based = k_max - 1;
         let eval_start_1based = k_min.saturating_sub(1).max(1);
+        let mut captured_early_logits: Option<Vec<bf16>> = None;
 
         // 2. Adaptive loop passes
         for k in 0..k_max {
@@ -1667,8 +1828,14 @@ impl LoopedTransformer {
                 std::mem::swap(&mut scratch.h, &mut scratch.cur);
             }
 
-            // Evaluate tentative coda + LM head logits once we reach eval_start_1based or k_max
-            let need_eval = pass_k_1based >= eval_start_1based || pass_k_1based == k_max;
+            // Evaluate tentative coda + LM head logits once we reach eval_start_1based, k_max,
+            // or the requested LoopCD early-pass capture point.
+            let is_loopcd_capture = capture_early_pass_1based == Some(pass_k_1based);
+            let need_eval = if capture_early_pass_1based.is_some() && k_min == k_max {
+                is_loopcd_capture || pass_k_1based == k_max
+            } else {
+                pass_k_1based >= eval_start_1based || pass_k_1based == k_max || is_loopcd_capture
+            };
             if !need_eval {
                 continue;
             }
@@ -1739,6 +1906,15 @@ impl LoopedTransformer {
                     0.0,
                     &mut target_logits,
                 )?;
+            }
+
+            if is_loopcd_capture {
+                let cap_l = if cur_logits_in_a {
+                    scratch.logits_a.slice(0..b * v)
+                } else {
+                    scratch.logits_b.slice(0..b * v)
+                };
+                captured_early_logits = Some(env.stream.clone_dtoh(&cap_l)?);
             }
 
             if have_prev_logits {
@@ -1854,7 +2030,129 @@ impl LoopedTransformer {
         cache.seq_len += 1;
         cache.cur_b = b;
         cache.scratch = Some(scratch);
-        Ok((out_logits, trace))
+        Ok((out_logits, trace, captured_early_logits))
+    }
+}
+
+/// Configuration for **LoopCD** (Loop-wise Contrastive Decoding, Apple/UIUC `arXiv:2610.02185`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LoopCdConfig {
+    /// Contrastive logit guidance weight `alpha` (`0.0` disables LoopCD-Logits; typical `0.25..0.6`).
+    pub alpha: f32,
+    /// 1-based earlier loop pass used as the weak predictor (`1..k_final`, `0` = `k_final / 2`).
+    pub early_pass: usize,
+    /// Adaptive plausibility cutoff `beta` (`p_final >= beta * max p_final`, typical `0.1`).
+    pub beta_plausibility: f32,
+}
+
+impl Default for LoopCdConfig {
+    fn default() -> Self {
+        Self {
+            alpha: 0.0,
+            early_pass: 0,
+            beta_plausibility: 0.1,
+        }
+    }
+}
+
+impl LoopCdConfig {
+    #[inline]
+    pub fn is_enabled(&self) -> bool {
+        self.alpha > 0.0
+    }
+
+    #[inline]
+    pub fn resolved_early_pass(&self, k_final: usize) -> usize {
+        if k_final <= 1 {
+            return 1;
+        }
+        let target = if self.early_pass == 0 {
+            (k_final / 2).max(1)
+        } else {
+            self.early_pass
+        };
+        target.clamp(1, k_final - 1)
+    }
+}
+
+impl LoopedTransformer {
+    /// Single-token **LoopCD-Logits** decode step (`arXiv:2610.02185`): evaluates the shared coda
+    /// and tied LM head at `early_pass` (weak predictor) and `k_final` (strong predictor), then
+    /// contrasts them with adaptive plausibility truncation `beta_plausibility`.
+    /// Returns host BF16 guided logits `[b * V]`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn decode_step_loopcd_bf16(
+        &mut self,
+        env: &CudaEnv,
+        kb: &KernelBank,
+        cache: &mut LoopedKvCache,
+        next_tokens: &[i32],
+        b: usize,
+        k_final: usize,
+        cd: LoopCdConfig,
+    ) -> Result<Vec<bf16>> {
+        self.decode_step_loopcd_bf16_with_engram(env, kb, cache, next_tokens, b, k_final, cd, None)
+    }
+
+    /// LoopCD-Logits decode step injecting an optional `[B, D]` `HostEngramTable` residual.
+    #[allow(clippy::too_many_arguments)]
+    pub fn decode_step_loopcd_bf16_with_engram(
+        &mut self,
+        env: &CudaEnv,
+        kb: &KernelBank,
+        cache: &mut LoopedKvCache,
+        next_tokens: &[i32],
+        b: usize,
+        k_final: usize,
+        cd: LoopCdConfig,
+        engram_residual: Option<&CudaSlice<bf16>>,
+    ) -> Result<Vec<bf16>> {
+        let v = self.cfg.vocab_size;
+        if !cd.is_enabled() || k_final <= 1 {
+            let mut out = env.alloc_bf16_uninit(b * v)?;
+            self.decode_step_bf16_into_with_engram(
+                env,
+                kb,
+                cache,
+                next_tokens,
+                b,
+                k_final,
+                engram_residual,
+                &mut out,
+            )?;
+            return Ok(env.stream.clone_dtoh(&out)?);
+        }
+        let early_1based = cd.resolved_early_pass(k_final);
+        let (final_dev, _trace, early_opt) = self
+            .decode_step_adaptive_bf16_inner::<marrow_loop::KlExitPolicy>(
+                env,
+                kb,
+                cache,
+                next_tokens,
+                b,
+                k_final,
+                k_final,
+                0.0,
+                None,
+                Some(early_1based),
+                engram_residual,
+            )?;
+        let final_host = env.stream.clone_dtoh(&final_dev)?;
+        let Some(early_host) = early_opt else {
+            return Ok(final_host);
+        };
+        let mut guided = Vec::with_capacity(b * v);
+        for bi in 0..b {
+            let f_row = &final_host[bi * v..(bi + 1) * v];
+            let e_row = &early_host[bi * v..(bi + 1) * v];
+            guided.extend_from_slice(&crate::sampling::apply_loopcd_logits(
+                f_row,
+                e_row,
+                cd.alpha,
+                cd.beta_plausibility,
+            ));
+        }
+        Ok(guided)
     }
 
     /// High-level batched autoregressive generator using exact `LoopedKvCache` and optional adaptive KL-exit.

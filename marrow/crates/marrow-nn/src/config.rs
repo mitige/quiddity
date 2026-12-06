@@ -190,6 +190,42 @@ impl ModelConfig {
         }
     }
 
+    /// v3 L cloud core (`haec-L2`, ~129M total / ~21.7M PEFT): d=1024, 16/4 GQA (Dh=64), d_ff=2816,
+    /// V=8192 tied, 2+4+2 unique layers (18–68 effective layers at K=4..16), pass LoRA r=16 + task
+    /// LoRA r=16, BF16 Tensor-Core + FlashAttn-2. Sized for RTX 5090 (32 GB) / H100 (80 GB).
+    pub fn haec_l2() -> Self {
+        Self {
+            name: "haec-L2".to_string(),
+            d_model: 1024,
+            n_heads: 16,
+            n_kv_heads: 4,
+            d_ff: 2816,
+            vocab_size: 8192,
+            n_prelude: 2,
+            n_loop: 4,
+            n_coda: 2,
+            max_lora_passes: 16,
+            lora_rank: 16,
+            lora_alpha: 16.0,
+            loop_mode: LoopMode::Both,
+            k_ref_mup: 8,
+            rope_theta: 50_000.0,
+            rms_eps: 1e-6,
+            ce_chunk_size: 1024,
+            strict_fp32: false,
+            use_write_gate: true,
+            world_latent_dim: 256,
+            drive_dim: 16,
+            memory_dim: 256,
+            n_actions: 16,
+            use_bf16: true,
+            task_lora_rank: 16,
+            task_lora_alpha: 16.0,
+            pass_level_checkpoint: true,
+            use_world_proj: false,
+        }
+    }
+
     /// Compact model for rapid R04 loop ablations (~1.2M params, d=128, 1+2+1).
     pub fn ablation_tiny(vocab_size: usize, loop_mode: LoopMode, lora_rank: usize) -> Self {
         Self {

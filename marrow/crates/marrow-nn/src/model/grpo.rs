@@ -15,6 +15,22 @@ impl LoopedTransformer {
         t: usize,
         k_passes: usize,
     ) -> Result<Vec<f32>> {
+        self.forward_logprobs_bf16_with_engram(env, kb, input_ids, targets, None, b, t, k_passes)
+    }
+
+    /// Forward-only GPU per-token `log p(target_t | context)` in BF16 with optional `Engram` residual.
+    #[allow(clippy::too_many_arguments)]
+    pub fn forward_logprobs_bf16_with_engram(
+        &self,
+        env: &CudaEnv,
+        kb: &KernelBank,
+        input_ids: &[i32],
+        targets: &[i32],
+        engram_residual: Option<&CudaSlice<bf16>>,
+        b: usize,
+        t: usize,
+        k_passes: usize,
+    ) -> Result<Vec<f32>> {
         let n = b * t;
         let d = self.cfg.d_model;
         let v = self.cfg.vocab_size;
@@ -25,7 +41,16 @@ impl LoopedTransformer {
                 targets.len()
             ));
         }
-        let (y_final, _) = self.forward_hidden_bf16(env, kb, input_ids, b, t, k_passes, 0)?;
+        let (y_final, _) = self.forward_hidden_bf16_with_engram(
+            env,
+            kb,
+            input_ids,
+            engram_residual,
+            b,
+            t,
+            k_passes,
+            0,
+        )?;
         let targets_d = env.stream.clone_htod(targets)?;
         let mut all_lp_d = env.alloc_f32(n)?;
         let chunk = self.cfg.ce_chunk_size.min(n).max(1);
@@ -93,7 +118,7 @@ impl LoopedTransformer {
         k_passes: usize,
         bptt_passes: usize,
     ) -> Result<GrpoStepStats> {
-        let (_, stats) = self.forward_backward_bf16_core(
+        let (_, stats, _) = self.forward_backward_bf16_core(
             env,
             kb,
             input_ids,
@@ -109,6 +134,9 @@ impl LoopedTransformer {
             k_passes,
             bptt_passes,
             0,
+            0.0,
+            None,
+            None,
         )?;
         Ok(stats)
     }

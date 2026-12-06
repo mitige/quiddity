@@ -1,8 +1,10 @@
 pub mod checkpoint;
 pub mod config;
+pub mod engram;
 pub mod grpo_kernels;
 pub mod kv_cache;
 pub mod model;
+pub mod muon;
 pub mod param;
 pub mod sampling;
 
@@ -13,13 +15,20 @@ pub use checkpoint::{
     verify_bf16_checkpoint,
 };
 pub use config::ModelConfig;
-pub use kv_cache::{GeneratedRollout, GenerationConfig, LoopedKvCache};
+pub use engram::{EngramCache, EngramConfig, HostEngramTable};
+pub use kv_cache::{GeneratedRollout, GenerationConfig, LoopCdConfig, LoopedKvCache};
 pub use model::{
     Bf16LayerSaved, Bf16LayerScratch, ForwardMetrics, GrpoStepStats, LoopedTransformer,
     TrainableSnapshot,
 };
+pub use muon::{
+    MuonConfig, MuonScratch, is_muon_matrix_param, release_muon_v_buffers,
+    step_polar_express_muon,
+};
 pub use param::Param;
-pub use sampling::{apply_repetition_and_ngram_penalty, sample_from_bf16_logits};
+pub use sampling::{
+    apply_loopcd_logits, apply_repetition_and_ngram_penalty, sample_from_bf16_logits,
+};
 
 #[cfg(test)]
 mod v2_tests {
@@ -1035,5 +1044,103 @@ mod v2_tests {
             drop(model);
             env.sync().unwrap();
         }
+    }
+
+    #[test]
+    fn test_phase3_muon_deepsup_engram_and_loopcd_end_to_end() {
+        let env = CudaEnv::new(0).expect("CUDA init");
+        let kb = KernelBank::new(&env).expect("NVRTC compile");
+        let cfg = tiny_v2_cfg(LoopMode::Both, 64, true, 8);
+        let d = cfg.d_model;
+        let mut model = LoopedTransformer::new(&env, cfg.clone(), 0x2026_3001).unwrap();
+        let mcfg = MuonConfig::default();
+        let freed = release_muon_v_buffers(&mut model, &mcfg);
+        assert!(freed > 0, "release_muon_v_buffers must reclaim FP32 v buffers");
+
+        let mut mscratch = MuonScratch::new(&env, d * cfg.d_ff, d).unwrap();
+        let mut engram = HostEngramTable::new(EngramConfig::compact(d, 256), 99).unwrap();
+
+        let (b, t) = (2usize, 16usize);
+        let toks: Vec<i32> = (0..b * t).map(|i| ((i * 7 + 3) % 30 + 1) as i32).collect();
+        let mut tgts = vec![-1i32; b * t];
+        for bi in 0..b {
+            for ti in 0..(t - 1) {
+                tgts[bi * t + ti] = toks[bi * t + ti + 1];
+            }
+        }
+
+        let mut first_loss = 0.0f64;
+        let mut last_loss = 0.0f64;
+        let mut d_eng_dev = env.alloc_bf16_uninit(b * t * d).unwrap();
+        for step in 0..10usize {
+            let (eng_host, eng_cache) = engram.forward_bf16(&toks, b, t, true).unwrap();
+            let eng_dev = env.stream.clone_htod(&eng_host).unwrap();
+            model.zero_grads(&env).unwrap();
+            let (met, aux) = model
+                .forward_backward_lm_bf16_v3(
+                    &env,
+                    &kb,
+                    &toks,
+                    &tgts,
+                    None,
+                    b,
+                    t,
+                    4,
+                    4,
+                    1.0,
+                    0.35,
+                    Some(&eng_dev),
+                    Some(&mut d_eng_dev),
+                )
+                .unwrap();
+            assert!(met.loss.is_finite() && aux.is_finite() && aux > 0.0);
+            if step == 0 {
+                first_loss = met.loss;
+            }
+            last_loss = met.loss;
+            let gn = step_polar_express_muon(
+                &mut model,
+                &env,
+                &kb,
+                &mut mscratch,
+                0.015,
+                2e-3,
+                0.01,
+                1.0,
+                &mcfg,
+            )
+            .unwrap();
+            assert!(gn.is_finite());
+            let d_eng_host = env.stream.clone_dtoh(&d_eng_dev).unwrap();
+            let egn = engram
+                .backward_and_step_bf16(eng_cache.as_ref().unwrap(), &d_eng_host, 0.03, 0.0, 1.0)
+                .unwrap();
+            assert!(egn.is_finite());
+        }
+        assert!(
+            last_loss < first_loss * 0.65,
+            "Muon + DeepSup + Engram must reduce loss cleanly: {first_loss:.4} -> {last_loss:.4}"
+        );
+
+        // Verify LoopCD-Logits decode executes cleanly on the trained looped model.
+        let mut cache = LoopedKvCache::new(&env, &cfg, 1, 32, 4).unwrap();
+        let _ = model.prefill_bf16(&env, &kb, &mut cache, &toks[..8], 1, 8, 4).unwrap();
+        let guided = model
+            .decode_step_loopcd_bf16(
+                &env,
+                &kb,
+                &mut cache,
+                &[toks[8]],
+                1,
+                4,
+                LoopCdConfig {
+                    alpha: 0.4,
+                    early_pass: 2,
+                    beta_plausibility: 0.1,
+                },
+            )
+            .unwrap();
+        assert_eq!(guided.len(), cfg.vocab_size);
+        assert!(guided.iter().any(|x| x.to_f32() > -1e3));
     }
 }

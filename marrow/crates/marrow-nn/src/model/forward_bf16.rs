@@ -16,6 +16,31 @@ impl LoopedTransformer {
         k_passes: usize,
         prefix_len_audit: usize,
     ) -> Result<(CudaSlice<bf16>, f32)> {
+        self.forward_hidden_bf16_with_engram(
+            env,
+            bank,
+            tokens,
+            None,
+            b,
+            t,
+            k_passes,
+            prefix_len_audit,
+        )
+    }
+
+    /// Forward-only BF16 pass with optional host-RAM `Engram` conditional-memory residual `[B*T, D]`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn forward_hidden_bf16_with_engram(
+        &self,
+        env: &CudaEnv,
+        bank: &KernelBank,
+        tokens: &[i32],
+        engram_residual: Option<&CudaSlice<bf16>>,
+        b: usize,
+        t: usize,
+        k_passes: usize,
+        prefix_len_audit: usize,
+    ) -> Result<(CudaSlice<bf16>, f32)> {
         let n = b * t;
         let d = self.cfg.d_model;
         let v = self.cfg.vocab_size;
@@ -26,6 +51,10 @@ impl LoopedTransformer {
         let mut h = env.alloc_bf16_uninit(n * d)?;
         let mut h_next = env.alloc_bf16_uninit(n * d)?;
         bank.embedding_fwd_bf16(env, self.embed.bf16_ref()?, &tok_d, &mut h, n, d, v)?;
+        if let Some(eng) = engram_residual {
+            bank.add_bf16(env, &h, eng, &mut h_next, n * d)?;
+            std::mem::swap(&mut h, &mut h_next);
+        }
 
         for layer in &self.prelude {
             layer.forward_bf16(
@@ -296,8 +325,85 @@ impl LoopedTransformer {
         })
     }
 
-    /// Unified BF16 mixed-precision forward + backward engine supporting both Standard/Weighted CE
-    /// and fused GRPO / RLOO + Shulman `k3` KL-anchor training.
+    /// Forward-only BF16 evaluation of cross-entropy loss with optional `Engram` residual `[B*T, D]`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn forward_eval_lm_bf16_with_engram(
+        &self,
+        env: &CudaEnv,
+        bank: &KernelBank,
+        tokens: &[i32],
+        targets: &[i32],
+        engram_residual: Option<&CudaSlice<bf16>>,
+        b: usize,
+        t: usize,
+        k_passes: usize,
+        prefix_len_audit: usize,
+    ) -> Result<ForwardMetrics> {
+        let n = b * t;
+        let d = self.cfg.d_model;
+        let v = self.cfg.vocab_size;
+        let (y_final, pass2_plus_prefix_attn) = self.forward_hidden_bf16_with_engram(
+            env,
+            bank,
+            tokens,
+            engram_residual,
+            b,
+            t,
+            k_passes,
+            prefix_len_audit,
+        )?;
+        let targets_d = env.stream.clone_htod(targets)?;
+        let mut all_losses_d = env.alloc_f32(n)?;
+        let valid_tokens = targets
+            .iter()
+            .filter(|&&tg| tg >= 0 && (tg as usize) < v)
+            .count();
+        let chunk = self.cfg.ce_chunk_size.min(n).max(1);
+        let mut logits_buf = env.alloc_bf16_uninit(chunk * v)?;
+        let mut dlogits_buf = env.alloc_bf16_uninit(chunk * v)?;
+        let embed_bf16 = self.embed.bf16_ref()?;
+        let mut start = 0usize;
+        while start < n {
+            let c_len = (n - start).min(chunk);
+            let y_view = y_final.slice(start * d..(start + c_len) * d);
+            let mut l_view = logits_buf.slice_mut(0..c_len * v);
+            env.gemm_bf16(false, true, c_len, v, d, 1.0, &y_view, embed_bf16, 0.0, &mut l_view)?;
+            let l_ro = logits_buf.slice(0..c_len * v);
+            let t_view = targets_d.slice(start..start + c_len);
+            let mut lo_view = all_losses_d.slice_mut(start..start + c_len);
+            let mut dl_view = dlogits_buf.slice_mut(0..c_len * v);
+            bank.ce_chunk_fwd_bwd_bf16(
+                env,
+                &l_ro,
+                &t_view,
+                &mut lo_view,
+                None,
+                &mut dl_view,
+                c_len,
+                v,
+                0.0,
+            )?;
+            start += c_len;
+        }
+        let host_losses = env.stream.clone_dtoh(&all_losses_d)?;
+        let total: f64 = host_losses.iter().map(|&x| x as f64).sum();
+        let loss = if valid_tokens > 0 {
+            total / (valid_tokens as f64)
+        } else {
+            f64::NAN
+        };
+        Ok(ForwardMetrics {
+            loss,
+            valid_tokens,
+            k_passes,
+            bptt_passes: 0,
+            pass2_plus_prefix_attn,
+        })
+    }
+
+    /// Unified BF16 mixed-precision forward + backward engine supporting Standard/Weighted CE,
+    /// Deep Loop Supervision (`Ouro` / LoopLM, `arXiv:2510.25741`), optional `Engram` host-RAM
+    /// conditional-memory residual injection (`arXiv:2601.07372`), and fused GRPO + Shulman `k3` KL.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn forward_backward_bf16_core(
         &mut self,
@@ -310,7 +416,10 @@ impl LoopedTransformer {
         k_passes: usize,
         k_bptt: usize,
         prefix_len_audit: usize,
-    ) -> Result<(ForwardMetrics, GrpoStepStats)> {
+        deep_sup_weight: f32,
+        engram_residual: Option<&CudaSlice<bf16>>,
+        mut d_engram_out: Option<&mut CudaSlice<bf16>>,
+    ) -> Result<(ForwardMetrics, GrpoStepStats, f64)> {
         let n = b * t;
         let d = self.cfg.d_model;
         let v = self.cfg.vocab_size;
@@ -319,13 +428,17 @@ impl LoopedTransformer {
         let pass_level_ckpt = self.cfg.pass_level_checkpoint;
         let need_prelude_bwd = bptt_start == 0
             || self.cfg.loop_mode == LoopMode::MessageOnly
-            || self.cfg.loop_mode == LoopMode::Both;
+            || self.cfg.loop_mode == LoopMode::Both
+            || d_engram_out.is_some();
 
-        // Plan compact BF16 saved-activation pool within a strict 2.42 GiB budget:
-        // - `pass_level_checkpoint=false`: zero-recompute fast path for all (or most) BPTT layers!
-        // - `pass_level_checkpoint=true`: store ONLY pass entry states across passes, and reuse `n_loop`
-        //   saved slots during pass `k` backward (cutting 3x-fwd to 2x-fwd while preserving low VRAM!).
-        const SAVED_POOL_BUDGET_BYTES: usize = 2_520_000_000;
+        // Plan compact BF16 saved-activation pool (default 2.40 GiB for RTX 3060; override with
+        // MARROW_SAVED_POOL_MIB on 24–96 GiB GPUs for larger zero-recompute batches).
+        let saved_pool_budget_bytes: usize = std::env::var("MARROW_SAVED_POOL_MIB")
+            .ok()
+            .and_then(|s| s.parse::<usize>().ok())
+            .filter(|&mib| mib >= 256)
+            .map(|mib| mib.saturating_mul(1024 * 1024))
+            .unwrap_or(2_520_000_000);
         let per_layer_bytes = Bf16LayerSaved::estimated_bytes(&self.cfg, b, t).max(1);
         let mut prelude_slots: Vec<Option<usize>> = vec![None; self.prelude.len()];
         let mut loop_slots: Vec<Vec<Option<usize>>> =
@@ -333,7 +446,7 @@ impl LoopedTransformer {
         let mut coda_slots: Vec<Option<usize>> = vec![None; self.coda.len()];
         let use_pass_recomp_pool = pass_level_ckpt
             && !self.loop_layers.is_empty()
-            && self.loop_layers.len().saturating_mul(per_layer_bytes) <= SAVED_POOL_BUDGET_BYTES;
+            && self.loop_layers.len().saturating_mul(per_layer_bytes) <= saved_pool_budget_bytes;
 
         let saved_pool_count = if pass_level_ckpt {
             if use_pass_recomp_pool {
@@ -342,7 +455,7 @@ impl LoopedTransformer {
                 0
             }
         } else {
-            let max_slots = SAVED_POOL_BUDGET_BYTES / per_layer_bytes;
+            let max_slots = saved_pool_budget_bytes / per_layer_bytes;
             let mut next_slot = 0usize;
             for ci in 0..self.coda.len() {
                 if next_slot < max_slots {
@@ -375,6 +488,10 @@ impl LoopedTransformer {
         let mut h = env.alloc_bf16_uninit(n * d)?;
         let mut h_next = env.alloc_bf16_uninit(n * d)?;
         bank.embedding_fwd_bf16(env, self.embed.bf16_ref()?, &tok_d, &mut h, n, d, v)?;
+        if let Some(eng) = engram_residual {
+            bank.add_bf16(env, &h, eng, &mut h_next, n * d)?;
+            std::mem::swap(&mut h, &mut h_next);
+        }
 
         // Prelude (save each layer's [N, D] BF16 input; optionally cache layer activations in saved_pool)
         let mut prelude_inputs: Vec<CudaSlice<bf16>> = Vec::with_capacity(self.prelude.len());
@@ -720,6 +837,10 @@ impl LoopedTransformer {
         let mut dlogits_buf = env.alloc_bf16_uninit(chunk * v)?;
         let embed_trainable = self.embed.is_trainable() && self.embed.grad.is_some();
 
+        // Capture CE targets/weights/denom when Ouro-style Deep Loop Supervision is active
+        // (`deep_sup_weight > 0.0` with >= 2 BPTT loop passes). Uses already-saved `pass_h_prev[k+1]`
+        // (exact post-write-gate hidden state exiting pass `k`) — zero extra persistent VRAM!
+        let mut deep_sup_ctx: Option<(CudaSlice<i32>, Option<CudaSlice<f32>>, f64, f32)> = None;
         let deferred_metrics = match objective {
             Bf16HeadObjective::StandardCe {
                 targets,
@@ -830,6 +951,9 @@ impl LoopedTransformer {
                         &mut dy_view,
                     )?;
                     start += c_len;
+                }
+                if deep_sup_weight > 0.0 && k_passes >= bptt_start + 2 && denom > 0.0 {
+                    deep_sup_ctx = Some((targets_d, weights_d_opt, denom, loss_weight));
                 }
                 DeferredHeadMetrics::Ce {
                     all_losses_d,
@@ -985,6 +1109,12 @@ impl LoopedTransformer {
             )?;
         }
         drop(dy_final);
+
+        // Track auxiliary Deep Loop Supervision losses across intermediate BPTT passes.
+        let mut aux_loss_sum = 0.0f64;
+        let mut aux_loss_cnt = 0usize;
+        let aux_n_passes = k_passes.saturating_sub(bptt_start + 1);
+        let aux_ramp_sum: f64 = ((aux_n_passes * (aux_n_passes + 1)) / 2).max(1) as f64;
 
         // Coda backward (zero-recompute when cached in saved_pool, else recompute via reused `scratch`)
         for ci in (0..self.coda.len()).rev() {
@@ -1195,6 +1325,136 @@ impl LoopedTransformer {
             } else {
                 pass_hblock_out[k].as_ref().unwrap()
             };
+
+            // Deep Loop Supervision (Ouro / LoopLM, arXiv:2510.25741): supervise intermediate
+            // post-write-gate hidden state `h_k_out = pass_h_prev[k + 1]` via `final_norm -> embed^T`
+            // and add `dh_aux_k` straight into `dh` before Step A write-gate backward.
+            if let Some((ref targets_d, ref weights_d_opt, aux_denom, aux_lw)) = deep_sup_ctx
+                && k + 1 < k_passes
+                && let Some(ref h_k_out) = pass_h_prev[k + 1]
+            {
+                let rank = (k - bptt_start + 1) as f64;
+                let w_k = (deep_sup_weight as f64) * (rank / aux_ramp_sum);
+                let aux_gscale = ((aux_lw as f64) * w_k / aux_denom) as f32;
+                let mut aux_y = env.alloc_bf16_uninit(n * d)?;
+                let mut aux_dy = env.alloc_bf16_uninit(n * d)?;
+                let mut aux_inv_r = env.alloc_uninit_f32(n)?;
+                bank.rmsnorm_fwd_bf16(
+                    env,
+                    h_k_out,
+                    &self.final_norm.data,
+                    &mut aux_y,
+                    &mut aux_inv_r,
+                    n,
+                    d,
+                    self.cfg.rms_eps,
+                )?;
+                let mut aux_logits = env.alloc_bf16_uninit(chunk * v)?;
+                let mut aux_dlogits = env.alloc_bf16_uninit(chunk * v)?;
+                let mut aux_losses_d = env.alloc_f32(n)?;
+                let mut a_start = 0usize;
+                while a_start < n {
+                    let c_len = (n - a_start).min(chunk);
+                    let y_v = aux_y.slice(a_start * d..(a_start + c_len) * d);
+                    let mut l_v = aux_logits.slice_mut(0..c_len * v);
+                    env.gemm_bf16(
+                        false,
+                        true,
+                        c_len,
+                        v,
+                        d,
+                        1.0,
+                        &y_v,
+                        self.embed.bf16_ref()?,
+                        0.0,
+                        &mut l_v,
+                    )?;
+                    let l_ro = aux_logits.slice(0..c_len * v);
+                    let t_v = targets_d.slice(a_start..a_start + c_len);
+                    let mut lo_v = aux_losses_d.slice_mut(a_start..a_start + c_len);
+                    let mut dl_v = aux_dlogits.slice_mut(0..c_len * v);
+                    if let Some(wd) = weights_d_opt {
+                        let w_v = wd.slice(a_start..a_start + c_len);
+                        launch_ce_chunk_weighted_bf16(
+                            env,
+                            &l_ro,
+                            &t_v,
+                            &w_v,
+                            &mut lo_v,
+                            &mut dl_v,
+                            c_len,
+                            v,
+                            aux_gscale,
+                        )?;
+                    } else {
+                        bank.ce_chunk_fwd_bwd_bf16(
+                            env,
+                            &l_ro,
+                            &t_v,
+                            &mut lo_v,
+                            None,
+                            &mut dl_v,
+                            c_len,
+                            v,
+                            aux_gscale,
+                        )?;
+                    }
+                    let dl_ro = aux_dlogits.slice(0..c_len * v);
+                    if embed_trainable {
+                        env.gemm_bf16_to_f32(
+                            true,
+                            false,
+                            v,
+                            d,
+                            c_len,
+                            1.0,
+                            &dl_ro,
+                            &y_v,
+                            1.0,
+                            self.embed.grad.as_mut().unwrap(),
+                        )?;
+                    }
+                    let mut dy_v = aux_dy.slice_mut(a_start * d..(a_start + c_len) * d);
+                    env.gemm_bf16(
+                        false,
+                        false,
+                        c_len,
+                        d,
+                        v,
+                        1.0,
+                        &dl_ro,
+                        self.embed.bf16_ref()?,
+                        0.0,
+                        &mut dy_v,
+                    )?;
+                    a_start += c_len;
+                }
+                let mut aux_dh = env.alloc_bf16_uninit(n * d)?;
+                {
+                    let dw = self
+                        .final_norm
+                        .grad
+                        .as_mut()
+                        .unwrap_or(&mut scratch.tmp.dummy_dw_d);
+                    bank.rmsnorm_bwd_bf16(
+                        env,
+                        &aux_dy,
+                        h_k_out,
+                        &self.final_norm.data,
+                        &aux_inv_r,
+                        &mut aux_dh,
+                        dw,
+                        n,
+                        d,
+                    )?;
+                }
+                bank.add_bf16(env, &dh, &aux_dh, &mut dh_next, n * d)?;
+                std::mem::swap(&mut dh, &mut dh_next);
+                let host_al = env.stream.clone_dtoh(&aux_losses_d)?;
+                let al_total: f64 = host_al.iter().map(|&x| x as f64).sum();
+                aux_loss_sum += al_total / aux_denom;
+                aux_loss_cnt += 1;
+            }
 
             // Step A: Write gate backward (if enabled) -> dh_block in `cur`
             let has_dx0 = if let Some(wg) = &mut self.write_gate {
@@ -1541,6 +1801,9 @@ impl LoopedTransformer {
                 }
                 std::mem::swap(&mut dh_pre, &mut dh_next);
             }
+            if let Some(d_eng) = d_engram_out.as_deref_mut() {
+                env.stream.memcpy_dtod(&dh_pre, d_eng)?;
+            }
             if self.embed.is_trainable()
                 && let Some(ref mut dembed) = self.embed.grad
             {
@@ -1603,7 +1866,12 @@ impl LoopedTransformer {
                 0.0
             },
         };
-        Ok((metrics, grpo_stats))
+        let aux_loss_mean = if aux_loss_cnt > 0 {
+            aux_loss_sum / aux_loss_cnt as f64
+        } else {
+            0.0
+        };
+        Ok((metrics, grpo_stats, aux_loss_mean))
     }
 
     /// Full BF16 mixed-precision forward + backward LM training step with FlashAttention-2,
@@ -1624,7 +1892,7 @@ impl LoopedTransformer {
         loss_weight: f32,
         prefix_len_audit: usize,
     ) -> Result<ForwardMetrics> {
-        let (metrics, _) = self.forward_backward_bf16_core(
+        let (metrics, _, _) = self.forward_backward_bf16_core(
             env,
             bank,
             tokens,
@@ -1638,8 +1906,53 @@ impl LoopedTransformer {
             k_passes,
             k_bptt,
             prefix_len_audit,
+            0.0,
+            None,
+            None,
         )?;
         Ok(metrics)
+    }
+
+    /// Phase III v3 BF16 LM training step adding Ouro-style **Deep Loop Supervision** across
+    /// intermediate BPTT loop passes (`deep_sup_weight`, `arXiv:2510.25741`) and optional host-RAM
+    /// **Engram** conditional-memory residual injection + exact gradient output (`arXiv:2601.07372`).
+    /// Returns `(final_pass_metrics, mean_intermediate_aux_loss)`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn forward_backward_lm_bf16_v3(
+        &mut self,
+        env: &CudaEnv,
+        bank: &KernelBank,
+        tokens: &[i32],
+        targets: &[i32],
+        token_weights: Option<&[f32]>,
+        b: usize,
+        t: usize,
+        k_passes: usize,
+        k_bptt: usize,
+        loss_weight: f32,
+        deep_sup_weight: f32,
+        engram_residual: Option<&CudaSlice<bf16>>,
+        d_engram_out: Option<&mut CudaSlice<bf16>>,
+    ) -> Result<(ForwardMetrics, f64)> {
+        let (metrics, _, aux_loss) = self.forward_backward_bf16_core(
+            env,
+            bank,
+            tokens,
+            Bf16HeadObjective::StandardCe {
+                targets,
+                token_weights,
+                loss_weight,
+            },
+            b,
+            t,
+            k_passes,
+            k_bptt,
+            0,
+            deep_sup_weight,
+            engram_residual,
+            d_engram_out,
+        )?;
+        Ok((metrics, aux_loss))
     }
 
     /// Extract `(mean_pooled_hidden: Vec<Vec<f32>>, last_token_hidden: Vec<Vec<f32>>)` of dim `D`

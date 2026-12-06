@@ -187,3 +187,109 @@ pub fn sample_from_bf16_logits(
     let lp = (raw[chosen] as f64 - log_z_raw) as f32;
     (chosen as u32, lp, entropy as f32)
 }
+
+/// Applies **LoopCD-Logits** (Apple/UIUC, *Decoding Looped Transformers Better for (Almost) Free*,
+/// `arXiv:2610.02185`, Oct 2026) with adaptive plausibility truncation `beta_plausibility`.
+///
+/// Contrasts the strong final loop pass logits `final_bf16` against a weaker earlier loop pass
+/// `early_bf16`:
+/// `score(y) = (1 + alpha) * log p_final(y) - alpha * log p_early(y)`
+/// for plausible tokens satisfying `p_final(y) >= beta_plausibility * max_y' p_final(y')`
+/// (masking implausible tail tokens to `-1e4` so dividing by tiny `p_early` never boosts noise).
+/// When `alpha <= 0.0`, returns a clone of `final_bf16` unchanged.
+pub fn apply_loopcd_logits(
+    final_bf16: &[bf16],
+    early_bf16: &[bf16],
+    alpha: f32,
+    beta_plausibility: f32,
+) -> Vec<bf16> {
+    let v = final_bf16.len();
+    if alpha <= 0.0 || v == 0 || early_bf16.len() != v {
+        return final_bf16.to_vec();
+    }
+    let log_softmax = |slice: &[bf16]| -> Option<(Vec<f64>, f64)> {
+        let mut mx = f64::NEG_INFINITY;
+        for &x in slice {
+            let xf = x.to_f64();
+            if xf.is_finite() && xf > mx {
+                mx = xf;
+            }
+        }
+        if !mx.is_finite() {
+            return None;
+        }
+        let mut sum = 0.0f64;
+        for &x in slice {
+            let xf = x.to_f64();
+            if xf.is_finite() {
+                sum += (xf - mx).exp();
+            }
+        }
+        if !(sum > 0.0 && sum.is_finite()) {
+            return None;
+        }
+        let lz = mx + sum.ln();
+        let mut lp = Vec::with_capacity(slice.len());
+        let mut max_lp = f64::NEG_INFINITY;
+        for &x in slice {
+            let xf = x.to_f64();
+            let val = if xf.is_finite() { xf - lz } else { -1e4 };
+            if val > max_lp {
+                max_lp = val;
+            }
+            lp.push(val);
+        }
+        Some((lp, max_lp))
+    };
+
+    let (Some((lp_f, max_lp_f)), Some((lp_e, _))) =
+        (log_softmax(final_bf16), log_softmax(early_bf16))
+    else {
+        return final_bf16.to_vec();
+    };
+
+    let beta = (beta_plausibility as f64).clamp(1e-6, 1.0);
+    let cutoff = max_lp_f + beta.ln();
+    let a = alpha as f64;
+    let mut out = Vec::with_capacity(v);
+    for i in 0..v {
+        if lp_f[i] >= cutoff {
+            let guided = (1.0 + a) * lp_f[i] - a * lp_e[i];
+            out.push(bf16::from_f32(guided.clamp(-1e4, 1e4) as f32));
+        } else {
+            out.push(bf16::from_f32(-1e4));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_loopcd_logits_amplifies_late_pass_gain_and_masks_tail() {
+        // Token 0: high in early pass (naive/shallow guess), slightly lower in final pass.
+        // Token 1: low in early pass, rises sharply in final pass (reasoned answer).
+        // Token 2: implausible noise in final pass, very tiny in early pass (must stay masked!).
+        let early: Vec<bf16> = [3.0f32, 0.5, -9.0, 0.0]
+            .into_iter()
+            .map(bf16::from_f32)
+            .collect();
+        let final_l: Vec<bf16> = [2.2f32, 2.0, -5.0, 0.0]
+            .into_iter()
+            .map(bf16::from_f32)
+            .collect();
+
+        let guided = apply_loopcd_logits(&final_l, &early, 0.5, 0.1);
+        assert!(
+            guided[1].to_f32() > guided[0].to_f32(),
+            "LoopCD must promote token sharpened by deeper loop passes: {:?}",
+            guided.iter().map(|x| x.to_f32()).collect::<Vec<_>>()
+        );
+        assert!(
+            guided[2].to_f32() <= -1e3,
+            "implausible tail token must be masked by beta cutoff"
+        );
+    }
+}
