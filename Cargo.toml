@@ -62,7 +62,7 @@ sha2 = "0.10.9"
 tempfile = "3"
 thiserror = "2.0.18"
 toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
-wasmtime = { version = "51.0.0", default-features = false, features = ["std", "runtime", "cranelift", "pulley", "wat", "gc", "gc-drc"] }
+wasmtime = { version = "51.0.1", default-features = false, features = ["std", "runtime", "cranelift", "pulley", "wat", "gc", "gc-drc"] }
 
 [profile.release]
 opt-level = 3

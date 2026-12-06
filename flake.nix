@@ -71,7 +71,6 @@
         let
           libPath = lib.strings.makeLibraryPath (cudaLibs ++ lib.optionals ui uiLibs);
           uiEnv = lib.optionalAttrs ui {
-            VK_ICD_FILENAMES = nvidiaIcd;
             LLAMA_SERVER_BIN = "${llamaCpp}/bin/llama-server";
           };
         in
@@ -96,12 +95,14 @@
           } // uiEnv;
 
           shellHook = ''
-            export NIX_LDFLAGS="$(printf '%s' "$NIX_LDFLAGS" | sed -E 's|-rpath .*outputs/out/lib||')"
+            export NIX_LDFLAGS="$(printf '%s' "$NIX_LDFLAGS" | sed -E 's|-rpath [^-]*outputs/out/lib||g')"
             export LD_LIBRARY_PATH="/run/opengl-driver/lib:${libPath}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
             export CUDARC_CUDA_VERSION="13040"
             export CUBLAS_WORKSPACE_CONFIG=":4096:8"
           '' + lib.optionalString ui ''
-            export VK_ICD_FILENAMES="${nvidiaIcd}"
+            if [ -f "${nvidiaIcd}" ] && [ -z "''${VK_ICD_FILENAMES:-}" ]; then
+              export VK_ICD_FILENAMES="${nvidiaIcd}"
+            fi
             export LLAMA_SERVER_BIN="${llamaCpp}/bin/llama-server"
           '';
         };

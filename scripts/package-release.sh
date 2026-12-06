@@ -3,6 +3,10 @@
 set -euo pipefail
 
 VERSION=${1:-v1.1.0}
+if [[ ! "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]] || [[ "$VERSION" == *".."* ]]; then
+  echo "[ERROR] Invalid release version '$VERSION' (must match ^[A-Za-z0-9._-]+$ without '..')." >&2
+  exit 2
+fi
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 OUT="$ROOT/release"
 BUNDLE="quiddity-${VERSION}-x86_64-nixos"
@@ -17,6 +21,10 @@ TARGET_DIR=${CARGO_TARGET_DIR:-$ROOT/target}
 cd "$ROOT"
 git diff --quiet
 git diff --cached --quiet
+if [[ -n "$(git ls-files --others --exclude-standard)" ]]; then
+  echo "[ERROR] Untracked files present in working tree; commit, ignore, or remove them first." >&2
+  exit 1
+fi
 for f in manifest.json model.bf16.safetensors tokenizer.json; do
   test -f "$CKPT/$f"
 done
@@ -72,7 +80,7 @@ command -v nix >/dev/null 2>&1 || {
 # the build. NVIDIA driver libraries remain a host prerequisite.
 exec nix develop "$ROOT" --command bash -lc '
   export QUIDDITY_ROOT="$1" HAEC_ROOT="$1"
-  export HAEC_CHECKPOINT=haec_v2_rsi_vast_verified
+  export HAEC_CHECKPOINT="${HAEC_CHECKPOINT:-haec_v2_rsi_vast_verified}"
   shift
   exec "$@"
 ' _ "$ROOT" "$ROOT/bin/$BIN" "$@"

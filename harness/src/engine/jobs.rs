@@ -520,8 +520,21 @@ impl ProbeCtx {
 // ---------------------------------------------------------------- checkpoint verify_strict
 
 fn verify_checkpoint(dir: &Path, ev_tx: &Sender<AdapterEvent>) {
-    let vk = marrow_nn::founder_verifying_key().ok();
-    match marrow_nn::verify_bf16_checkpoint(dir, vk.as_ref()) {
+    let vk = match marrow_nn::founder_verifying_key() {
+        Ok(k) => k,
+        Err(e) => {
+            let _ = ev_tx.send(AdapterEvent::CheckpointVerified {
+                sha256: "key-error".into(),
+                verified: false,
+                signed: false,
+            });
+            let _ = ev_tx.send(AdapterEvent::JobLog(format!(
+                "verify_strict failed: founder verifying key unavailable: {e:#}"
+            )));
+            return;
+        }
+    };
+    match marrow_nn::verify_bf16_checkpoint(dir, Some(&vk)) {
         Ok(v) => {
             let sha = v.manifest.safetensors_sha256.clone();
             let signed = v.manifest.signature_hex.is_some();

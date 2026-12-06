@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 # Fetch and SHA-256 verify external GGUF expert models (Hugging Face) and/or
 # historical custom haec checkpoints (private GitHub Release on mitige/quiddity).
@@ -68,7 +68,11 @@ fetch_specs() {
     fi
     echo "[FETCH] $rel <- $url"
     curl -fL --retry 3 --retry-delay 3 -C - -o "${dst}.part" "$url"
-    verify_sha256 "${dst}.part" "$sha"
+    if ! verify_sha256 "${dst}.part" "$sha"; then
+      echo "[WARN] Removing corrupt partial download ${dst}.part so next retry starts clean." >&2
+      rm -f "${dst}.part"
+      return 1
+    fi
     mv "${dst}.part" "$dst"
   done
 }

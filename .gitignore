@@ -44,3 +44,10 @@ results/checkpoints/haec_v2_rsi_vast_verified/
 release/
 scripts/vast-rsi-budget-guard.sh
 models/*.gguf.part
+
+# Downloaded external pretraining corpora & binary tokenized shards
+data/raw_corpora/
+data/shards/
+*.qshard
+*.qshard.tmp
+results/phase3_runs/
