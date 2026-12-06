@@ -213,6 +213,7 @@ impl LoopedTransformer {
             if let Some(ref mut bf) = pair.b.data_bf16 {
                 env.stream.memset_zeros(bf)?;
             }
+            pair.a.reset_optimizer_state(env)?;
             pair.b.reset_optimizer_state(env)?;
             Ok(())
         };

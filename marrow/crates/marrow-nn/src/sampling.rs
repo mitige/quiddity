@@ -90,15 +90,24 @@ pub fn sample_from_bf16_logits(
     let mut max_raw = f32::NEG_INFINITY;
     for &x in row_bf16 {
         let xf = x.to_f32();
-        if xf > max_raw {
+        if xf.is_finite() && xf > max_raw {
             max_raw = xf;
         }
-        raw.push(xf);
+        raw.push(if xf.is_finite() { xf } else { f32::NEG_INFINITY });
+    }
+    if !max_raw.is_finite() {
+        // Guard against all-NaN / -Inf logits instead of silently emitting PAD_ID (0).
+        return (marrow_token::EOT_ID, f32::NEG_INFINITY, 0.0);
     }
 
     let mut sum_raw = 0.0f64;
     for &xf in &raw {
-        sum_raw += ((xf - max_raw) as f64).exp();
+        if xf.is_finite() {
+            sum_raw += ((xf - max_raw) as f64).exp();
+        }
+    }
+    if !(sum_raw > 0.0 && sum_raw.is_finite()) {
+        return (marrow_token::EOT_ID, f32::NEG_INFINITY, 0.0);
     }
     let log_z_raw = max_raw as f64 + sum_raw.ln();
     let mut entropy = 0.0f64;

@@ -29,6 +29,10 @@ pub(crate) fn assistant_turn(content: impl Into<String>) -> DialogueTurn {
     }
 }
 
+pub(crate) fn assistant_masked_turn(content: impl Into<String>) -> DialogueTurn {
+    DialogueTurn::assistant_masked(content)
+}
+
 pub(crate) fn single_turn_example(
     id: impl Into<String>,
     category: impl Into<String>,
@@ -71,6 +75,36 @@ pub(crate) fn two_turn_example(
             assistant_turn(asst1),
             user_turn(user2),
             assistant_turn(asst2),
+        ],
+        requires_retrieve,
+        is_refusal,
+        is_anti_sycophancy,
+        rust_code,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn two_turn_repair_example(
+    id: impl Into<String>,
+    category: impl Into<String>,
+    user1: impl Into<String>,
+    failed_asst1: impl Into<String>,
+    user2: impl Into<String>,
+    fixed_asst2: impl Into<String>,
+    requires_retrieve: bool,
+    is_refusal: bool,
+    is_anti_sycophancy: bool,
+    rust_code: Option<String>,
+) -> DialogueExample {
+    DialogueExample {
+        id: id.into(),
+        category: category.into(),
+        turns: vec![
+            sys_turn(),
+            user_turn(user1),
+            assistant_masked_turn(failed_asst1),
+            user_turn(user2),
+            assistant_turn(fixed_asst2),
         ],
         requires_retrieve,
         is_refusal,

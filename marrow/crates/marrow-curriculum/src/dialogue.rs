@@ -35,6 +35,13 @@ impl DialogueTurn {
     pub fn assistant(content: impl Into<String>) -> Self {
         Self::new("assistant", content)
     }
+
+    /// An assistant turn emitted into context (`<assistant>...<eot>`) with `weight = 0.0`
+    /// (used for failed/buggy draft turns in compiler-repair and parent-correction dialogues
+    /// so SFT never trains the model to reproduce broken turn-1 outputs).
+    pub fn assistant_masked(content: impl Into<String>) -> Self {
+        Self::new("assistant_masked", content)
+    }
 }
 
 /// Complete Phase II supervised/replay dialogue example with task metadata.
@@ -62,6 +69,33 @@ pub struct DialogueExample {
 /// - `0.0` strictly on all tokens inside `<result>...</result>` and `<err>...</err>` (including
 ///   the boundary tags `<result>`, `</result>`, `<err>`, `</err>`): tool/compiler outputs are
 ///   conditioned on, NEVER supervised as assistant generations!
+/// Returns true when turn `idx` (an `"assistant"` turn) is immediately followed by an error/repair
+/// feedback turn and a later corrected assistant turn, meaning turn `idx` is a failed draft that
+/// should be conditioned on (`weight = 0.0`) rather than supervised (`weight = 1.0`).
+fn is_superseded_failed_assistant_turn(turns: &[DialogueTurn], idx: usize) -> bool {
+    let Some(next) = turns.get(idx + 1) else {
+        return false;
+    };
+    let has_later_assistant = turns[(idx + 2)..].iter().any(|t| {
+        let r = t.role.trim().to_ascii_lowercase();
+        r == "assistant"
+    });
+    if !has_later_assistant {
+        return false;
+    }
+    let next_role = next.role.trim().to_ascii_lowercase();
+    if matches!(next_role.as_str(), "err" | "error") {
+        return true;
+    }
+    if next_role == "user" {
+        let c = next.content.trim_start();
+        return c.contains("<err>")
+            || c.starts_with("Verification failed")
+            || c.starts_with("Your previous response had an error");
+    }
+    false
+}
+
 pub fn encode_dialogue_with_mask(
     tok: &ByteBpeTokenizer,
     turns: &[DialogueTurn],
@@ -69,7 +103,7 @@ pub fn encode_dialogue_with_mask(
     let mut tokens = Vec::with_capacity(256);
     let mut weights = Vec::with_capacity(256);
 
-    for turn in turns {
+    for (turn_idx, turn) in turns.iter().enumerate() {
         let role = turn.role.trim().to_ascii_lowercase();
         let encoded = tok.encode_with_specials(&turn.content);
 
@@ -128,7 +162,9 @@ pub fn encode_dialogue_with_mask(
                     weights.push(0.0);
                 }
             }
-            "assistant" => {
+            "assistant" | "assistant_masked" | "assistant_draft" => {
+                let supervise_turn = role == "assistant"
+                    && !is_superseded_failed_assistant_turn(turns, turn_idx);
                 let slice = strip_leading_token(&encoded, ASSISTANT_ID);
                 tokens.push(ASSISTANT_ID);
                 weights.push(0.0);
@@ -154,12 +190,20 @@ pub fn encode_dialogue_with_mask(
                         weights.push(0.0);
                     } else {
                         tokens.push(id);
-                        weights.push(if in_result || in_err { 0.0 } else { 1.0 });
+                        weights.push(if supervise_turn && !in_result && !in_err {
+                            1.0
+                        } else {
+                            0.0
+                        });
                     }
                 }
                 if tokens.last().copied() != Some(EOT_ID) {
                     tokens.push(EOT_ID);
-                    weights.push(1.0);
+                    weights.push(if supervise_turn && !in_result && !in_err {
+                        1.0
+                    } else {
+                        0.0
+                    });
                 }
             }
             _ => {
@@ -190,9 +234,17 @@ pub fn encode_dialogue_full_lm(
     tok: &ByteBpeTokenizer,
     turns: &[DialogueTurn],
 ) -> (Vec<u32>, Vec<f32>) {
-    let (tokens, mut weights) = encode_dialogue_with_mask(tok, turns);
-    for w in &mut weights {
-        *w = 1.0;
+    let mut tokens = Vec::with_capacity(256);
+    let mut weights = Vec::with_capacity(256);
+
+    for (turn_idx, turn) in turns.iter().enumerate() {
+        let role = turn.role.trim().to_ascii_lowercase();
+        let is_failed_draft = matches!(role.as_str(), "assistant_masked" | "assistant_draft")
+            || (role == "assistant" && is_superseded_failed_assistant_turn(turns, turn_idx));
+        let (t_ids, _) = encode_dialogue_with_mask(tok, std::slice::from_ref(turn));
+        let w_val = if is_failed_draft { 0.0 } else { 1.0 };
+        tokens.extend_from_slice(&t_ids);
+        weights.resize(tokens.len(), w_val);
     }
     debug_assert_eq!(tokens.len(), weights.len());
     (tokens, weights)
@@ -320,17 +372,24 @@ pub fn pack_full_lm_batches(
         if body_ids.is_empty() {
             continue;
         }
-        for chunk in body_ids.chunks(max_body_raw_text) {
+        let chunks: Vec<&[u32]> = body_ids.chunks(max_body_raw_text).collect();
+        let n_chunks = chunks.len();
+        for (chunk_idx, chunk) in chunks.into_iter().enumerate() {
             if chunk.is_empty() {
                 continue;
             }
+            let is_first = chunk_idx == 0;
+            let is_last = chunk_idx + 1 == n_chunks;
             let mut ids = Vec::with_capacity(chunk.len() + 2);
             let mut ws = Vec::with_capacity(chunk.len() + 2);
-            ids.push(BOS_ID);
-            ws.push(0.0);
+            if is_first {
+                ids.push(BOS_ID);
+                ws.push(0.0);
+            }
             ids.extend_from_slice(chunk);
             ws.resize(ids.len(), 1.0);
-            if ids.len() < max_raw {
+            // Emit EOS only at the true end of the document, never mid-document between chunks.
+            if is_last && ids.len() < max_raw {
                 ids.push(EOS_ID);
                 ws.push(1.0);
             }
@@ -340,24 +399,32 @@ pub fn pack_full_lm_batches(
         }
     }
 
-    // 2. Full-LM structured dialogues (`weight = 1.0` on ALL turns including `<user>`).
+    // 2. Full-LM structured dialogues (`weight = 1.0` on valid turns, `0.0` on failed draft turns).
     for ex in dialogues {
-        let (raw_ids, _) = encode_dialogue_full_lm(tok, &ex.turns);
-        let body = strip_leading_token(&raw_ids, BOS_ID);
+        let (raw_ids, raw_ws) = encode_dialogue_full_lm(tok, &ex.turns);
+        let skip = usize::from(raw_ids.first().copied() == Some(BOS_ID));
+        let body = &raw_ids[skip..];
+        let body_ws = &raw_ws[skip..];
         if body.is_empty() {
             continue;
         }
-        for chunk in body.chunks(max_body_dialogue) {
+        for (chunk_idx, (chunk, w_chunk)) in body
+            .chunks(max_body_dialogue)
+            .zip(body_ws.chunks(max_body_dialogue))
+            .enumerate()
+        {
             if chunk.is_empty() {
                 continue;
             }
             let mut ids = Vec::with_capacity(chunk.len() + 1);
             let mut ws = Vec::with_capacity(chunk.len() + 1);
-            ids.push(BOS_ID);
-            ws.push(0.0);
+            if chunk_idx == 0 {
+                ids.push(BOS_ID);
+                ws.push(0.0);
+            }
             ids.extend_from_slice(chunk);
-            ws.resize(ids.len(), 1.0);
-            if ids.len() >= 2 {
+            ws.extend_from_slice(w_chunk);
+            if ids.len() >= 2 && ws[1..].iter().any(|&w| w > 0.0) {
                 encoded.push((ids, ws));
             }
         }
@@ -542,5 +609,71 @@ mod tests {
             }
         }
         let _ = (CODE_START_ID, CODE_END_ID);
+    }
+
+    #[test]
+    fn test_repair_dialogue_masks_failed_turn1_and_supervises_turn2() {
+        let tok = ByteBpeTokenizer::byte_level_only(512);
+        let turns_auto = vec![
+            DialogueTurn::system("Pure Rust."),
+            DialogueTurn::user("Write add."),
+            DialogueTurn::assistant("<code>pub fn solve(a: i32) -> i32 { broken }</code>"),
+            DialogueTurn::user("Verification failed:\n<err>E0425</err>\nRepair it."),
+            DialogueTurn::assistant("<code>pub fn solve(a: i32) -> i32 { a + 1 }</code>"),
+        ];
+        let (ids, ws) = encode_dialogue_with_mask(&tok, &turns_auto);
+        let asst_positions: Vec<usize> = ids
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &id)| (id == ASSISTANT_ID).then_some(i))
+            .collect();
+        assert_eq!(asst_positions.len(), 2);
+        let (a1, a2) = (asst_positions[0], asst_positions[1]);
+        assert!(
+            ws[a1..a2].iter().all(|&w| w == 0.0),
+            "superseded buggy turn-1 assistant output must have weight 0.0"
+        );
+        assert!(
+            ws[(a2 + 1)..].iter().any(|&w| w == 1.0),
+            "repaired turn-2 assistant output must be supervised"
+        );
+
+        let (_, full_ws) = encode_dialogue_full_lm(&tok, &turns_auto);
+        assert!(
+            full_ws[a1..(a1 + 8)].iter().all(|&w| w == 0.0),
+            "full-LM pretraining must also mask superseded failed draft turns"
+        );
+
+        // Explicit assistant_masked works even for Socratic hint follow-ups without <err>.
+        let turns_explicit = vec![
+            DialogueTurn::user("What is 2+2?"),
+            DialogueTurn::assistant_masked("5"),
+            DialogueTurn::user("Check your arithmetic carefully."),
+            DialogueTurn::assistant("4"),
+        ];
+        let (eids, ews) = encode_dialogue_with_mask(&tok, &turns_explicit);
+        let epos: Vec<usize> = eids
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &id)| (id == ASSISTANT_ID).then_some(i))
+            .collect();
+        assert!(ews[epos[0]..epos[1]].iter().all(|&w| w == 0.0));
+        assert!(ews[(epos[1] + 1)..].iter().any(|&w| w == 1.0));
+    }
+
+    #[test]
+    fn test_pack_full_lm_batches_emits_single_eos_at_doc_end() {
+        let tok = ByteBpeTokenizer::byte_level_only(512);
+        let long_doc = "alpha beta gamma delta ".repeat(20);
+        let batches = pack_full_lm_batches(&[long_doc], &[], &tok, 1, 64, 42);
+        let eos_count: usize = batches
+            .iter()
+            .flat_map(|b| b.targets.iter())
+            .filter(|&&t| t == EOS_ID as i32)
+            .count();
+        assert_eq!(
+            eos_count, 1,
+            "multi-chunk raw document must emit EOS only on its final chunk, got {eos_count}"
+        );
     }
 }

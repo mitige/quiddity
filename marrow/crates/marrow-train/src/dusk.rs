@@ -37,6 +37,7 @@ pub struct GpuDuskConsolidator<'a> {
     pub seed: u64,
     pub step_counter: usize,
     optimizer_reset_done: bool,
+    cached_anchors: Option<Vec<(Vec<u32>, Vec<f32>)>>,
 }
 
 impl<'a> GpuDuskConsolidator<'a> {
@@ -64,6 +65,7 @@ impl<'a> GpuDuskConsolidator<'a> {
             seed: 2026_0201,
             step_counter: 0,
             optimizer_reset_done: false,
+            cached_anchors: None,
         }
     }
 
@@ -74,12 +76,14 @@ impl<'a> GpuDuskConsolidator<'a> {
 
     pub fn with_anchor_dialogues(mut self, anchors: Vec<DialogueExample>) -> Self {
         self.anchor_dialogues = anchors;
+        self.cached_anchors = None;
         self
     }
 
     #[allow(dead_code)]
     pub fn with_anchor_texts(mut self, anchor_texts: Vec<String>) -> Self {
         self.anchor_texts = anchor_texts;
+        self.cached_anchors = None;
         self
     }
 
@@ -220,31 +224,40 @@ impl<'a> ConsolidationTarget for GpuDuskConsolidator<'a> {
             }
         }
 
-        // 2. Mix anchor dialogues and anchor plain texts to prevent catastrophic forgetting.
-        for ex in &self.anchor_dialogues {
-            let (mut ids, mut ws) = encode_dialogue_with_mask(self.tok, &ex.turns);
-            if ids.first().copied() != Some(BOS_ID) {
-                ids.insert(0, BOS_ID);
-                ws.insert(0, 0.0);
-            }
-            if ids.len() > max_raw {
-                ids.truncate(max_raw);
-                ws.truncate(max_raw);
-            }
-            if ids.len() >= 2 && ws[1..].iter().any(|&w| w > 0.0) {
-                encoded.push((ids, ws));
-            }
-        }
-        for txt in &self.anchor_texts {
-            if let Some((mut ids, mut ws)) = encode_replay_text_with_mask(self.tok, txt) {
+        // 2. Lazily pre-tokenize anchor dialogues/texts once (avoid redundant BPE every step).
+        if self.cached_anchors.is_none() {
+            let mut anchors_enc = Vec::with_capacity(
+                self.anchor_dialogues.len() + self.anchor_texts.len(),
+            );
+            for ex in &self.anchor_dialogues {
+                let (mut ids, mut ws) = encode_dialogue_with_mask(self.tok, &ex.turns);
+                if ids.first().copied() != Some(BOS_ID) {
+                    ids.insert(0, BOS_ID);
+                    ws.insert(0, 0.0);
+                }
                 if ids.len() > max_raw {
                     ids.truncate(max_raw);
                     ws.truncate(max_raw);
                 }
-                if ws[1..].iter().any(|&w| w > 0.0) {
-                    encoded.push((ids, ws));
+                if ids.len() >= 2 && ws[1..].iter().any(|&w| w > 0.0) {
+                    anchors_enc.push((ids, ws));
                 }
             }
+            for txt in &self.anchor_texts {
+                if let Some((mut ids, mut ws)) = encode_replay_text_with_mask(self.tok, txt) {
+                    if ids.len() > max_raw {
+                        ids.truncate(max_raw);
+                        ws.truncate(max_raw);
+                    }
+                    if ws[1..].iter().any(|&w| w > 0.0) {
+                        anchors_enc.push((ids, ws));
+                    }
+                }
+            }
+            self.cached_anchors = Some(anchors_enc);
+        }
+        if let Some(ref anchors_enc) = self.cached_anchors {
+            encoded.extend(anchors_enc.iter().cloned());
         }
 
         if encoded.is_empty() {
@@ -282,11 +295,17 @@ impl<'a> ConsolidationTarget for GpuDuskConsolidator<'a> {
                 0,
             )?
         } else {
+            let masked_targets: Vec<i32> = pb
+                .targets
+                .iter()
+                .zip(pb.weights.iter())
+                .map(|(&tg, &w)| if w > 0.0 { tg } else { -1 })
+                .collect();
             self.model.forward_backward_lm(
                 self.env,
                 self.kb,
                 &pb.input_ids,
-                &pb.targets,
+                &masked_targets,
                 pb.b,
                 pb.t,
                 k_eff,
@@ -295,14 +314,19 @@ impl<'a> ConsolidationTarget for GpuDuskConsolidator<'a> {
                 0,
             )?
         };
-        let _gnorm = self.model.adamw_step(
+        if !met.loss.is_finite() {
+            anyhow::bail!("GpuDuskConsolidator: non-finite loss ({})", met.loss);
+        }
+        let gnorm = self.model.adamw_step(
             self.env,
             self.kb,
             self.lr,
             self.weight_decay,
             self.grad_clip,
         )?;
-        self.step_counter += 1;
+        if gnorm.is_finite() {
+            self.step_counter += 1;
+        }
 
         Ok(met.loss as f32)
     }

@@ -322,7 +322,7 @@ pub(crate) fn convert_parent_envelope(env: &ParentEnvelope) -> Vec<DialogueExamp
                         format!("{cat}_repair"),
                         vec![
                             user_turn(prompt),
-                            assistant_turn(child_out),
+                            crate::builders::assistant_masked_turn(child_out),
                             user_turn(fb),
                             assistant_turn(gold_text),
                         ],
@@ -359,7 +359,7 @@ pub(crate) fn convert_parent_envelope(env: &ParentEnvelope) -> Vec<DialogueExamp
                         cat,
                         vec![
                             user_turn(prompt),
-                            assistant_turn(child_out),
+                            crate::builders::assistant_masked_turn(child_out),
                             user_turn(&env.text),
                             assistant_turn(gold),
                         ],
@@ -444,7 +444,7 @@ pub(crate) fn convert_parent_envelope(env: &ParentEnvelope) -> Vec<DialogueExamp
                         .unwrap_or_else(|| "primord_compile_repair".to_string()),
                     vec![
                         user_turn(prompt),
-                        assistant_turn(child_out),
+                        crate::builders::assistant_masked_turn(child_out),
                         user_turn(err_msg),
                         assistant_turn(gold),
                     ],

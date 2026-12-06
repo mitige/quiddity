@@ -31,18 +31,48 @@ use crate::stages::helpers::{
 use crate::stages::report::{GrpoPhaseStats, TrainingPhaseStats};
 use crate::{DecodeSettings, StageBOpts, eval_heldin_val_loss, generate_pass_k_batch};
 
-/// Cosine learning rate schedule with 5% linear warmup and decay to `min_lr`.
+/// Cosine learning rate schedule with 5% linear warmup (up to 2,000 steps) and decay to `min_lr`.
 pub(crate) fn cosine_lr_bounds(step: usize, total_steps: usize, peak_lr: f32, min_lr: f32) -> f32 {
     if total_steps <= 1 {
         return peak_lr;
     }
     let lo = min_lr.clamp(0.0, peak_lr);
-    let warmup = (total_steps / 20).clamp(1, 50).min(total_steps);
+    let warmup = (total_steps / 20).clamp(1, 2000).min(total_steps);
     if step < warmup {
         return peak_lr * ((step + 1) as f32 / warmup as f32);
     }
     let decay_steps = (total_steps - warmup).max(1) as f32;
     let progress = ((step - warmup) as f32 / decay_steps).clamp(0.0, 1.0);
+    lo + 0.5 * (peak_lr - lo) * (1.0 + (PI * progress).cos())
+}
+
+/// Warmup-Stable-Decay (WSD) learning rate schedule with linear warmup, flat stable plateau,
+/// and cosine cooldown over the final `decay_frac` of `total_steps`.
+#[allow(dead_code)]
+pub fn wsd_lr_bounds(
+    step: usize,
+    total_steps: usize,
+    peak_lr: f32,
+    min_lr: f32,
+    warmup_steps: usize,
+    decay_frac: f32,
+) -> f32 {
+    if total_steps <= 1 {
+        return peak_lr;
+    }
+    let lo = min_lr.clamp(0.0, peak_lr);
+    let warmup = warmup_steps.min(total_steps);
+    if warmup > 0 && step < warmup {
+        return peak_lr * ((step + 1) as f32 / warmup as f32);
+    }
+    let decay_len = ((total_steps as f32) * decay_frac.clamp(0.0, 0.5)).round() as usize;
+    let decay_start = total_steps.saturating_sub(decay_len).max(warmup);
+    if decay_len == 0 || step < decay_start {
+        return peak_lr;
+    }
+    let progress = ((step - decay_start) as f32 / (total_steps - decay_start).max(1) as f32)
+        .clamp(0.0, 1.0);
+    // Cosine decay from peak_lr down to min_lr across the cooldown window.
     lo + 0.5 * (peak_lr - lo) * (1.0 + (PI * progress).cos())
 }
 
@@ -235,7 +265,15 @@ pub(crate) fn run_bf16_lm_training_loop_with_val(
             );
         }
         let gnorm = model.adamw_step(env, kb, lr, weight_decay, grad_clip)?;
-        if gnorm.is_finite() && gnorm > max_grad_norm {
+        if !gnorm.is_finite() {
+            eprintln!(
+                "[{phase_name}] WARN step {}/{}: skipped non-finite gradient norm ({gnorm})",
+                step + 1,
+                steps
+            );
+            continue;
+        }
+        if gnorm > max_grad_norm {
             max_grad_norm = gnorm;
         }
 

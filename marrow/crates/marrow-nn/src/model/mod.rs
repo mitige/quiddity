@@ -392,6 +392,11 @@ impl LoopedTransformer {
 
         let norm_sq: f64 = host_slots[..n_trainable].iter().map(|&v| v as f64).sum();
         let grad_norm = norm_sq.sqrt();
+        // Guard against NaN / Inf gradients: skip the update entirely so weights, moments,
+        // and BF16 shadows are never poisoned (NaN > clip is false; Inf produces grad * 0 = NaN).
+        if !grad_norm.is_finite() || host_slots[..n_trainable].iter().any(|v| !v.is_finite()) {
+            return Ok(f64::NAN);
+        }
         let grad_scale = if grad_clip > 0.0 && grad_norm > grad_clip as f64 {
             (grad_clip as f64 / grad_norm) as f32
         } else {
@@ -400,7 +405,18 @@ impl LoopedTransformer {
 
         self.step += 1;
         let step = self.step;
+        let mut slot_idx = 0usize;
         for p in self.all_params_mut() {
+            if p.is_trainable() && p.grad.is_some() {
+                let slot_sq = host_slots[slot_idx];
+                slot_idx += 1;
+                // Skip inactive per-pass LoRA adapters (e.g. lora_p8..15 when training at K <= 8)
+                // so decoupled weight decay does not silently shrink unused depth adapters or
+                // burn ~400-800 unnecessary kernel launches per step.
+                if slot_sq == 0.0 && p.name.contains(".lora_p") {
+                    continue;
+                }
+            }
             p.adamw_step(
                 env,
                 bank,

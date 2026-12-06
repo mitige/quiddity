@@ -26,7 +26,9 @@ __device__ __forceinline__ float block_reduce_sum(float val, float* smem) {
         }
         __syncthreads();
     }
-    return smem[0];
+    float out = smem[0];
+    __syncthreads();
+    return out;
 }
 
 __device__ __forceinline__ float block_reduce_max(float val, float* smem) {
@@ -39,7 +41,9 @@ __device__ __forceinline__ float block_reduce_max(float val, float* smem) {
         }
         __syncthreads();
     }
-    return smem[0];
+    float out = smem[0];
+    __syncthreads();
+    return out;
 }
 
 // Per-token weighted CE forward + backward in BF16 (deterministic tree reduction, zero atomics).
@@ -63,7 +67,7 @@ extern "C" __global__ void ce_chunk_weighted_fwd_bwd_bf16(
     const unsigned short* row_in = logits + (size_t)row * V;
     unsigned short* row_out = dlogits + (size_t)row * V;
 
-    if (target < 0 || target >= V || rw == 0.0f) {
+    if (target < 0 || target >= V || rw <= 0.0f) {
         if (tid == 0) losses[row] = 0.0f;
         for (int v = tid; v < V; v += blockDim.x) row_out[v] = 0u;
         return;

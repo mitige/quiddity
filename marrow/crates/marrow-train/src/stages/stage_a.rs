@@ -489,6 +489,11 @@ pub fn run_phase2_stage_a(repo_root: &Path, opts: StageAOpts) -> Result<()> {
             Some(&tok_json),
             Some(&sk),
         )?;
+        let adapter_base_sha = if opts.pretrain_steps > 0 || opts.foundation_steps > 0 {
+            &saved_m.safetensors_sha256
+        } else {
+            &base_manifest.safetensors_sha256
+        };
         let _saved_ad = save_adapter_checkpoint(
             &adapter_dir,
             &env,
@@ -496,7 +501,7 @@ pub fn run_phase2_stage_a(repo_root: &Path, opts: StageAOpts) -> Result<()> {
             &model,
             model.step,
             2,
-            &base_manifest.safetensors_sha256,
+            adapter_base_sha,
             Some(&sk),
         )?;
         eprintln!(

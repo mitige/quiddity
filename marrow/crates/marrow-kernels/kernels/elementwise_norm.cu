@@ -21,7 +21,9 @@ __device__ __forceinline__ float block_reduce_sum(float val, float* smem) {
         }
         __syncthreads();
     }
-    return smem[0];
+    float out = smem[0];
+    __syncthreads();
+    return out;
 }
 
 // 1. RMSNorm forward: y[n, d] = x[n, d] * inv_rms[n] * w[d]

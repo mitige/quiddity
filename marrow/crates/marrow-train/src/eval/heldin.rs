@@ -60,7 +60,12 @@ pub fn eval_heldin_val_loss(
             )?;
             for i in 0..n {
                 let w = pb.weights[i];
-                if masked_targets[i] >= 0 && w > 0.0 && lps[i].is_finite() {
+                if masked_targets[i] >= 0 && w > 0.0 {
+                    if !lps[i].is_finite() {
+                        // Never silently drop NaN/-Inf validation logprobs and report 0.0,
+                        // which would overwrite best_val_snapshot with a diverged model.
+                        return Ok(f32::NAN);
+                    }
                     total_nll += (-lps[i] as f64) * (w as f64);
                     total_weight += w as f64;
                 }
@@ -76,7 +81,10 @@ pub fn eval_heldin_val_loss(
                 k_eff,
                 0,
             )?;
-            if met.loss.is_finite() && met.valid_tokens > 0 {
+            if met.valid_tokens > 0 {
+                if !met.loss.is_finite() {
+                    return Ok(f32::NAN);
+                }
                 total_nll += met.loss * (met.valid_tokens as f64);
                 total_weight += met.valid_tokens as f64;
             }
@@ -84,7 +92,7 @@ pub fn eval_heldin_val_loss(
     }
 
     if total_weight <= 0.0 {
-        Ok(0.0)
+        Ok(f32::NAN)
     } else {
         Ok((total_nll / total_weight) as f32)
     }

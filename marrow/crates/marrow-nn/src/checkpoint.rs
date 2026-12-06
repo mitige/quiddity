@@ -192,7 +192,9 @@ fn load_compact_tensors_into_params(
             Dtype::F32 => {
                 let f_vec = bytes_to_vec::<f32>(view.data(), "f32")?;
                 env.stream.memcpy_htod(&f_vec, &mut p.data)?;
-                if use_bf16 || p.data_bf16.is_some() {
+                // Only update BF16 shadow if this tensor actually owns one (avoid allocating
+                // unused BF16 shadows on 1D F32 RMSNorm/gate/bias tensors).
+                if p.data_bf16.is_some() {
                     p.sync_bf16(env, kb)?;
                 }
             }

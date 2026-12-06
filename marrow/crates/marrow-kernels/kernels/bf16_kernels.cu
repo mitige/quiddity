@@ -18,7 +18,9 @@ __device__ __forceinline__ float block_reduce_sum(float val, float* smem) {
         }
         __syncthreads();
     }
-    return smem[0];
+    float out = smem[0];
+    __syncthreads();
+    return out;
 }
 
 __device__ __forceinline__ float block_reduce_max(float val, float* smem) {
@@ -31,7 +33,9 @@ __device__ __forceinline__ float block_reduce_max(float val, float* smem) {
         }
         __syncthreads();
     }
-    return smem[0];
+    float out = smem[0];
+    __syncthreads();
+    return out;
 }
 
 // 1. RMSNorm BF16 forward (x/y BF16, w/inv_rms FP32)

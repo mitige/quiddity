@@ -6,7 +6,7 @@ use rand::{Rng, SeedableRng};
 use rand_xoshiro::Xoshiro256PlusPlus;
 
 use crate::DialogueExample;
-use crate::builders::{pick, single_turn_example, two_turn_example};
+use crate::builders::{pick, single_turn_example};
 
 /// Generates a diverse, warning-free, KS-8-compliant unconstrained Rust curriculum across
 /// ALL 12 algorithmic & systems paradigms (`n_algo` examples) PLUS authentic multi-turn
@@ -927,7 +927,7 @@ pub(crate) fn gen_rust_repair_dialogues(
             } else {
                 "rust_repair_falsifier".to_string()
             };
-            two_turn_example(
+            crate::builders::two_turn_repair_example(
                 format!("rust_repair_{i:05}"),
                 cat,
                 user1,
