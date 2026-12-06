@@ -1,0 +1,42 @@
+{
+  "input_jsonl": "data/raw_corpora/english_pretrain_mix.jsonl",
+  "train_shard": "data/shards/en_v2_cmp_train.qshard",
+  "val_shard": "data/shards/en_v2_cmp_val.qshard",
+  "tokenizer_used": "results/checkpoints/haec_v2_tokenizer.json",
+  "tokenizer_vocab_size": 8192,
+  "tokenizer_structural_sha256": "dd5d9f7e6e3cae81ad3e37c72c3420531f3e1f362ad242914384c08bb1a29ed0",
+  "baseline_tokenizer_chars_per_token": null,
+  "chars_per_token": 3.0765625197211315,
+  "bytes_per_token": 3.080591384055596,
+  "train_docs": 79230,
+  "train_tokens": 64607261,
+  "val_docs": 743,
+  "val_tokens": 600296,
+  "total_docs_scanned": 80000,
+  "docs_skipped_short": 0,
+  "docs_decontaminated_dropped": 27,
+  "indexed_english_tasks": 210,
+  "indexed_rust_tasks": 120,
+  "indexed_blimp_pairs": 10000,
+  "per_source": {
+    "climbmix": {
+      "docs_kept": 37466,
+      "docs_contaminated": 9,
+      "raw_bytes": 103862390,
+      "tokens": 33545136
+    },
+    "cosmopedia": {
+      "docs_kept": 20462,
+      "docs_contaminated": 16,
+      "raw_bytes": 76641959,
+      "tokens": 24422876
+    },
+    "tinystories": {
+      "docs_kept": 22045,
+      "docs_contaminated": 2,
+      "raw_bytes": 19880761,
+      "tokens": 7239545
+    }
+  },
+  "wall_s": 25.951485994
+}
