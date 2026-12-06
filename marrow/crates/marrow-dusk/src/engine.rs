@@ -114,29 +114,33 @@ impl DuskEngine {
         combined_batch.extend(priority_items.iter().cloned());
         combined_batch.extend(imagined_items.iter().cloned());
 
-        // Phase 3: Distillation into semantic organs & procedural skill promotion
-        let distill = distill_to_semantic_and_procedural(
-            &mut memory.episodic,
-            &mut memory.semantic,
-            &mut memory.procedural,
-            skill_candidates,
-            now_ts,
-            self.config.seed.wrapping_add(now_ts),
-            &self.config.distill,
-        )?;
-
-        // Phase 4: Consolidation gradient steps guarded by KS-1 3-point retention kill-switch
+        // Phase 3 (guarded): Consolidation gradient steps verified by KS-1 3-point retention switch
+        // BEFORE mutating semantic/procedural stores or pruning episodes.
         let consolidation =
             run_consolidation_with_ks1(target, &combined_batch, probes, &self.config.consolidate)?;
 
-        // Phase 5: Post-distillation pruning + Dusk Reflection (mirror argument & Gollwitzer rules)
-        let phase5 = prune_and_reflect(
-            &mut memory.episodic,
-            &mut memory.semantic,
-            reflection_traces,
-            now_ts,
-            &self.config.reflect,
-        )?;
+        // If KS-1 rolled back the weight update, do not commit semantic distillation or prune episodes.
+        let (distill, phase5) = if consolidation.ks1_triggered {
+            (Default::default(), Default::default())
+        } else {
+            let d = distill_to_semantic_and_procedural(
+                &mut memory.episodic,
+                &mut memory.semantic,
+                &mut memory.procedural,
+                skill_candidates,
+                now_ts,
+                self.config.seed.wrapping_add(now_ts),
+                &self.config.distill,
+            )?;
+            let p5 = prune_and_reflect(
+                &mut memory.episodic,
+                &mut memory.semantic,
+                reflection_traces,
+                now_ts,
+                &self.config.reflect,
+            )?;
+            (d, p5)
+        };
 
         Ok(DuskReport {
             now_ts,

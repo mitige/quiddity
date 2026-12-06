@@ -252,7 +252,7 @@ impl ProbePreset {
     pub const fn snippet(self) -> &'static str {
         match self {
             Self::BinarySearch => {
-                "pub fn solve(xs: &[i32], target: i32) -> i32 { for (i, &v) in xs.iter().enumerate() { if v == target { return i as i32; } } -1 }"
+                "pub fn solve(xs: &[i32], target: i32) -> i32 {\n    let (mut lo, mut hi) = (0usize, xs.len());\n    while lo < hi {\n        let mid = lo + (hi - lo) / 2;\n        if xs[mid] == target { return mid as i32; }\n        if xs[mid] < target { lo = mid + 1; } else { hi = mid; }\n    }\n    -1\n}"
             }
             Self::NoStdAdd => {
                 "pub fn add(a: i32, b: i32) -> i32 { a.wrapping_add(b) }\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn adds() {\n        assert_eq!(add(2, 3), 5);\n    }\n}\n"

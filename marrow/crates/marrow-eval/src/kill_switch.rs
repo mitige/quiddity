@@ -240,15 +240,26 @@ fn eval_ks1_to_ks7(
                 KillSwitchAction::Continue
             },
         },
-        KillSwitchStatus {
-            id: "KS-2 VRAM".into(),
-            triggered: nvml_vram_gib > 10.5,
-            detail: format!("nvml_vram_gib={:.2} (limit 10.50)", nvml_vram_gib),
-            action: if nvml_vram_gib > 10.5 {
-                KillSwitchAction::AbortStepAndHalveBatch
-            } else {
-                KillSwitchAction::Continue
-            },
+        {
+            let vram_limit_gib = std::env::var("MARROW_VRAM_CAP_MIB")
+                .ok()
+                .and_then(|s| s.parse::<f64>().ok())
+                .filter(|&v| v > 0.0)
+                .map(|mib| mib / 1024.0)
+                .unwrap_or(10.5);
+            KillSwitchStatus {
+                id: "KS-2 VRAM".into(),
+                triggered: nvml_vram_gib > vram_limit_gib,
+                detail: format!(
+                    "nvml_vram_gib={:.2} (limit {:.2})",
+                    nvml_vram_gib, vram_limit_gib
+                ),
+                action: if nvml_vram_gib > vram_limit_gib {
+                    KillSwitchAction::AbortStepAndHalveBatch
+                } else {
+                    KillSwitchAction::Continue
+                },
+            }
         },
         KillSwitchStatus {
             id: "KS-3 escape".into(),

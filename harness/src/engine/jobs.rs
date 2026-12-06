@@ -213,9 +213,9 @@ fn start_subprocess(
     vram: &Arc<Mutex<(u32, u32)>>,
 ) -> Option<Running> {
     if kind.uses_gpu() {
-        let (used, budget) = *vram.lock().unwrap();
+        let (used, budget) = *vram.lock().unwrap_or_else(|e| e.into_inner());
         let free = budget.saturating_sub(used);
-        if free < VRAM_FREE_MIN_MIB {
+        if budget > 0 && free < VRAM_FREE_MIN_MIB {
             let _ = ev_tx.send(AdapterEvent::JobLog(format!(
                 "ks-2 vram gate refused {}: free {free} mib < {VRAM_FREE_MIN_MIB} mib", kind.label()
             )));
@@ -285,7 +285,7 @@ fn parse_progress(line: &str) -> Option<(u64, u64, f32)> {
     // "step 12/100" or "generation 3/6" or "12/100"
     for key in ["step", "generation", "gen", "chunk", "iteration"] {
         if let Some(pos) = lower.find(key) {
-            let rest = &line[pos + key.len()..];
+            let rest = &lower[pos + key.len()..];
             let nums: Vec<&str> = rest
                 .split(|c: char| !c.is_ascii_digit())
                 .filter(|s| !s.is_empty())
@@ -338,11 +338,15 @@ fn fold_reports(root: &Path, kind: JobKind, report: Option<&Path>, ev_tx: &Sende
 
     let mut rows: Vec<EvalResultRow> = Vec::new();
     let mut gates: Vec<GateBadge> = Vec::new();
-    let ckpt = v.get("saved_ckpt").and_then(|x| x.as_str()).unwrap_or("latest");
+    let ckpt = v
+        .get("saved_ckpt")
+        .or_else(|| v.get("final_checkpoint_dir"))
+        .and_then(|x| x.as_str())
+        .unwrap_or("latest");
     let ckpt_short = ckpt.rsplit('/').next().unwrap_or(ckpt)
         .trim_start_matches("haec_v2_").to_string();
 
-    if let Some(e) = v.get("english_eval") {
+    if let Some(e) = v.get("english_eval").or_else(|| v.get("final_haec_english_full")) {
         if let Some(score) = e.get("overall_mean_score").and_then(|x| x.as_f64()) {
             rows.push(EvalResultRow {
                 suite: "frozen english".into(),
@@ -353,7 +357,7 @@ fn fold_reports(root: &Path, kind: JobKind, report: Option<&Path>, ev_tx: &Sende
             });
         }
     }
-    if let Some(e) = v.get("rust_eval") {
+    if let Some(e) = v.get("rust_eval").or_else(|| v.get("final_haec_rust_full")) {
         if let Some(score) = e.get("pass_at_1_after_repair").and_then(|x| x.as_f64()) {
             rows.push(EvalResultRow {
                 suite: "frozen rust".into(),
@@ -387,15 +391,27 @@ fn fold_reports(root: &Path, kind: JobKind, report: Option<&Path>, ev_tx: &Sende
     // RSI generations → population pareto rows.
     if let Some(gens) = v.get("generations").and_then(|x| x.as_array()) {
         let minds: Vec<MindSummary> = gens.iter().enumerate().map(|(i, g)| {
-            let rust = g.get("rust_pass1").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
-            let eng = g.get("english_score").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+            let rust = g
+                .get("rust_pass1")
+                .or_else(|| g.get("haec_rust_pass1"))
+                .and_then(|x| x.as_f64())
+                .unwrap_or(0.0) as f32;
+            let eng = g
+                .get("english_score")
+                .or_else(|| g.get("haec_english_mean_score"))
+                .and_then(|x| x.as_f64())
+                .unwrap_or(0.0) as f32;
             MindSummary {
                 id: 100 + i,
                 name: format!("rsi_gen_{i}"),
                 cohort: "gen".into(),
                 elo: 1800.0 + rust * 700.0,
                 turing: 0.5 + eng * 0.5,
-                ccs: g.get("ccs").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32,
+                ccs: g
+                    .get("ccs")
+                    .or_else(|| g.get("ccs_mean"))
+                    .and_then(|x| x.as_f64())
+                    .unwrap_or(0.0) as f32,
                 k_bar: g.get("mean_k").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32,
                 archetype: format!("gen {i}"),
                 pareto_front: false,
@@ -444,14 +460,23 @@ impl ProbeCtx {
             });
             return;
         }
-        let cleaned: String = source.lines().filter(|l| l.trim() != "#![no_std]").collect::<Vec<_>>().join("\n");
+        let cleaned: String = source
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("#![no_std]"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let instrumented = super::selftest::instrument(&cleaned);
+        let body = instrumented
+            .as_ref()
+            .map(|inst| inst.source.as_str())
+            .unwrap_or(cleaned.as_str());
         let panic_mod = "\nmod __probe_panic { #[panic_handler] fn panic(_: &core::panic::PanicInfo) -> ! { core::arch::wasm32::unreachable() } }\n";
-        let wrapped = format!("#![no_std]\n{cleaned}{panic_mod}");
+        let wrapped = format!("#![no_std]\n{body}{panic_mod}");
         let out = self.compiler.compile_with_haec_std("probe", &wrapped, CompileMode::NoStd, self.haec_std.as_ref());
         let (out, mode_label) = if out.success {
             (out, "no_std")
         } else {
-            let std_out = self.compiler.compile_with_haec_std("probe_std", &format!("{cleaned}\n"), CompileMode::StdPure, self.haec_std.as_ref());
+            let std_out = self.compiler.compile_with_haec_std("probe_std", &format!("{body}\n"), CompileMode::StdPure, self.haec_std.as_ref());
             if std_out.success { (std_out, "std_pure") } else { (out, "no_std") }
         };
         if !out.success {
@@ -500,17 +525,52 @@ impl ProbeCtx {
             }
         };
         let start = Instant::now();
-        let run = sandbox.run_i32_nullary_compiled(&module, "self_test");
-        let ms = start.elapsed().as_secs_f32() * 1000.0 + out.compile_ms as f32;
-        let (passed, timed_out, fuel_pct) = match run {
-            Ok(o) => (o.value == 0, false, (o.fuel_consumed as f32 / fuel.max(1.0) * 100.0).clamp(0.0, 100.0)),
-            Err(cradle::WasmSandboxError::OutOfFuel { .. } | cradle::WasmSandboxError::EpochInterrupted { .. } | cradle::WasmSandboxError::WallClockExceeded { .. }) => (false, true, 100.0),
-            Err(cradle::WasmSandboxError::Trap { .. }) => (false, false, 50.0),
-            Err(_) => (true, false, 0.0), // no self_test export → compile-only pass
+        let (passed, timed_out, fuel_pct, tests_run) = if let Some(ref inst) = instrumented {
+            let mut all_ok = true;
+            let mut any_timeout = false;
+            let mut max_fuel = 0.0f32;
+            let mut passed_cnt = 0u32;
+            for chk in &inst.checks {
+                match sandbox.run_i32_nullary_compiled(&module, &chk.export) {
+                    Ok(o) => {
+                        let fp = (o.fuel_consumed as f32 / fuel.max(1.0) * 100.0).clamp(0.0, 100.0);
+                        max_fuel = max_fuel.max(fp);
+                        if !chk.expect_panic && o.value == 0 {
+                            passed_cnt += 1;
+                        } else {
+                            all_ok = false;
+                        }
+                    }
+                    Err(
+                        cradle::WasmSandboxError::OutOfFuel { .. }
+                        | cradle::WasmSandboxError::EpochInterrupted { .. }
+                        | cradle::WasmSandboxError::WallClockExceeded { .. },
+                    ) => {
+                        all_ok = false;
+                        any_timeout = true;
+                        max_fuel = 100.0;
+                    }
+                    Err(cradle::WasmSandboxError::Trap { .. }) => {
+                        if chk.expect_panic {
+                            passed_cnt += 1;
+                        } else {
+                            all_ok = false;
+                        }
+                        max_fuel = max_fuel.max(50.0);
+                    }
+                    Err(_) => {
+                        all_ok = false;
+                    }
+                }
+            }
+            (all_ok, any_timeout, max_fuel, passed_cnt)
+        } else {
+            (true, false, 0.0, 0)
         };
+        let ms = start.elapsed().as_secs_f32() * 1000.0 + out.compile_ms as f32;
         let _ = ev_tx.send(AdapterEvent::Verified {
             label: format!("{label} ({mode_label})"), passed, blocked: false, timed_out,
-            ms, tests: if passed { 1 } else { 0 }, rustc_calls: self.compiler.total_rustc_calls(),
+            ms, tests: tests_run, rustc_calls: self.compiler.total_rustc_calls(),
             wasm_bytes: out.wasm_bytes.len() as u64, fuel_pct,
         });
         let _ = self.scratch;

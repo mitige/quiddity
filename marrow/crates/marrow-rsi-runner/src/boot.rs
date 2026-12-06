@@ -171,8 +171,8 @@ pub(crate) fn read_baseline_diversity_windows(
     if let Ok(f) = File::open(rust_jsonl) {
         for line in BufReader::new(f).lines().map_while(Result::ok) {
             if let Ok(rec) = serde_json::from_str::<FrozenRustTaskRecord>(&line) {
-                if !rec.last_error.is_empty() && rec.pass_at_1 {
-                    rust_samples.push(format!("// {} {}", rec.task_id, rec.family));
+                if rec.compiled && !rec.extracted_code.trim().is_empty() {
+                    rust_samples.push(rec.extracted_code);
                 }
             }
         }

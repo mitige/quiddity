@@ -216,6 +216,14 @@ impl EngineWorker {
         // Always verify against the founder's *public* key (embedded or `QUIDDITY_FOUNDER_PUBKEY`):
         // unsigned or tampered checkpoints are refused, never silently accepted.
         let founder_pk = founder_verifying_key().context("resolving founder verifying key")?;
+        if name.is_empty()
+            || name.contains('/')
+            || name.contains('\\')
+            || name.contains("..")
+            || name.contains('\0')
+        {
+            anyhow::bail!("invalid checkpoint name (path traversal rejected): {name:?}");
+        }
         let ckpt_dir = self.root.join("results").join("checkpoints").join(name);
         let (model, manifest, tok_json_opt) =
             load_bf16_checkpoint(&ckpt_dir, env, kb, Some(&founder_pk))

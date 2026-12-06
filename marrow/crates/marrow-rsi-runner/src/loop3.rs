@@ -221,9 +221,8 @@ pub(crate) fn run_10_step_ks1_watch(
     let mut max_ast_drop = diversity_monitor.diversity_drop();
 
     for w_step in 1..=10usize {
-        // 1. Live GPU legacy nursery retention probe.
-        let n_eps = 8usize + (w_step % 3) * 2;
-        let nursery_acc = eval_legacy_nursery_retention(env, kb, model, tok, n_eps)?;
+        // 1. Live GPU legacy nursery retention probe (exact same 16-episode window as baseline).
+        let nursery_acc = eval_legacy_nursery_retention(env, kb, model, tok, 16)?;
         let nursery_drop = (baseline_nursery_ret - nursery_acc).max(0.0);
         if nursery_drop > max_nursery_drop {
             max_nursery_drop = nursery_drop;

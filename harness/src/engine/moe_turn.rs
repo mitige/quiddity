@@ -179,11 +179,17 @@ impl EngineWorker {
                 });
                 (self.waker)();
 
-                // Feed retrieved local knowledge cleanly into continuation turn.
-                messages.push((
-                    "assistant".to_string(),
-                    format!("<retrieve>{query_text}</retrieve>"),
-                ));
+                // Feed retrieved local knowledge cleanly into continuation turn, preserving any
+                // prose/reasoning emitted before `<retrieve>`.
+                let assistant_before_result = raw_text
+                    .strip_suffix('\n')
+                    .unwrap_or(&raw_text)
+                    .strip_suffix(result_block.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("<retrieve>{query_text}</retrieve>"));
+                messages.push(("assistant".to_string(), assistant_before_result));
                 messages.push((
                     "user".to_string(),
                     format!(
@@ -263,9 +269,16 @@ impl EngineWorker {
                         .llm_pool
                         .as_ref()
                         .ok_or_else(|| anyhow!("LLM expert pool unavailable during repair"))?;
-                    // Escalate repair to 9B specialist (falls back to 4B if 9B absent).
+                    // Honor explicit 4B pinning during repair; otherwise escalate to 9B specialist.
+                    let repair_expert = if route.rationale.contains("pinned 4b")
+                        || route.rationale == "fast 4b"
+                    {
+                        ActiveExpert::Qwen38_4B
+                    } else {
+                        ActiveExpert::Qwen38_9B
+                    };
                     pool.stream_chat_completion(
-                        ActiveExpert::Qwen38_9B,
+                        repair_expert,
                         &repair_messages,
                         GenerationMode::Fast,
                         1024,

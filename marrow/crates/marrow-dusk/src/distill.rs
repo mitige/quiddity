@@ -164,16 +164,31 @@ pub fn distill_to_semantic_and_procedural(
 ) -> Result<DistillOutcome> {
     let mut outcome = DistillOutcome::default();
 
-    // Select active, valid, non-archived episodes with dense vectors of matching dimension.
+    // Select active, valid, non-archived, not-yet-distilled episodes with non-empty dense vectors.
     let mut eligible: Vec<EpisodeRecord> = episodic
         .all_records()
-        .filter(|r| !r.archived && r.valid_to.is_none() && !r.dense_vec.is_empty())
+        .filter(|r| {
+            !r.archived
+                && r.valid_to.is_none()
+                && r.distilled_into.is_none()
+                && !r.dense_vec.is_empty()
+        })
         .cloned()
         .collect();
 
     if !eligible.is_empty() {
-        // Keep the modal dense dimension to ensure clean clustering.
-        let target_dim = eligible[0].dense_vec.len();
+        // True modal dense dimension (break ties toward larger embedding dimension so a lone
+        // fallback vector cannot discard full-width episodes).
+        let mut dim_counts: std::collections::BTreeMap<usize, usize> =
+            std::collections::BTreeMap::new();
+        for r in &eligible {
+            *dim_counts.entry(r.dense_vec.len()).or_insert(0) += 1;
+        }
+        let target_dim = dim_counts
+            .into_iter()
+            .max_by_key(|&(dim, cnt)| (cnt, dim))
+            .map(|(dim, _)| dim)
+            .unwrap_or(eligible[0].dense_vec.len());
         eligible.retain(|r| r.dense_vec.len() == target_dim);
 
         if eligible.len() >= cfg.min_cluster_size && cfg.num_clusters > 0 {

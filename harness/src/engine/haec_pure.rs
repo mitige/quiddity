@@ -53,7 +53,16 @@ impl EngineWorker {
         let retrieve_budget = max_retrieve_turns * 168;
         let repair_hops = if auto_verify { REPAIR_HOPS } else { 0 };
         let repair_budget = repair_hops * (ERR_TOKEN_CAP + 8 + max_new_tokens);
-        let max_t = prompt_u32.len() + max_new_tokens + retrieve_budget + repair_budget + 16;
+        const MAX_KV_CACHE_T: usize = 4096;
+        let max_t = (prompt_u32.len() + max_new_tokens + retrieve_budget + repair_budget + 16)
+            .min(MAX_KV_CACHE_T)
+            .max(prompt_u32.len().min(MAX_KV_CACHE_T) + 16);
+        let prompt_u32 = if prompt_u32.len() + 16 > max_t {
+            let keep = max_t.saturating_sub(16);
+            prompt_u32[prompt_u32.len() - keep..].to_vec()
+        } else {
+            prompt_u32
+        };
 
         let t0 = Instant::now();
         let mut cache = LoopedKvCache::new(env, &loaded.model.cfg, 1, max_t, k_max)?;
@@ -77,7 +86,15 @@ impl EngineWorker {
             .collect();
 
         self.turn_counter = self.turn_counter.wrapping_add(1);
-        let mut rng = Xoshiro256PlusPlus::seed_from_u64(0x51A0_0000 ^ self.turn_counter);
+        let time_mix = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let seed = 0x51A0_0000u64
+            ^ self.turn_counter.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ (std::process::id() as u64).rotate_left(17)
+            ^ time_mix;
+        let mut rng = Xoshiro256PlusPlus::seed_from_u64(seed);
         let mut generated_tokens: Vec<u32> = Vec::with_capacity(max_new_tokens);
         let mut model_emitted_tokens: Vec<u32> = Vec::with_capacity(max_new_tokens);
         let mut all_tokens_in_cache: Vec<u32> = prompt_u32;
@@ -372,7 +389,10 @@ impl EngineWorker {
                     / t0.elapsed().as_secs_f32().max(0.001),
                 entropy: entropies.last().copied().unwrap_or(0.0),
                 elapsed_s: t0.elapsed().as_secs_f32(),
-                thinking_s,
+                thinking_s: thinking_s
+                    + think_start
+                        .map(|ts| ts.elapsed().as_secs_f32())
+                        .unwrap_or(0.0),
             });
             (self.waker)();
         }

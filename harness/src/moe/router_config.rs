@@ -215,7 +215,41 @@ impl RouterConfig {
 }
 
 pub(super) fn count_hits(low: &str, needles: &[String]) -> usize {
-    needles.iter().filter(|n| low.contains(n.as_str())).count()
+    needles
+        .iter()
+        .filter(|n| keyword_matches(low, n.as_str()))
+        .count()
+}
+
+/// Pure ASCII-alphanumeric single-word keywords (e.g. `"rust"`, `"bit"`, `"sort"`, `"code"`)
+/// require word boundaries so ordinary English words like `"trust"`, `"habit"`, `"a bit"` (wait:
+/// `"bit"` still needs care only inside substrings like `"habit"`/`"orbit"`/`"frustrated"`/
+/// `"resort"`/`"decode"`) do not trigger spurious substring hits. Tokens containing whitespace
+/// or punctuation (`"fn "`, `"vec<"`, `"<err>"`, `"o(log"`) keep exact substring matching.
+fn keyword_matches(low: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return false;
+    }
+    let single_word = needle
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    if !single_word {
+        return low.contains(needle);
+    }
+    let h = low.as_bytes();
+    let nlen = needle.len();
+    let mut start = 0usize;
+    while let Some(rel) = low[start..].find(needle) {
+        let pos = start + rel;
+        let end = pos + nlen;
+        let left_ok = pos == 0 || !(h[pos - 1].is_ascii_alphanumeric() || h[pos - 1] == b'_');
+        let right_ok = end == h.len() || !(h[end].is_ascii_alphanumeric() || h[end] == b'_');
+        if left_ok && right_ok {
+            return true;
+        }
+        start = pos + 1;
+    }
+    false
 }
 
 fn current_year() -> i32 {
@@ -297,5 +331,16 @@ mod tests {
         assert_eq!(civil_year(20_088), 2024); // 2024-12-31
         assert_eq!(civil_year(20_089), 2025); // 2025-01-01
         assert_eq!(civil_year(20_790), 2026); // 2026-12-03
+    }
+
+    #[test]
+    fn word_boundary_keywords_avoid_ordinary_english_false_positives() {
+        let needles: Vec<String> = ["rust", "bit", "sort", "code", "fn "]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        assert_eq!(count_hits("i trust my frustrated habit at the resort", &needles), 0);
+        assert_eq!(count_hits("write rust code to sort an array", &needles), 3);
+        assert_eq!(count_hits("pub fn add(a: i32)", &needles), 1);
     }
 }

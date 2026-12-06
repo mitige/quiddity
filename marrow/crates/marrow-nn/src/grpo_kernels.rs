@@ -159,7 +159,8 @@ extern "C" __global__ void grpo_chunk_fwd_bwd_bf16(
     float tgt_logit = bf16_to_f32_rn(row_in[target]);
     float cur_lp = tgt_logit - log_z;
     float ref_lp = ref_logprobs[row];
-    float delta = fminf(fmaxf(ref_lp - cur_lp, -10.0f), 10.0f);
+    float delta_raw = ref_lp - cur_lp;
+    float delta = fminf(fmaxf(delta_raw, -10.0f), 10.0f);
     float exp_delta = expf(delta);
     float k3 = exp_delta - delta - 1.0f;
     float adv = advantages[row];
@@ -169,7 +170,10 @@ extern "C" __global__ void grpo_chunk_fwd_bwd_bf16(
         pg_loss_out[row] = mask * (-adv * cur_lp + beta_kl * k3);
     }
 
-    float w = mask * (adv - beta_kl * (1.0f - exp_delta)) * inv_active_tokens;
+    // Zero KL gradient outside the clamp window so saturated tokens (|ref_lp - cur_lp| >= 10)
+    // do not inject exp(10) = 22,026.5 straight-through BF16 spikes into global grad clipping.
+    float kl_grad = (delta_raw > -10.0f && delta_raw < 10.0f) ? (1.0f - exp_delta) : 0.0f;
+    float w = mask * (adv - beta_kl * kl_grad) * inv_active_tokens;
     for (int v = tid; v < V; v += blockDim.x) {
         float p = expf(bf16_to_f32_rn(row_in[v]) - row_max) * inv_sum;
         float g = (v == target) ? (p - 1.0f) : p;

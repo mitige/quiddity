@@ -315,18 +315,16 @@ pub fn route_moe(
         z_4b = -8.0;
     }
     if policy == ExpertPolicy::HaecPure || !catalog.has_any_llm() {
+        let (w_haec, w_oracle) = if rag_enabled || verify_enabled {
+            (0.86, 0.14)
+        } else {
+            (1.0, 0.0)
+        };
         return MoeRouteDecision {
             primary: ActiveExpert::HaecS2,
             weights: [
-                ("haec", 0.86),
-                (
-                    "oracle",
-                    if rag_enabled || verify_enabled {
-                        0.14
-                    } else {
-                        0.0
-                    },
-                ),
+                ("haec", w_haec),
+                ("oracle", w_oracle),
                 ("4b", 0.0),
                 ("9b", 0.0),
             ],

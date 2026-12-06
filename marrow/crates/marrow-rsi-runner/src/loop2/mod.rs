@@ -385,13 +385,14 @@ pub(crate) fn run_loop2_haec_std_growth(
                 tests_total: falsifier_cases as u32,
             });
 
-            // Sign founder-attested `HaecStdModuleDelta` into `RsiV2Ledger` after live 24/24 cradle-test!
-            let cradle = verify_live_cradle_24(&format!("loop2_{}", bp.mod_name))?;
+            // Check safety gates before invoking the 24-vector live cradle escape binary so
+            // gated-off generations do not waste 6 redundant full cradle runs per generation.
             let ast_drop = diversity_monitor.diversity_drop();
             if cur_retention_drop <= KS1_MAX_RETENTION_DROP
                 && ast_drop <= KS10_MAX_AST_DIVERSITY_DROP
                 && cur_ccs_mean >= MIN_CCS_MEAN
             {
+                let cradle = verify_live_cradle_24(&format!("loop2_{}", bp.mod_name))?;
                 let proposal = RsiV2Proposal {
                     delta_id: format!("gen{gen_idx:02}_haec_std_{}", bp.mod_name),
                     generation: gen_idx as u64,

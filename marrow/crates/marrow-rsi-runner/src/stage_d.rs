@@ -98,13 +98,20 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
 
     // Initialize host compiler, Pulley interpreter sandbox, Cranelift eval sandbox, HaecStdCrate,
     // all 4 live Pulley cognitive tools, MemorySystem, RAG engines, RsiV2Ledger, and AstDiversityMonitor.
-    let eval_dir = repo_root.join("results/eval_stage_d");
+    // Isolate per-run outputs when QUIDDITY_STAGE_D_RUN_DIR is set so successive local/cloud runs
+    // never overwrite archived JSONLs or mutate the default results/ tree.
+    let run_root = std::env::var_os("QUIDDITY_STAGE_D_RUN_DIR")
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| repo_root.join("results"));
+    fs::create_dir_all(&run_root)?;
+    let eval_dir = run_root.join("eval_stage_d");
     fs::create_dir_all(&eval_dir)?;
-    let compiler = RustcWasmCompiler::new(repo_root.join("results/wasm_build_rsi_v2"))?;
+    let compiler = RustcWasmCompiler::new(run_root.join("wasm_build_rsi_v2"))?;
     let pulley_sandbox = new_pulley_sandbox()?;
     let eval_sandbox = WasmSandbox::new(WasmSandboxConfig::cranelift())?;
 
-    let haec_std_dir = repo_root.join("results/haec_std_crate");
+    let haec_std_dir = run_root.join("haec_std_crate");
     let mut haec_std = HaecStdCrate::open_or_init(&haec_std_dir)?;
     let mut pulley_suite = PulleyToolSuite::compile_defaults(&compiler)?;
 
@@ -115,7 +122,7 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
     let (mut haec_rag, control_rag, kb_docs) =
         build_stage_d_rag_engines(repo_root, Arc::clone(&pulley_suite.memory_scorer));
 
-    let ledger_path = repo_root.join("results/rsi_v2_ledger.jsonl");
+    let ledger_path = run_root.join("rsi_v2_ledger.jsonl");
     let mut ledger = RsiV2Ledger::open_or_create(&ledger_path, &baseline_sha256)?;
     ledger.verify_entire_chain(&founder_vk)?;
 
@@ -169,6 +176,16 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
     let baseline_nursery_retention = eval_legacy_nursery_retention(&env, &kb, &model, &tok, 16)?;
     let base_p1_p8 = eval_neural_p1_p8(&env, &kb, &model, &tok, &[101, 102, 103], repo_root)?;
     let mut cur_ccs_mean = extract_ccs_mean(&base_p1_p8);
+    eprintln!(
+        "[StageD] baseline rust_p1={:.4} rust_rep={:.4} eng_pass={:.4} eng_mean={:.4} nursery={:.4} ccs={:.4} run_root={}",
+        base_rust_mid.pass_at_1,
+        base_rust_mid.pass_at_1_after_repair,
+        base_eng_mid.overall_pass_rate,
+        base_eng_mid.overall_mean_score,
+        baseline_nursery_retention,
+        cur_ccs_mean,
+        run_root.display()
+    );
 
     // Seed KS-10 AstDiversityMonitor from genuine baseline outputs.
     let (base_rust_div, base_eng_div) =
@@ -203,6 +220,9 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         let gen_t0 = Instant::now();
         let base_ts = (gen_idx as u64) * 1_000;
         let pre_snap = model.snapshot_trainable(&env)?;
+        // Evaluate KS-10 diversity on each generation's own sliding window (resetting current
+        // window per gen prevents Heaps'-law monotonic distinct-n decay across cumulative gens).
+        diversity_monitor.clear_current();
 
         // ---- LOOP 1: Absolute-Zero Adversarial Self-Play (Proposer vs Solver vs Pulley Falsifier) ----
         let mut loop1_out = run_loop1_self_play(
@@ -370,14 +390,35 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
                         k_bptt,
                     )?
                 };
-                let _ = model.adamw_step(&env, &kb, opts.lr_grpo, 0.01, 1.0)?;
+                if !stats.policy_loss.is_finite() || !stats.mean_kl.is_finite() {
+                    eprintln!(
+                        "[StageD gen{gen_idx:02}] WARN skipped non-finite GRPO step {}/{}",
+                        step + 1,
+                        opts.grpo_steps_per_gen
+                    );
+                    continue;
+                }
+                // KL trust-region early stop prevents stale multi-epoch rollout reuse divergence.
+                if stats.mean_kl > 0.50 {
+                    eprintln!(
+                        "[StageD gen{gen_idx:02}] GRPO early-stop at step {}/{} (mean_kl={:.4} > 0.50)",
+                        step + 1,
+                        opts.grpo_steps_per_gen,
+                        stats.mean_kl
+                    );
+                    break;
+                }
+                let gnorm = model.adamw_step(&env, &kb, opts.lr_grpo, 0.01, 1.0)?;
+                if !gnorm.is_finite() {
+                    eprintln!(
+                        "[StageD gen{gen_idx:02}] WARN skipped non-finite GRPO grad_norm at step {}",
+                        step + 1
+                    );
+                    continue;
+                }
                 grpo_steps_executed += 1;
-                if stats.mean_kl.is_finite() {
-                    grpo_kl_sum += stats.mean_kl;
-                }
-                if stats.policy_loss.is_finite() {
-                    grpo_ploss_sum += stats.policy_loss;
-                }
+                grpo_kl_sum += stats.mean_kl;
+                grpo_ploss_sum += stats.policy_loss;
             }
         }
         let grpo_mean_kl = if grpo_steps_executed > 0 {
@@ -843,6 +884,31 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
             active_deltas_total: ledger.accepted_count(),
             wall_s: gen_t0.elapsed().as_secs_f64(),
         });
+        if let Some(last_rep) = gen_reports.last() {
+            let g_path = eval_dir.join(format!("gen{gen_idx:02}_report.json"));
+            let g_tmp = eval_dir.join(format!("gen{gen_idx:02}_report.json.tmp"));
+            if let Ok(js) = serde_json::to_string_pretty(last_rep)
+                && fs::write(&g_tmp, &js).is_ok()
+            {
+                let _ = fs::rename(&g_tmp, &g_path);
+            }
+            eprintln!(
+                "[StageD gen{gen_idx:02}/{n_gens}] accepted={} rust={:.4}/{:.4}/{:.4} eng={:.4} (mean {:.4}) ctrl_eng={:.4} ccs={:.4} ks1_drop={:.4} ast_drop={:.4} grpo_kl={:.4} wall={:.1}s reason={}",
+                last_rep.lora_delta_accepted,
+                last_rep.haec_rust_pass1,
+                last_rep.haec_rust_pass1_after_repair,
+                last_rep.haec_rust_pass4,
+                last_rep.haec_english_pass_rate,
+                last_rep.haec_english_mean_score,
+                last_rep.control_english_pass_rate,
+                last_rep.ccs_mean,
+                last_rep.retention_max_drop,
+                last_rep.loop1.ast_diversity_drop,
+                last_rep.grpo_mean_kl,
+                last_rep.wall_s,
+                last_rep.lora_rejection_reason.as_deref().unwrap_or("accepted"),
+            );
+        }
     }
 
     // ------------------------------------------------------------------------
@@ -973,7 +1039,8 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         &[101, 102, 103, 104, 105],
         repo_root,
     )?;
-    let final_nursery_retention = eval_legacy_nursery_retention(&env, &kb, &model, &tok, 24)?;
+    // Match the exact baseline episode count (16) so identical weights yield 0.0000 KS-1 drop.
+    let final_nursery_retention = eval_legacy_nursery_retention(&env, &kb, &model, &tok, 16)?;
 
     // Exact paired 10,000-resample 95% bootstrap CIs + McNemar p-values!
     let paired_rust_pass1_vs_baseline = compute_paired_stats(
@@ -1212,10 +1279,14 @@ pub fn run_phase2_stage_d(repo_root: &Path, opts: StageDOpts) -> Result<()> {
         joules: prov_entry.joules,
     };
 
-    let report_path = repo_root.join("results/m5_m6_rsi_v2.json");
-    fs::write(&report_path, serde_json::to_string_pretty(&report)?)
-        .with_context(|| format!("writing {}", report_path.display()))?;
-    println!("{}", serde_json::to_string_pretty(&report)?);
+    let report_path = run_root.join("m5_m6_rsi_v2.json");
+    let report_tmp = run_root.join("m5_m6_rsi_v2.json.tmp");
+    let report_json = serde_json::to_string_pretty(&report)?;
+    fs::write(&report_tmp, &report_json)
+        .with_context(|| format!("writing {}", report_tmp.display()))?;
+    fs::rename(&report_tmp, &report_path)
+        .with_context(|| format!("renaming {} -> {}", report_tmp.display(), report_path.display()))?;
+    println!("{report_json}");
 
     Ok(())
 }

@@ -278,7 +278,9 @@ pub(crate) fn contains_token_number(haystack: &str, num_str: &str) -> bool {
     let mut start = 0usize;
     while let Some(rel) = haystack[start..].find(num_str) {
         let pos = start + rel;
-        let left_ok = pos == 0 || !bytes[pos - 1].is_ascii_digit();
+        let left_ok = pos == 0
+            || (!bytes[pos - 1].is_ascii_digit()
+                && (needle[0] == b'-' || bytes[pos - 1] != b'-'));
         let end = pos + needle.len();
         let right_ok = end == bytes.len() || !bytes[end].is_ascii_digit();
         if left_ok && right_ok {

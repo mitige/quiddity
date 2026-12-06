@@ -67,6 +67,10 @@ pub struct FrozenRustTaskRecord {
     pub passed_cases_best: usize,
     pub total_cases: usize,
     pub last_error: String,
+    #[serde(default)]
+    pub compiled: bool,
+    #[serde(default)]
+    pub extracted_code: String,
 }
 
 /// Complete report produced by [`eval_frozen_rust_ood`].
@@ -150,10 +154,33 @@ pub(crate) fn build_rust_task_user_prompt(
     if let Some(hstd) = haec_std {
         let summary = hstd.public_api_summary();
         if !summary.is_empty() {
-            body.push_str(
-                "\n\nAvailable verified `haec_std` helpers (import via `use haec_std::...;`):\n",
-            );
-            body.push_str(&summary);
+            // Keep injected `haec_std` API summary compact (<= 8 lines, <= 480 chars) so growing
+            // crate libraries never blow past the model's trained context window (`seq_len = 512`).
+            let lines: Vec<&str> = summary.lines().collect();
+            let mut compact = String::new();
+            let selected: Vec<&str> = if lines.len() <= 8 {
+                lines
+            } else {
+                let mut v = Vec::with_capacity(8);
+                v.extend_from_slice(&lines[..4]);
+                v.extend_from_slice(&lines[lines.len() - 4..]);
+                v
+            };
+            for ln in selected {
+                if compact.len() + ln.len() + 1 > 480 {
+                    break;
+                }
+                if !compact.is_empty() {
+                    compact.push('\n');
+                }
+                compact.push_str(ln);
+            }
+            if !compact.is_empty() {
+                body.push_str(
+                    "\n\nAvailable verified `haec_std` helpers (import via `use haec_std::...;`):\n",
+                );
+                body.push_str(&compact);
+            }
         }
     }
 
@@ -310,17 +337,15 @@ pub fn eval_frozen_rust_ood(
                 .iter()
                 .zip(rollouts.iter())
                 .map(|(chk, out)| {
-                    let pass_milli = if chk.total_cases > 0 {
-                        ((chk.passed_cases as i64 * 1000) / chk.total_cases as i64) as i32
-                    } else {
-                        0
-                    };
+                    // Axiom A7 anti-leakage: blind reranking during frozen OOD evaluation MUST NOT
+                    // peek at hidden Falsifier test pass counts (`pass_milli` / `falsifier_milli`).
+                    // Use strictly observable compiler, lint, length, logprob, and import signals.
                     BeamCandidateFeatures {
                         syntax_ok: chk.syntax_ok,
                         compile_ok: chk.compiled,
                         warnings_clean: chk.warnings_clean,
-                        pass_milli,
-                        falsifier_milli: pass_milli,
+                        pass_milli: 0,
+                        falsifier_milli: 0,
                         token_len: out.tokens.len().min(i32::MAX as usize) as i32,
                         mean_logprob_milli: (out.mean_logprob * 1000.0).round() as i32,
                         haec_std_used: chk.haec_std_used,
@@ -520,6 +545,11 @@ pub fn eval_frozen_rust_ood(
                 haec_std_used: task_haec_std_used,
                 passed_cases_best: best_passed_cases,
                 total_cases: task.hidden_case_count(),
+                compiled: final_primary_check.compiled,
+                extracted_code: rollouts
+                    .first()
+                    .and_then(|r| r.extracted_code.clone())
+                    .unwrap_or_default(),
                 last_error: final_primary_check.error_feedback,
             };
             serde_json::to_writer(&mut *w, &rec)?;

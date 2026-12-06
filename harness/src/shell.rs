@@ -185,7 +185,10 @@ impl HarnessShell {
                 tx.wake_at(*until);
             }
         }
-        tx.wake_after(Duration::from_millis(33));
+        let active_stream_or_job =
+            self.app.is_generating() || self.adapter.snapshot.training_active;
+        let wake_ms = if active_stream_or_job { 33 } else { 250 };
+        tx.wake_after(Duration::from_millis(wake_ms));
         changed
     }
 
@@ -200,7 +203,18 @@ impl HarnessShell {
             sys.vram_mib = t.vram_used_mib.round() as u32;
         }
         if t.vram_total_mib > 0.0 {
-            sys.vram_budget_mib = t.vram_total_mib.min(10752.0).round() as u32;
+            let cap_mib = std::env::var("MARROW_VRAM_CAP_MIB")
+                .ok()
+                .and_then(|s| s.parse::<f32>().ok())
+                .filter(|&v| v > 0.0)
+                .unwrap_or_else(|| {
+                    if t.vram_total_mib > 13_000.0 {
+                        (t.vram_total_mib * 0.875).round()
+                    } else {
+                        10_752.0
+                    }
+                });
+            sys.vram_budget_mib = t.vram_total_mib.min(cap_mib).round() as u32;
         }
         sys.watts = t.power_w;
         sys.temp_c = t.temp_c;

@@ -167,13 +167,16 @@ impl<'a> RealLoopedPolicyEvaluator<'a> {
                 k_used: k_curr as f32,
             })
         })()
-        .unwrap_or_else(|_| CachedLoopedEval {
-            hidden_state: vec![0.0; d],
-            action_logits: [0.0; 4],
-            token_entropy: 1.0,
-            max_prob: 0.25,
-            pass_kl: 0.05,
-            k_used: k_curr as f32,
+        .unwrap_or_else(|err| {
+            eprintln!("[NeuralP1-P8] WARN GPU forward error (k={k_curr}, masked={proxy_masked}): {err:#}");
+            CachedLoopedEval {
+                hidden_state: vec![0.0; d],
+                action_logits: [0.0; 4],
+                token_entropy: 1.0,
+                max_prob: 0.25,
+                pass_kl: 0.05,
+                k_used: k_curr as f32,
+            }
         });
 
         self.cache.insert(key, computed.clone());

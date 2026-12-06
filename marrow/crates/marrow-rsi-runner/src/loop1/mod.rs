@@ -319,6 +319,7 @@ pub(crate) fn run_loop1_self_play(
             .ok()
             .and_then(|v| v.first().map(|&(i, _)| i))
             .unwrap_or(0);
+        let ranked_top_passed = beam_pass_pair.get(ranked_top).is_some_and(|&(_, p)| p);
         if beam_pass_pair.iter().any(|&(_, p)| p) && beam_pass_pair.iter().any(|&(_, p)| !p) {
             beam_reranker_samples.push(beam_pass_pair);
         }
@@ -344,13 +345,12 @@ pub(crate) fn run_loop1_self_play(
         }
 
         // Record verified passing rollout into EpisodicStore, ProceduralStore candidates & EI SFT buffer.
-        if let Some(win_idx) =
-            if rollouts.get(ranked_top).is_some() && best_passing_idx == Some(ranked_top) {
-                Some(ranked_top)
-            } else {
-                best_passing_idx
-            }
-        {
+        // Honor Loop 4 beam_reranker's top choice whenever that candidate passed verification.
+        if let Some(win_idx) = if ranked_top_passed {
+            Some(ranked_top)
+        } else {
+            best_passing_idx
+        } {
             let win = &rollouts[win_idx];
             let code_str = win.extracted_code.clone().unwrap_or_default();
             let ex = DialogueExample {
@@ -542,8 +542,15 @@ pub(crate) fn run_loop1_self_play(
                 rollouts[bi].last_hidden_state.clone(),
             )
         } else {
-            // Execution-grounded Pulley reference explanation (zero external teacher — derived directly from live Pulley run!).
-            diversity_monitor.observe_english(&puzzle.reference_explanation);
+            // Observe the model's own rollout for KS-10 diversity rather than repeating the
+            // 4 static reference explanation templates across failed puzzles.
+            if let Some(r0) = rollouts.first() {
+                let ans = r0.answer_text.trim();
+                if !ans.is_empty() {
+                    diversity_monitor.observe_english(ans);
+                }
+            }
+            // Execution-grounded Pulley reference explanation (derived from live Pulley run).
             (
                 puzzle.reference_explanation.clone(),
                 rollouts
