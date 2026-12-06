@@ -8,7 +8,9 @@ use marrow_kernels::KernelBank;
 use marrow_loop::PassContinuePolicy;
 use marrow_memory::LocalRagEngine;
 use marrow_mirror::{NeuralMirrorInput, NeuralMirrorOutput, NeuralSelfMirror};
-use marrow_nn::{LoopedKvCache, LoopedTransformer, sample_from_bf16_logits};
+use marrow_nn::{
+    HostEngramTable, LoopCdConfig, LoopedKvCache, LoopedTransformer, sample_from_bf16_logits,
+};
 use marrow_token::{
     BOS_ID, ByteBpeTokenizer, EOS_ID, EOT_ID, PAD_ID, RESULT_END_ID, RETRIEVE_END_ID,
     RETRIEVE_START_ID,
@@ -38,7 +40,37 @@ pub fn generate_with_rag(
     rag: Option<&LocalRagEngine>,
     prompt: &str,
     cfg: &DecodeSettings,
+    loop_policy: Option<&mut dyn PassContinuePolicy>,
+) -> Result<DecodeOutcome> {
+    generate_with_rag_v3(
+        env,
+        kb,
+        model,
+        tok,
+        rag,
+        prompt,
+        cfg,
+        loop_policy,
+        LoopCdConfig::default(),
+        None,
+    )
+}
+
+/// Phase III v3 variant of [`generate_with_rag`] adding optional **LoopCD-Logits** contrastive
+/// loop-pass decoding (`arXiv:2610.02185`) and optional host-RAM **Engram + Canon-4** residual
+/// injection (`arXiv:2601.07372`, bit-exact via `O(1)` tail lookup per decoded token).
+#[allow(clippy::too_many_arguments)]
+pub fn generate_with_rag_v3(
+    env: &CudaEnv,
+    kb: &KernelBank,
+    model: &mut LoopedTransformer,
+    tok: &ByteBpeTokenizer,
+    rag: Option<&LocalRagEngine>,
+    prompt: &str,
+    cfg: &DecodeSettings,
     mut loop_policy: Option<&mut dyn PassContinuePolicy>,
+    loopcd: LoopCdConfig,
+    engram: Option<&HostEngramTable>,
 ) -> Result<DecodeOutcome> {
     let mut prompt_u32 = tok.encode_with_specials(prompt);
     if prompt_u32.first().copied() != Some(BOS_ID) {
@@ -54,8 +86,22 @@ pub fn generate_with_rag(
     let mut cache = LoopedKvCache::new(env, &model.cfg, 1, max_t, k_max)?;
     let prompt_i32: Vec<i32> = prompt_u32.iter().map(|&id| id as i32).collect();
 
-    let first_logits_dev =
-        model.prefill_bf16(env, kb, &mut cache, &prompt_i32, 1, prompt_i32.len(), k_max)?;
+    let prefill_eng = if let Some(tbl) = engram {
+        let (h_eng, _) = tbl.forward_bf16(&prompt_i32, 1, prompt_i32.len(), false)?;
+        Some(env.stream.clone_htod(&h_eng)?)
+    } else {
+        None
+    };
+    let first_logits_dev = model.prefill_bf16_with_engram(
+        env,
+        kb,
+        &mut cache,
+        &prompt_i32,
+        1,
+        prompt_i32.len(),
+        k_max,
+        prefill_eng.as_ref(),
+    )?;
     let mut logits_host = env.stream.clone_dtoh(&first_logits_dev)?;
     let mut last_y_host: Vec<f32> = env
         .stream
@@ -112,19 +158,33 @@ pub fn generate_with_rag(
             break;
         }
 
+        // O(1) exact tail lookup for optional host-RAM Engram + Canon-4 conditional memory.
+        let step_eng = if let Some(tbl) = engram {
+            let tail_start = all_tokens_in_cache.len().saturating_sub(6);
+            let tail_i32: Vec<i32> = all_tokens_in_cache[tail_start..]
+                .iter()
+                .map(|&id| id as i32)
+                .collect();
+            let row = tbl.forward_last_token_bf16(&tail_i32)?;
+            Some(env.stream.clone_htod(&row)?)
+        } else {
+            None
+        };
+
         // Native `<retrieve>...</retrieve>` tool turn interception.
         if next_tok == RETRIEVE_END_ID
             && let Some(rag_engine) = rag
             && retrieve_turns_done < cfg.max_retrieve_turns
         {
             // Step `</retrieve>` into KV cache so `last_y_final` holds the query's neural embedding.
-            model.decode_step_bf16_into(
+            model.decode_step_bf16_into_with_engram(
                 env,
                 kb,
                 &mut cache,
                 &[next_tok as i32],
                 1,
                 k_max,
+                step_eng.as_ref(),
                 &mut reusable_logits,
             )?;
             let query_dense: Vec<f32> = env
@@ -174,8 +234,22 @@ pub fn generate_with_rag(
                 // Re-prefill full sequence in one fast batched Flash-Decode pass so all K loop
                 // KV cache slots stay exact without 160 separate single-token kernel loops.
                 let full_i32: Vec<i32> = all_tokens_in_cache.iter().map(|&id| id as i32).collect();
-                let pre_dev =
-                    model.prefill_bf16(env, kb, &mut cache, &full_i32, 1, full_i32.len(), k_max)?;
+                let re_eng = if let Some(tbl) = engram {
+                    let (h_eng, _) = tbl.forward_bf16(&full_i32, 1, full_i32.len(), false)?;
+                    Some(env.stream.clone_htod(&h_eng)?)
+                } else {
+                    None
+                };
+                let pre_dev = model.prefill_bf16_with_engram(
+                    env,
+                    kb,
+                    &mut cache,
+                    &full_i32,
+                    1,
+                    full_i32.len(),
+                    k_max,
+                    re_eng.as_ref(),
+                )?;
                 logits_host = env.stream.clone_dtoh(&pre_dev)?;
                 last_y_host = env
                     .stream
@@ -192,10 +266,10 @@ pub fn generate_with_rag(
             continue;
         }
 
-        // Standard next-token decode step (fixed-K or live adaptive KL-exit + Loop 4 policy).
+        // Standard next-token decode step (fixed-K, LoopCD-Logits, or live adaptive KL-exit).
         if use_adaptive {
             let mut wrapped_pol = loop_policy.as_mut().map(|p| DynPassPolicy(&mut **p));
-            let (l_dev, trace) = model.decode_step_adaptive_bf16(
+            let (l_dev, trace) = model.decode_step_adaptive_bf16_with_engram(
                 env,
                 kb,
                 &mut cache,
@@ -205,17 +279,31 @@ pub fn generate_with_rag(
                 k_max,
                 cfg.kl_exit_threshold,
                 wrapped_pol.as_mut(),
+                step_eng.as_ref(),
             )?;
             last_k_used = trace.exited_at.max(1);
             logits_host = env.stream.clone_dtoh(&l_dev)?;
-        } else {
-            model.decode_step_bf16_into(
+        } else if loopcd.is_enabled() && k_max > 1 {
+            logits_host = model.decode_step_loopcd_bf16_with_engram(
                 env,
                 kb,
                 &mut cache,
                 &[next_tok as i32],
                 1,
                 k_max,
+                loopcd,
+                step_eng.as_ref(),
+            )?;
+            last_k_used = k_max;
+        } else {
+            model.decode_step_bf16_into_with_engram(
+                env,
+                kb,
+                &mut cache,
+                &[next_tok as i32],
+                1,
+                k_max,
+                step_eng.as_ref(),
                 &mut reusable_logits,
             )?;
             last_k_used = k_max;

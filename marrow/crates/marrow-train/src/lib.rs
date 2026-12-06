@@ -19,12 +19,14 @@ mod decode;
 mod dusk;
 mod eval;
 mod founder_key;
+pub mod shards;
 mod stages;
 #[cfg(test)]
 mod tests;
 
 pub use decode::generate::{
-    generate_pass_k_batch, generate_with_rag, inspect_outcome_with_mirror, record_outcome_to_bridge,
+    generate_pass_k_batch, generate_with_rag, generate_with_rag_v3, inspect_outcome_with_mirror,
+    record_outcome_to_bridge,
 };
 pub use decode::text::extract_rust_code_block;
 pub use decode::{
@@ -33,6 +35,7 @@ pub use decode::{
 pub use dusk::GpuDuskConsolidator;
 pub use eval::english::{
     CategoryBreakdown, FrozenEnglishEvalReport, FrozenEnglishTaskRecord, eval_frozen_english,
+    eval_frozen_english_v3,
 };
 pub use eval::heldin::eval_heldin_val_loss;
 pub use eval::neural::{
@@ -48,7 +51,13 @@ pub use eval::rust_verify::{
 };
 pub use founder_key::load_founder_signing_key;
 pub use marrow_nn::apply_repetition_and_ngram_penalty;
+pub use shards::{
+    DecontaminationIndex, QShardHeader, QShardReader, SourceShardStats, TokenizeShardsOpts,
+    TokenizeShardsReport, run_tokenize_shards, tokenizer_structural_sha256,
+};
 pub use stages::{
-    StageAOpts, StageBOpts, StageCOpts, run_phase2_init, run_phase2_stage_a, run_phase2_stage_b,
-    run_phase2_stage_c,
+    BlimpEvalReport, BlimpUidBreakdown, Phase3EvalOpts, Phase3EvalReport, Phase3PretrainOpts,
+    Phase3PretrainReport, Phase3SftOpts, Phase3SftReport, ShardPplReport, StageAOpts, StageBOpts,
+    StageCOpts, eval_blimp_jsonl, eval_qshard_ppl, run_phase2_init, run_phase2_stage_a,
+    run_phase2_stage_b, run_phase2_stage_c, run_phase3_eval, run_phase3_pretrain, run_phase3_sft,
 };

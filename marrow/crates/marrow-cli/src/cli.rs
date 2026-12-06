@@ -198,4 +198,227 @@ pub(crate) enum Command {
         #[arg(long, default_value_t = 2026_1202)]
         seed: u64,
     },
+    /// Phase III: stream & decontaminate JSONL corpora into zero-copy memmap2 u16 `.qshard` files
+    TokenizeShards {
+        #[arg(long)]
+        input_jsonl: PathBuf,
+        #[arg(long, default_value = "data/shards")]
+        out_dir: PathBuf,
+        #[arg(long, default_value = "en")]
+        prefix: String,
+        #[arg(long, default_value = "results/checkpoints/haec_v2_tokenizer.json")]
+        tokenizer: PathBuf,
+        /// Optional path to save a freshly trained v2 English+Rust BPE tokenizer (used to encode shards)
+        #[arg(long)]
+        train_new_tokenizer: Option<PathBuf>,
+        #[arg(long, default_value_t = 8192)]
+        target_vocab: usize,
+        #[arg(long, default_value_t = 40_000)]
+        tok_sample_docs: usize,
+        #[arg(long, default_value_t = 4)]
+        tok_min_freq: usize,
+        #[arg(long)]
+        blimp_jsonl: Option<PathBuf>,
+        #[arg(long, default_value_t = false)]
+        no_local_rust: bool,
+        #[arg(long, default_value_t = 0.01)]
+        val_frac: f64,
+        #[arg(long, default_value_t = 2_000_000)]
+        max_val_tokens: u64,
+        #[arg(long)]
+        max_docs: Option<usize>,
+        #[arg(long)]
+        max_tokens: Option<u64>,
+        #[arg(long, default_value_t = 32)]
+        min_doc_chars: usize,
+        #[arg(long, default_value_t = 2026_1206)]
+        seed: u64,
+    },
+    /// Phase III: scalable memmap2 `.qshard` pretraining (Polar Express Muon, WSD, DeepSup, Engram+Canon-4)
+    Phase3Pretrain {
+        #[arg(long, default_value = "s2")]
+        arch: String,
+        #[arg(long)]
+        resume_ckpt: Option<PathBuf>,
+        #[arg(long, default_value = "results/checkpoints/haec_v2_tokenizer.json")]
+        tokenizer: PathBuf,
+        #[arg(long)]
+        train_shard: PathBuf,
+        #[arg(long)]
+        val_shard: Option<PathBuf>,
+        #[arg(long)]
+        save_dir: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        steps: usize,
+        #[arg(long, default_value_t = 8)]
+        batch_size: usize,
+        #[arg(long, default_value_t = 512)]
+        seq_len: usize,
+        #[arg(long, default_value_t = 4)]
+        grad_accum: usize,
+        #[arg(long, default_value = "muon")]
+        optimizer: String,
+        #[arg(long, default_value_t = 6e-3)]
+        muon_lr: f32,
+        #[arg(long, default_value_t = 6e-4)]
+        adamw_lr: f32,
+        #[arg(long, default_value_t = 0.08)]
+        min_lr_ratio: f32,
+        #[arg(long, default_value_t = 0.05)]
+        weight_decay: f32,
+        #[arg(long, default_value_t = 1.0)]
+        grad_clip: f32,
+        #[arg(long, default_value = "wsd")]
+        lr_schedule: String,
+        #[arg(long, default_value_t = 60)]
+        warmup_steps: usize,
+        #[arg(long, default_value_t = 0.20)]
+        decay_frac: f32,
+        #[arg(long, default_value_t = 0)]
+        k_start: usize,
+        #[arg(long, default_value_t = 4)]
+        k_min: usize,
+        #[arg(long, default_value_t = 4)]
+        k_max: usize,
+        #[arg(long, default_value_t = 0.35)]
+        k_ramp_frac: f32,
+        #[arg(long, default_value_t = 4)]
+        k_eval: usize,
+        #[arg(long)]
+        bptt_cap: Option<usize>,
+        #[arg(long, default_value_t = 0.0)]
+        deep_sup_weight: f32,
+        #[arg(long, default_value_t = 0)]
+        engram_buckets: usize,
+        #[arg(long, default_value_t = 0.05)]
+        engram_lr: f32,
+        #[arg(long, default_value_t = false)]
+        engram_no_canon: bool,
+        #[arg(long, default_value_t = 100)]
+        val_every: usize,
+        #[arg(long, default_value_t = 24)]
+        val_batches: usize,
+        #[arg(long, default_value_t = 0)]
+        save_every: usize,
+        #[arg(long, default_value_t = 25)]
+        log_every: usize,
+        #[arg(long, default_value_t = false)]
+        pass_checkpoint: bool,
+        #[arg(long, default_value_t = false)]
+        restore_best_val: bool,
+        #[arg(long, default_value_t = 2026_1206)]
+        seed: u64,
+    },
+    /// Phase III: decontaminated masked instruction SFT (SmolTalk + 8 English pillars + Rust + shard replay)
+    Phase3Sft {
+        #[arg(long)]
+        resume_ckpt: PathBuf,
+        #[arg(long)]
+        save_dir: PathBuf,
+        #[arg(long)]
+        smoltalk_jsonl: Option<PathBuf>,
+        #[arg(long, default_value_t = 4000)]
+        smoltalk_max: usize,
+        #[arg(long)]
+        blimp_jsonl: Option<PathBuf>,
+        #[arg(long)]
+        replay_shard: Option<PathBuf>,
+        #[arg(long, default_value_t = 0.15)]
+        replay_frac: f32,
+        #[arg(long, default_value_t = 260)]
+        pillars_per_cat: usize,
+        #[arg(long, default_value_t = 900)]
+        dyn_reading: usize,
+        #[arg(long, default_value_t = 2)]
+        pragmatics_boost: usize,
+        #[arg(long, default_value_t = 400)]
+        rust_count: usize,
+        #[arg(long, default_value_t = 120)]
+        nursery_count: usize,
+        #[arg(long, default_value_t = 400)]
+        steps: usize,
+        #[arg(long, default_value_t = 8)]
+        batch_size: usize,
+        #[arg(long, default_value_t = 512)]
+        seq_len: usize,
+        #[arg(long, default_value_t = 2)]
+        grad_accum: usize,
+        #[arg(long, default_value = "adamw")]
+        optimizer: String,
+        #[arg(long, default_value_t = 1.5e-3)]
+        muon_lr: f32,
+        #[arg(long, default_value_t = 1.8e-4)]
+        adamw_lr: f32,
+        #[arg(long, default_value_t = 0.02)]
+        engram_lr: f32,
+        #[arg(long, default_value_t = 0.04)]
+        weight_decay: f32,
+        #[arg(long, default_value_t = 1.0)]
+        grad_clip: f32,
+        #[arg(long, default_value_t = 4)]
+        k_min: usize,
+        #[arg(long, default_value_t = 6)]
+        k_max: usize,
+        #[arg(long, default_value_t = 0.2)]
+        deep_sup_weight: f32,
+        #[arg(long, default_value_t = 50)]
+        val_every: usize,
+        #[arg(long, default_value_t = 16)]
+        val_batches: usize,
+        #[arg(long, default_value_t = true)]
+        restore_best_val: bool,
+        #[arg(long, default_value_t = false)]
+        peft_only: bool,
+        #[arg(long, default_value_t = 2026_1207)]
+        seed: u64,
+    },
+    /// Phase III: unified honest evaluator (.qshard PPL, BLiMP, FrozenEnglish + LoopCD, FrozenRust, P1-P8)
+    Phase3Eval {
+        #[arg(long)]
+        ckpt_dir: PathBuf,
+        #[arg(long)]
+        out_json: PathBuf,
+        #[arg(long)]
+        val_shard: Option<PathBuf>,
+        #[arg(long, default_value_t = 32)]
+        val_batches: usize,
+        #[arg(long, default_value_t = 8)]
+        val_batch_size: usize,
+        #[arg(long, default_value_t = 512)]
+        val_seq_len: usize,
+        #[arg(long)]
+        blimp_jsonl: Option<PathBuf>,
+        #[arg(long)]
+        blimp_max_per_uid: Option<usize>,
+        #[arg(long, default_value_t = 16)]
+        blimp_batch_size: usize,
+        #[arg(long, default_value_t = false)]
+        eval_english: bool,
+        #[arg(long)]
+        max_english: Option<usize>,
+        #[arg(long, default_value_t = 0.0)]
+        loopcd_alpha: f32,
+        #[arg(long, default_value_t = 0)]
+        loopcd_early_pass: usize,
+        #[arg(long, default_value_t = 0.1)]
+        loopcd_beta: f32,
+        #[arg(long, default_value_t = false)]
+        eval_rust: bool,
+        #[arg(long)]
+        max_rust: Option<usize>,
+        #[arg(long, default_value_t = 2)]
+        rust_repair_turns: usize,
+        #[arg(long, default_value_t = false)]
+        eval_p1_p8: bool,
+        #[arg(long, default_value_t = 5)]
+        p1_p8_seeds: usize,
+        #[arg(long, default_value_t = 0)]
+        eval_nursery: usize,
+        #[arg(long, default_value_t = 4)]
+        k_passes: usize,
+        #[arg(long, default_value_t = 220)]
+        max_new_tokens: usize,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
 }

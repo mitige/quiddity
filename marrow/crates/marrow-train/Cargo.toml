@@ -26,11 +26,13 @@ marrow-nn = { path = "../marrow-nn" }
 marrow-rsi = { path = "../marrow-rsi" }
 marrow-systemizer = { path = "../marrow-systemizer" }
 marrow-token = { path = "../marrow-token" }
+memmap2.workspace = true
 nursery = { path = "../nursery" }
 rand.workspace = true
 rand_xoshiro.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

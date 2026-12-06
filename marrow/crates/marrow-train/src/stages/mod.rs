@@ -10,8 +10,9 @@
 //!
 //! This module holds the public option structs (the exact Phase II CLI contract).
 
-mod helpers;
+pub(crate) mod helpers;
 mod init;
+pub mod phase3;
 mod report;
 mod retention;
 mod stage_a;
@@ -23,6 +24,11 @@ mod trainer;
 mod weaning;
 
 pub use init::run_phase2_init;
+pub use phase3::{
+    BlimpEvalReport, BlimpUidBreakdown, Phase3EvalOpts, Phase3EvalReport, Phase3PretrainOpts,
+    Phase3PretrainReport, Phase3SftOpts, Phase3SftReport, ShardPplReport, eval_blimp_jsonl,
+    eval_qshard_ppl, run_phase3_eval, run_phase3_pretrain, run_phase3_sft,
+};
 pub use stage_a::run_phase2_stage_a;
 pub use stage_b::run_phase2_stage_b;
 pub use stage_c::run_phase2_stage_c;

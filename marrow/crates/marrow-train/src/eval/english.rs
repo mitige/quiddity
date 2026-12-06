@@ -13,13 +13,14 @@ use marrow_eval::{
 use marrow_kernels::KernelBank;
 use marrow_loop::PassContinuePolicy;
 use marrow_memory::LocalRagEngine;
-use marrow_nn::LoopedTransformer;
+use marrow_nn::{HostEngramTable, LoopCdConfig, LoopedTransformer};
 use marrow_token::ByteBpeTokenizer;
 use marrow_token::prompt::{HAEC_SYSTEM_PROMPT, format_prompt_for_inference};
 use serde::{Deserialize, Serialize};
 
+use crate::decode::generate::generate_with_rag_v3;
 use crate::eval::open_jsonl_writer;
-use crate::{DecodeSettings, generate_with_rag};
+use crate::DecodeSettings;
 
 /// Per-category summary inside [`FrozenEnglishEvalReport`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,7 +134,38 @@ pub fn eval_frozen_english(
     tok: &ByteBpeTokenizer,
     rag: Option<&LocalRagEngine>,
     cfg: &DecodeSettings,
+    loop_policy: Option<&mut dyn PassContinuePolicy>,
+    max_tasks: Option<usize>,
+    raw_jsonl_path: Option<&Path>,
+) -> Result<FrozenEnglishEvalReport> {
+    eval_frozen_english_v3(
+        env,
+        kb,
+        model,
+        tok,
+        rag,
+        cfg,
+        loop_policy,
+        LoopCdConfig::default(),
+        None,
+        max_tasks,
+        raw_jsonl_path,
+    )
+}
+
+/// Phase III v3 evaluator on `FrozenEnglishSuite::canonical_v2()` (immutable SHA-256 rubric!)
+/// supporting optional **LoopCD-Logits** contrastive decoding and host-RAM **Engram** sidecar.
+#[allow(clippy::too_many_arguments)]
+pub fn eval_frozen_english_v3(
+    env: &CudaEnv,
+    kb: &KernelBank,
+    model: &mut LoopedTransformer,
+    tok: &ByteBpeTokenizer,
+    rag: Option<&LocalRagEngine>,
+    cfg: &DecodeSettings,
     mut loop_policy: Option<&mut dyn PassContinuePolicy>,
+    loopcd: LoopCdConfig,
+    engram: Option<&HostEngramTable>,
     max_tasks: Option<usize>,
     raw_jsonl_path: Option<&Path>,
 ) -> Result<FrozenEnglishEvalReport> {
@@ -185,7 +217,7 @@ pub fn eval_frozen_english(
             .seed
             .wrapping_add((idx as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
 
-        let outcome = generate_with_rag(
+        let outcome = generate_with_rag_v3(
             env,
             kb,
             model,
@@ -196,6 +228,8 @@ pub fn eval_frozen_english(
             loop_policy
                 .as_mut()
                 .map(|p| &mut **p as &mut dyn PassContinuePolicy),
+            loopcd,
+            engram,
         )?;
 
         // Pure model confidence from real mean_logprob & -mean_entropy (no answer-text leakage!).
